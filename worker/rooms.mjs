@@ -83,6 +83,11 @@ function syncClock(room, now, restart = false) {
 function updateEngine(room, engine, now, restartClock = false) {
   if (engine.turnState === 'ROUND_OVER' && room.engine?.turnState !== 'ROUND_OVER') {
     room.roundReadyAt = now + 10000;
+    for (const seat of room.seats) {
+      if (seat.away && seat.lastAutomaticRound === engine.roundNumber) {
+        seat.automaticRounds = (seat.automaticRounds ?? 0) + 1;
+      }
+    }
   }
   if (engine.matchOver && !room.engine?.matchOver) {
     room.finishedAt = now;
@@ -98,6 +103,12 @@ function updateEngine(room, engine, now, restartClock = false) {
 
 function startRound(room, engine, now) {
   engine.startRound();
+  if (engine.roundNumber === 1) {
+    for (const seat of room.seats) {
+      delete seat.lastAutomaticRound;
+      delete seat.automaticRounds;
+    }
+  }
   room.roundKey = crypto.randomUUID();
   room.readyUids = [];
   delete room.roundReadyAt;
@@ -211,6 +222,8 @@ function resumeSeat(room, uid, now) {
   const seat = room.seats[index];
   if (!seat?.away) return false;
   seat.away = false;
+  delete seat.lastAutomaticRound;
+  delete seat.automaticRounds;
   seat.lastSeenAt = now;
   addMessage(room, 'القهوجي ☕', `${seat.name} رجع لمكانه.`);
   if (room.engine?.currentTurn === index && room.engine.turnState !== 'ROUND_OVER') syncClock(room, now, true);
@@ -240,12 +253,39 @@ function advanceExpiredTurn(room, now) {
     ? playAutomaticAction(engine, seat, false)
     : playAutomaticTurn(engine, seat, true);
   if (!played) return false;
-  if (!member.isBot) member.away = true;
+  if (!member.isBot) {
+    member.away = true;
+    member.lastAutomaticRound = engine.roundNumber;
+  }
   room.lastEventNote = member.isBot ? '' : `الكمبيوتر لعب بدل ${member.name}.`;
   updateEngine(room, engine, now, true);
   return true;
 }
 
+
+function canClaimAwaySeat(room, seat) {
+  return Boolean(seat && !seat.isBot && seat.away && seat.automaticRounds >= 3 &&
+    room.status === 'PLAYING' && room.engine && !room.engine.matchOver &&
+    !room.solo && room.admission !== 'approval' && room.spectatorKey);
+}
+
+function claimAwaySeat(room, body, identity, now) {
+  const index = body.seat;
+  const previous = Number.isInteger(index) && room.seats[index];
+  check(previous && previous.uid === body.expectedUid && canClaimAwaySeat(room, previous),
+    409, 'المقعد مبقاش متاح للاستلام.');
+  const member = player(body, identity);
+  room.seats[index] = { ...member, lastSeenAt: now, lobbyReady: false };
+  room.readyUids = (room.readyUids ?? []).filter(uid => uid !== previous.uid);
+  if (room.hostUid === previous.uid) {
+    room.hostUid = room.seats.find(seat => seat.uid !== member.uid && !computerSeat(seat))?.uid ?? member.uid;
+  }
+  const engine = restoreEngine(room);
+  engine.playerNames[index] = member.name;
+  updateEngine(room, engine, now, engine.currentTurn === index);
+  addMessage(room, 'القهوجي ☕', `${member.name} استلم مكان ${previous.name}.`);
+  return previous.accountId;
+}
 
 function publicRoom(room, uid, revision, spectator = false, now = Date.now()) {
   const {
@@ -291,11 +331,12 @@ function publicRoom(room, uid, revision, spectator = false, now = Date.now()) {
     swapTargets: spectator ? [] : seatSwapTargets(room, uid),
     swapTarget: !spectator && balaaUid === uid ? seatSwapTarget ?? null : null,
     chat: spectator ? [] : chat,
-    seats: seats.map(({ accountId, lastSeenAt, lastReactionAt, ...seat }) => ({
+    seats: seats.map(({ accountId, lastSeenAt, lastReactionAt, lastAutomaticRound, automaticRounds, ...seat }) => ({
       ...seat,
       registered: Boolean(accountId),
       ready: Boolean(readyUids?.includes(seat.uid)),
-      botControlled: computerSeat(seat) === true
+      botControlled: computerSeat(seat) === true,
+      canClaim: spectator ? canClaimAwaySeat(room, { ...seat, automaticRounds }) : undefined
     })),
     revision,
     turnVersion: room.gameRevision,
@@ -696,11 +737,15 @@ async function rejectRepeatedMove(db, roomCode, moveId) {
 async function handleRoom(request, env, code) {
   const db = env.DB;
   const watchKey = request.headers.get('X-Spectator-Key');
-  if (watchKey) return watchRoom(request, db, code, watchKey);
+  if (watchKey && request.method === 'GET') return watchRoom(request, db, code, watchKey);
   check(['GET', 'POST'].includes(request.method), 405, 'الطلب غير صالح.');
   const identity = await roomPlayer(request, db);
   const { uid } = identity;
   const body = request.method === 'POST' ? await readBody(request) : null;
+  const claim = body?.action === 'claimAwaySeat';
+  if (watchKey || claim) {
+    check(claim && isRoomCode(code) && /^[a-f0-9]{32}$/.test(watchKey || ''), 403, 'رابط المشاهدة غير متاح.');
+  }
   if (!code) {
     check(body && ['create', 'createPublic', 'solo', 'quickJoin'].includes(body.action), 400, 'الطلب غير صالح.');
     if (body.action === 'quickJoin') return quickJoinRoom(db, body, identity);
@@ -717,6 +762,14 @@ async function handleRoom(request, env, code) {
     const room = JSON.parse(row.payload);
     check(effectiveRoomExpiry(room, row.expires_at) > now, 404, 'الغرفة انتهت.');
     const joined = room.seats.some(seat => seat.uid === uid);
+    if (claim) {
+      checkWatchAccess(room, watchKey, uid, identity.account, now);
+      const departingAccount = claimAwaySeat(room, body, identity, now);
+      if (await commitRoom(db, room, row, now, { departingAccount })) {
+        return json(publicRoom(room, uid, row.revision + 1, false, now));
+      }
+      continue;
+    }
     if (!body && params.get('invite') === '1') {
       const pending = !joined && currentJoinRequests(room, now).some(entry => entry.member.uid === uid && !entry.denied);
       if (!joined && !pending) checkRoomCanJoin(room);

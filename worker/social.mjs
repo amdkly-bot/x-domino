@@ -401,6 +401,14 @@ function lobbyPolicy(room, uid, now) {
   };
 }
 
+function checkWatchAccess(room, key, uid, account, now) {
+  check(room.spectatorKey, 403, 'المشاهدة اتقفلت أو الرابط اتغيّر.');
+  const approved = account && currentWatchRequests(room, now).some(entry =>
+    entry.watchKey === key && entry.member.uid === uid && entry.approvedUntil);
+  check(room.spectatorKey === key || approved, 403, 'المشاهدة اتقفلت أو الرابط اتغيّر.');
+  check(!uid || !room.seats.some(seat => seat.uid === uid), 403, 'أنت لاعب في الغرفة. افتح رابط اللعب عشان تكمل.');
+}
+
 async function watchRoom(request, db, code, key) {
   const now = Date.now();
   check(request.method === 'GET' && isRoomCode(code) && /^[a-f0-9]{32}$/.test(key), 403, 'رابط المشاهدة غير متاح.');
@@ -408,13 +416,9 @@ async function watchRoom(request, db, code, key) {
   check(row, 404, 'الغرفة انتهت.');
   const room = JSON.parse(row.payload);
   check(effectiveRoomExpiry(room, row.expires_at) > now, 404, 'الغرفة انتهت.');
-  check(room.spectatorKey, 403, 'المشاهدة اتقفلت أو الرابط اتغيّر.');
   const account = await authenticatedAccount(request, db);
   const playerKey = request.headers.get('X-Player-Key');
   const uid = account ? 'u_' + account.id : playerKey ? await hashToken(playerKey) : null;
-  const approved = account && currentWatchRequests(room, now).some(entry =>
-    entry.watchKey === key && entry.member.uid === uid && entry.approvedUntil);
-  check(room.spectatorKey === key || approved, 403, 'المشاهدة اتقفلت أو الرابط اتغيّر.');
-  check(!uid || !room.seats.some(seat => seat.uid === uid), 403, 'أنت لاعب في الغرفة. افتح رابط اللعب عشان تكمل.');
+  checkWatchAccess(room, key, uid, account, now);
   return syncRoomResponse(room, null, row.revision, new URL(request.url).searchParams, now, true);
 }

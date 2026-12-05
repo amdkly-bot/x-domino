@@ -3101,7 +3101,7 @@
       }
 
       async function pollRoom(session) {
-        if (onlineState !== session || session.pollAbort || document.hidden) return;
+        if (onlineState !== session || session.pollAbort || session.claimingSeat || document.hidden) return;
         const force = Boolean(session.needsSnapshot || session.connectionLost);
         session.resyncing = force;
         session.needsSnapshot = false;
@@ -3717,7 +3717,11 @@
       }
 
       function countdownAvatar(character, size, seat, isTurn) {
-        return `<span class="club-seat-avatar" data-clock-seat="${seat}">${renderAvatarSVG(character, size, isTurn ? 'happy' : 'neutral')}</span>`;
+        const avatar = renderAvatarSVG(character, size, isTurn ? 'happy' : 'neutral');
+        if (onlineState.watchKey && onlineState.roomData?.seats[seat]?.canClaim) {
+          return `<button type="button" class="club-seat-avatar rounded-lg ring-2 ring-amber-300" data-clock-seat="${seat}" aria-label="العب مكان اللاعب" title="العب مكانه">${avatar}</button>`;
+        }
+        return `<span class="club-seat-avatar" data-clock-seat="${seat}">${avatar}</span>`;
       }
 
       function isHumanActingTurn() {
@@ -4836,7 +4840,13 @@
         });
         cafeBindOrientation();
         document.documentElement.style.setProperty("--cafe-art", "url("+cafeArt.cafe+")");
-        document.addEventListener("click",event=>{const face=event.target.closest("[data-clock-seat]");if(face && engine)cafeInteract(Number(face.dataset.clockSeat));});
+        document.addEventListener('click', event => {
+          const face = event.target.closest('[data-clock-seat]');
+          if (!face || !engine) return;
+          const seat = Number(face.dataset.clockSeat);
+          if (onlineState.watchKey) claimSpectatorSeat(seat);
+          else cafeInteract(seat);
+        });
         const strip=cafeId('player-hand-container');
         strip.addEventListener('pointerdown',e=>{if(e.target.closest('[data-tile-id]'))CafeAudio.play('pick');});
         strip.addEventListener('pointerover',e=>{
@@ -4888,7 +4898,7 @@
         cancelPendingRequest,
         toggleSpectatorInvites,
         copySpectatorInvite,
-        openPlayer,
+        openPlayer, claimSpectatorSeat,
         openFriends,
         showFriendTab,
         filterClubFriends,

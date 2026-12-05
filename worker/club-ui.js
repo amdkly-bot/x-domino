@@ -229,6 +229,39 @@
         `).join('');
       }
 
+      async function claimSpectatorSeat(seat) {
+        const session = onlineState;
+        const target = session.roomData?.seats[seat];
+        if (!session.watchKey || !target?.canClaim || onlineBusy) return;
+        onlineBusy = true;
+        session.claimingSeat = true;
+        clearTimeout(pollTimer);
+        session.pollAbort?.abort();
+        try {
+          const data = await roomRequest(session.roomCode, 'claimAwaySeat', {
+            seat, expectedUid: target.uid,
+            name: document.getElementById('input-player-name').value,
+            charId: config.selectedCharId
+          }, null, { watchKey: session.watchKey });
+          if (onlineState === session) attachRoom(data);
+        } catch (error) {
+          if (onlineState !== session) return;
+          // The server may have committed the seat before a connection failure.
+          if (!error.status) {
+            const recovered = await roomRequest(session.roomCode).catch(() => null);
+            if (recovered && onlineState === session) {
+              attachRoom(recovered);
+              return;
+            }
+          }
+          if (onlineState === session) roomStatus(error.status ? error.message : 'تعذّر استلام المقعد. جرّب تاني.');
+        } finally {
+          onlineBusy = false;
+          delete session.claimingSeat;
+          if (onlineState === session) scheduleRoomPoll(session);
+        }
+      }
+
       function renderSpectatorHands() {
         const tray = document.getElementById('spectator-hands');
         tray.classList.toggle('hidden', !onlineState.watchKey);
@@ -245,6 +278,9 @@
                 createTileHTML(tile, { orientation: 'vertical', halfSize: 11 })
               ).join('')}</div>`
               : `<p class="text-xs text-amber-200/80">عدد الكروت ${engine.handCounts?.[seat] ?? hand.length}</p>`}
+            ${onlineState.roomData?.seats[seat]?.canClaim
+              ? `<button type="button" class="primary-action mt-1" onclick="UI.claimSpectatorSeat(${seat})">العب مكانه</button>`
+              : ''}
           </section>
         `).join('');
       }

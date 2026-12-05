@@ -22,10 +22,10 @@ function fixture(t) {
   t.after(() => sqlite.close());
   function client() {
     const key = randomUUID();
-    return async (path, body) => {
+    return async (path, body, headers = {}) => {
       const result = await worker.fetch(new Request('https://domino.test/api/' + path, {
         method: body ? 'POST' : 'GET',
-        headers: { 'Content-Type': 'application/json', 'X-Player-Key': key },
+        headers: { 'Content-Type': 'application/json', 'X-Player-Key': key, ...headers },
         body: body ? JSON.stringify(body) : undefined
       }), env);
       return { status: result.status, data: await result.json() };
@@ -50,7 +50,7 @@ async function startTable(t) {
     sqlite.prepare('UPDATE rooms SET payload=? WHERE code=?').run(JSON.stringify(room), code);
     return room;
   }
-  return { path, members, sqlite, seed };
+  return { path, members, sqlite, seed, client };
 }
 
 function playerMove(room, tileId, arm) {
@@ -511,4 +511,56 @@ test('selecting and dragging tiles keeps the rendered board and recomputes targe
   board.center=null;
   context.renderBoard();
   assert.equal(tiles.children.length,0);
+});
+
+test('a watcher can take an away seat only after three rounds with actual automatic play', async t => {
+  const { path, members, seed, client } = await startTable(t);
+  const watchKey = randomUUID().replaceAll('-', '');
+  const headers = { 'X-Spectator-Key': watchKey };
+  const [watcher, otherWatcher] = [client(), client()];
+  const seat = 1;
+  const target = seed(room => { room.spectatorKey = watchKey; }).seats[seat];
+  const claim = { action: 'claimAwaySeat', seat, expectedUid: target.uid, name: 'Replacement' };
+  assert.equal((await watcher(path, claim)).status, 403);
+  assert.equal((await watcher(path, claim, { 'X-Spectator-Key': 'a'.repeat(32) })).status, 403);
+
+  for (let round = 1; round <= 3; round++) {
+    seed(room => {
+      setOpenBoard(room, seat);
+      room.engine.roundNumber = round;
+      room.engine.scores = [0, 0, 0, 0];
+      room.engine.hands[seat].pop();
+      room.turnDueAt = clock;
+      room.botDueAt = clock;
+      room.seats[seat].away = true;
+      delete room.roundReadyAt;
+    });
+    const ended = await members[0](path);
+    assert.equal(ended.data.engineState.turnState, 'ROUND_OVER');
+    const watched = await watcher(path, null, headers);
+    assert.equal(watched.data.seats[seat].canClaim, round === 3);
+    if (round < 3) assert.equal((await watcher(path, claim, headers)).status, 409);
+  }
+
+  const live = seed(room => {
+    setOpenBoard(room, 0);
+    room.engine.roundNumber = 4;
+    room.admission = 'approval';
+  });
+  assert.equal((await watcher(path, claim, headers)).status, 409);
+  seed(room => { room.admission = 'open'; });
+  const seen = await watcher(path, null, headers);
+  assert.deepEqual(seen.data.engineState.hands, [[], [], [], []]);
+  assert.equal(seen.data.seats[seat].canClaim, true);
+  assert.equal((await watcher(path, { ...claim, expectedUid: 'stale' }, headers)).status, 409);
+  const results = await Promise.all([watcher(path, claim, headers), otherWatcher(path, claim, headers)]);
+  assert.deepEqual(results.map(result => result.status).sort(), [200, 409]);
+  const { data } = results.find(result => result.status === 200);
+  assert.equal(data.spectator, false);
+  assert.equal(data.mySeat, seat);
+  assert.equal(data.seats[seat].away, undefined);
+  assert.deepEqual(data.engineState.hands[seat], live.engine.hands[seat]);
+  assert.deepEqual(data.engineState.hands[0], [null, null]);
+  assert.deepEqual(data.engineState.scores, live.engine.scores);
+  assert.equal((await members[seat](path)).status, 403);
 });
