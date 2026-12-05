@@ -6,10 +6,17 @@
   "build": {
     "command": "node build.mjs"
   },
+  "routes": [
+    {
+      "pattern": "play.x-domino.com",
+      "custom_domain": true
+    }
+  ],
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "x-domino-db",
+      "database_id": "a0d19d7c-6728-4c7e-821b-3d3bce90b736",
       "migrations_dir": "drizzle"
     }
   ],
