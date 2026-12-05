@@ -298,7 +298,7 @@
         friendBadgeRequest++;
         const description = count ? `طلبات ودعوات جديدة (${count})` : '';
         document.getElementById('club-online-count').textContent = account ? `${onlineCount} متصل` : '';
-        for (const id of ['friends-count', 'menu-friend-count', 'club-friend-count']) {
+        for (const id of ['friends-count', 'menu-friend-count', 'club-friend-count', 'header-friend-count']) {
           setNotificationCount(id, count);
         }
         const alert = document.getElementById('friends-alert');
@@ -432,13 +432,16 @@
       function filterClubFriends() {
         const term = document.getElementById('club-friends-search').value.trim().toLowerCase();
         const players = (clubFriendsData?.players || []).filter(entry => !entry.mine && entry.nickname.toLowerCase().includes(term));
-        const labels = { online: 'متاح', playing: 'بيلعب', offline: 'أوفلاين' };
+        const labels = { online: 'أونلاين', playing: 'أونلاين · بيلعب', offline: 'أوفلاين' };
         const list = document.getElementById('friends-list');
         const selected = list.querySelector('details[open]')?.dataset.friend;
         const currentRoomInvite = onlineState.active && !onlineState.watchKey && !onlineState.roomData?.solo;
         list.innerHTML = players.length ? players.map(entry => {
           const avatar = CHARACTERS.find(character => character.id === entry.avatar) || CHARACTERS[0];
           const room = entry.activity;
+          const joinBtn = room?.canJoin && !onlineState.active
+            ? `<button type="button" class="club-table-join-btn" title="${room.approval ? 'اطلب الانضمام للطاولة' : 'انضم للطاولة مباشرة'}" aria-label="${room.approval ? 'اطلب الانضمام للطاولة' : 'انضم للطاولة'}" onclick="event.preventDefault(); event.stopPropagation(); UI.followClubFriend('${entry.uid}', 'join', this)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M9 10v4M15 10v4M12 10h.01"/></svg></button>`
+            : '';
           return `<details class="club-friend-card rounded-xl border border-amber-800/60 bg-stone-950/75" name="club-friends" data-friend="${entry.uid}" ${entry.uid === selected ? 'open' : ''}>
             <summary class="club-friend-summary">
             <div class="flex min-w-0 items-center gap-2">
@@ -446,7 +449,10 @@
               <div class="min-w-0"><p class="truncate font-bold">${escapeHTML(entry.nickname)}</p>
               <p class="text-xs text-amber-100/80"><bdi dir="ltr">lvl ${entry.level}</bdi> · ${entry.wins} فوز</p></div>
             </div>
-            <span class="club-friend-status" data-presence="${entry.presence}">${labels[entry.presence]}</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${joinBtn}
+              <span class="club-friend-status" data-presence="${entry.presence}"><span class="club-status-dot" aria-hidden="true"></span>${labels[entry.presence] || 'أوفلاين'}</span>
+            </div>
             </summary>
             <div class="club-friend-actions">
               ${room?.canJoin && !onlineState.active ? `<button type="button" class="primary-action" onclick="UI.followClubFriend('${entry.uid}', 'join', this)">${room.approval ? 'اطلب الانضمام' : 'انضم للطاولة'}</button>` : ''}
@@ -535,7 +541,7 @@
         await accountReady;
         if (!dialog.open || view !== friendsView) return;
         if (!account) {
-          status.textContent = 'سجّل دخولك عشان تبعت طلبات وتشوف ترتيب أصحابك.';
+          status.innerHTML = 'سجّل دخولك عشان تشوف أصحابك الأونلاين وتنضم لطاولاتهم. <button type="button" class="secondary-action mr-2" onclick="UI.closeClubDialog(\'friends-dialog\'); UI.openClubAccount();">تسجيل الدخول</button>';
           return;
         }
         try {
@@ -622,15 +628,25 @@
           video.load();
         }
         document.getElementById('moment-meme').replaceChildren();
+        const senderEl = document.getElementById('moment-sender');
+        if (senderEl) {
+          senderEl.textContent = '';
+          senderEl.hidden = true;
+        }
       }
 
-      function showMomentClip(kind, text) {
+      function showMomentClip(kind, text, sender = '') {
         if (!momentClips[kind] || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches ||
             !document.getElementById('appearance-clips').checked) return;
         stopMomentClip();
         const sequence = momentSequence;
         const video = document.getElementById('moment-video');
         document.getElementById('moment-caption').textContent = text;
+        const senderEl = document.getElementById('moment-sender');
+        if (senderEl) {
+          senderEl.textContent = sender ? `من: ${sender}` : '';
+          senderEl.hidden = !sender;
+        }
         const panel = document.getElementById('moment-clip');
         panel.dataset.kind = 'clip';
         panel.hidden = false;
@@ -639,7 +655,7 @@
         const finish = () => { if (momentSequence === sequence) stopMomentClip(); };
         video.onended = finish;
         video.play().catch(finish);
-        momentTimer = setTimeout(finish, 3000);
+        momentTimer = setTimeout(finish, 3500);
       }
 
       function reactionChoice(kind, key) {
@@ -647,11 +663,11 @@
         return reactionCatalog[kind][key];
       }
 
-      function showReaction(kind, key, text) {
+      function showReaction(kind, key, text, sender = '') {
         const item = reactionChoice(kind, key);
         if (!item || document.hidden) return;
         if (kind === 'clip') {
-          showMomentClip(key, text);
+          showMomentClip(key, text, sender);
           return;
         }
         stopMomentClip();
@@ -662,17 +678,22 @@
         face.src = memeArtwork[item.face];
         face.dataset.motion = item.motion;
         document.getElementById('moment-meme').append(face);
+        const senderEl = document.getElementById('moment-sender');
+        if (senderEl) {
+          senderEl.textContent = sender ? `من: ${sender}` : '';
+          senderEl.hidden = !sender;
+        }
         document.getElementById('moment-caption').textContent = text;
         panel.dataset.kind = 'meme';
         panel.hidden = false;
-        momentTimer = setTimeout(stopMomentClip, 3000);
+        momentTimer = setTimeout(stopMomentClip, 3500);
       }
 
       function showNewRoomReaction(previous, messages) {
         const shown = new Set(previous?.map(message => message.reaction?.id));
         const next = messages.findLast(message => message.reaction &&
           !shown.has(message.reaction.id) && !mutedPlayers.has(message.senderUid));
-        if (next) showReaction(next.reaction.kind, next.reaction.key, `${next.sender}: ${next.text}`);
+        if (next) showReaction(next.reaction.kind, next.reaction.key, next.text, next.sender);
       }
 
       function showReactionTab(kind) {
@@ -707,7 +728,7 @@
         }
         closeClubDialog('reactions-dialog');
         if (onlineState.active && !onlineState.roomData?.solo) await onlineAction('reaction', { kind, key });
-        else showReaction(kind, key, item.caption);
+        else showReaction(kind, key, item.caption, account?.nickname || localStorage.getItem('cafe-guest-name') || 'أنت');
       }
 
       const moveDuration = event => event.type === "GIVE" ? 430 : 310;

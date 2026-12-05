@@ -1,14 +1,46 @@
 (() => {
   let installPrompt = null;
+  let initialEtag = null;
+  let lastVersionCheck = 0;
+  let reloadingForUpdate = false;
   const displayMode = matchMedia('(display-mode: standalone)');
   const appUrl = new URL('/', location.origin).href;
+  const isNativeApk = () => Boolean(window.AndroidApp) || location.hostname === 'appassets.androidplatform.net';
 
   function updateInstallControls() {
+    const nativeApk = isNativeApk();
     const button = document.getElementById('install-app-btn');
+    const clubButton = document.getElementById('club-install-btn');
     const dialogButton = document.getElementById('install-app-now');
     const installed = displayMode.matches || navigator.standalone === true;
-    if (button) button.hidden = installed;
-    if (dialogButton) dialogButton.hidden = installed || !installPrompt;
+    if (button) button.hidden = installed || nativeApk;
+    if (clubButton) clubButton.hidden = nativeApk;
+    if (dialogButton) dialogButton.hidden = installed || nativeApk || !installPrompt;
+  }
+
+  function safeReloadForUpdate() {
+    if (reloadingForUpdate || document.body?.classList.contains('at-table')) return;
+    reloadingForUpdate = true;
+    location.reload();
+  }
+
+  async function checkLatestBuild() {
+    if (isNativeApk() || !navigator.onLine) return;
+    const now = Date.now();
+    if (now - lastVersionCheck < 30000) return;
+    lastVersionCheck = now;
+    try {
+      const res = await fetch('/', { method: 'HEAD', cache: 'no-cache' });
+      const etag = res.headers.get('etag');
+      if (!etag) return;
+      if (!initialEtag) {
+        initialEtag = etag;
+        return;
+      }
+      if (etag !== initialEtag) safeReloadForUpdate();
+    } catch {
+      // Ignore transient network failures during background sync check.
+    }
   }
 
   window.addEventListener('beforeinstallprompt', event => {
@@ -21,8 +53,7 @@
     installPrompt = null;
     const dialog = document.getElementById('install-dialog');
     if (dialog?.open) dialog.close();
-    const button = document.getElementById('install-app-btn');
-    if (button) button.hidden = true;
+    updateInstallControls();
   });
   displayMode.addEventListener?.('change', updateInstallControls);
 
@@ -80,19 +111,44 @@
 
   window.addEventListener('DOMContentLoaded', () => {
     const dialog = document.getElementById('install-dialog');
-    document.getElementById('install-app-btn').addEventListener('click', () => {
-      if (/Android/i.test(navigator.userAgent) && dialog.querySelector('a[download]')) showInstallHelp();
+    document.getElementById('install-app-btn')?.addEventListener('click', () => {
+      if (dialog?.querySelector('a[download]')) showInstallHelp();
       else installApp();
     });
-    document.getElementById('install-app-now').addEventListener('click', installApp);
-    document.getElementById('install-close').addEventListener('click', () => dialog.close());
-    document.getElementById('install-copy-link').addEventListener('click', copyAppLink);
+    document.getElementById('club-install-btn')?.addEventListener('click', showInstallHelp);
+    document.getElementById('install-app-now')?.addEventListener('click', installApp);
+    document.getElementById('install-close')?.addEventListener('click', () => dialog?.close());
+    document.getElementById('install-copy-link')?.addEventListener('click', copyAppLink);
     updateInstallControls();
 
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => {
+    if ('serviceWorker' in navigator && !isNativeApk()) {
+      let hadController = Boolean(navigator.serviceWorker.controller);
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (hadController) safeReloadForUpdate();
+        hadController = true;
+      });
+      navigator.serviceWorker.addEventListener('message', event => {
+        if (event.data?.type === 'SW_UPDATED' && hadController) safeReloadForUpdate();
+      });
+      navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(reg => {
+        reg.update().catch(() => {});
+        window.addEventListener('focus', () => {
+          reg.update().catch(() => {});
+          checkLatestBuild();
+        });
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') {
+            reg.update().catch(() => {});
+            checkLatestBuild();
+          }
+        });
+      }).catch(() => {
         // The game remains available if the browser blocks installation.
       });
+      checkLatestBuild();
+    } else if (!isNativeApk()) {
+      window.addEventListener('focus', checkLatestBuild);
+      checkLatestBuild();
     }
   });
 })();

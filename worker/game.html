@@ -551,9 +551,10 @@
     <main id="arena" class="flex-1 w-full relative flex flex-col items-center justify-center px-1.5 sm:px-3 py-1 min-h-0">
       <div id="game-join-requests" class="club-live-requests hidden" aria-label="طلبات دخول القعدة"></div>
 
-  <aside id="moment-clip" class="moment-clip" data-kind="clip" hidden aria-hidden="true">
+  <aside id="moment-clip" class="moment-clip" data-kind="clip" hidden onclick="UI.dismissMomentClip()" title="اضغط للإخفاء">
     <video id="moment-video" muted playsinline preload="none" disablepictureinpicture></video>
     <div id="moment-meme"></div>
+    <p id="moment-sender" class="moment-sender" hidden></p>
     <p id="moment-caption"></p>
   </aside>
       <!-- Top Opponent Seat (Seat 2 in 4P) -->
@@ -671,7 +672,18 @@
   <main id="club-home" aria-labelledby="club-title">
     <div class="club-wrap">
       <header class="club-header">
-        <div class="club-wordmark"><img src="/app-icon-192.png" alt="" width="42" height="42"> <bdi>X DOMINO</bdi></div>
+        <button id="club-install-btn" class="club-install-btn" type="button" dir="rtl" aria-label="تحميل وتثبيت تطبيق إكس دومينو">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>
+          <span>تحميل التطبيق</span>
+        </button>
+        <div class="club-header-brand" dir="rtl">
+          <div class="club-wordmark"><img src="/app-icon-192.png" alt="" width="42" height="42"> <bdi>X DOMINO</bdi></div>
+          <button id="club-header-user" class="club-header-user" type="button" onclick="UI.openFriends()" aria-label="الأصدقاء والحساب">
+            <span id="club-header-avatar" class="club-header-avatar"></span>
+            <span id="club-header-online-dot" class="club-online-dot" data-online="true" aria-hidden="true"></span>
+            <span id="header-friend-count" class="club-count" hidden></span>
+          </button>
+        </div>
       </header>
       <section class="club-hero">
         <div class="club-lead">
@@ -1178,6 +1190,7 @@
       <h2 id="install-title">تحميل إكس دومينو</h2>
       <button id="install-close" type="button" class="secondary-action">إغلاق</button>
     </div>
+    <div id="install-apk-container" class="install-apk-box"><!-- ANDROID_PACKAGE_LINK --></div>
     <section data-install-platform="ios" hidden>
       <ol class="rules-list">
         <li>افتح رابط اللعبة في <strong>Safari</strong>.</li>
@@ -1186,7 +1199,6 @@
       </ol>
     </section>
     <section data-install-platform="android" hidden>
-      <!-- ANDROID_PACKAGE_LINK -->
       <ol class="rules-list">
         <li>افتح رابط اللعبة في <strong>Chrome</strong>.</li>
         <li>من قائمة المتصفح، اختار <strong>تثبيت التطبيق</strong> أو <strong>إضافة إلى الشاشة الرئيسية</strong>.</li>
@@ -2510,6 +2522,7 @@
           initAvatarPicker();
         }
         renderRecoveryControls();
+        renderHeaderUser();
       }
 
       async function refreshAccount(applyProfile = false) {
@@ -4477,9 +4490,27 @@
         renderAvatarPicker('avatar-picker-grid', config.selectedCharId, 'selectCharacter');
       }
 
+      function renderHeaderUser() {
+        const avatarHost = document.getElementById('club-header-avatar');
+        const dot = document.getElementById('club-header-online-dot');
+        const btn = document.getElementById('club-header-user');
+        if (!avatarHost) return;
+        const avatarId = account?.avatar || config.selectedCharId || 'afandi';
+        const char = CHARACTERS.find(c => c.id === avatarId) || CHARACTERS[0];
+        avatarHost.innerHTML = renderAvatarSVG(char, 34);
+        const online = navigator.onLine !== false;
+        if (dot) dot.dataset.online = String(online);
+        if (btn) {
+          const name = account?.nickname || localStorage.getItem('cafe-guest-name') || char?.name || 'اللاعب';
+          btn.title = `${name} — ${online ? 'أونلاين · اضغط لفتح الأصدقاء' : 'أوفلاين · اضغط لفتح الأصدقاء'}`;
+          btn.setAttribute('aria-label', `الأصدقاء والحساب (${name})`);
+        }
+      }
+
       function selectCharacter(charId) {
         config.selectedCharId = charId;
         updateAvatarSelection('avatar-picker-grid', charId);
+        renderHeaderUser();
       }
 
       function selectSetting(key, val) {
@@ -4591,6 +4622,7 @@
         initAvatarPicker();
         const guestFace=localStorage.getItem('cafe-guest-avatar');
         if (cafePortraits[guestFace]) selectCharacter(guestFace);
+        renderHeaderUser();
         initClubHome();
         if (performanceReport) {
           for (const button of document.querySelectorAll('[data-performance-button]')) button.hidden = false;
@@ -4631,7 +4663,8 @@
           } else syncState();
         });
         window.addEventListener('focus', syncState);
-        window.addEventListener('online', syncState);
+        window.addEventListener('online', () => { renderHeaderUser(); syncState(); });
+        window.addEventListener('offline', renderHeaderUser);
         setInterval(refreshFriendBadge, 8000);
         accountReady = refreshAccount(true);
         accountReady.then(cafeLoadProfile);
@@ -4654,7 +4687,7 @@
       });
 
       return {
-        cafeShop, cafeSoundMenu, openPerformanceReport,
+        cafeShop, cafeSoundMenu, openPerformanceReport, dismissMomentClip: stopMomentClip,
         computeOrientedVisualTile,
         selectCharacter,
         toggleHandOrder,

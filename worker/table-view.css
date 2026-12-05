@@ -672,19 +672,27 @@ body.at-table :is(#seat-left, #seat-right) > .truncate {
 body.at-table #arena #moment-clip {
   inset-inline: auto;
   position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 124px;
-  max-width: min(28vw, var(--clip-rail, 124px));
+  top: 6px;
+  right: 6px;
+  width: 185px;
+  max-width: 44vw;
   box-sizing: border-box;
   overflow: hidden;
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: pointer;
   z-index: 65;
 }
 
+#moment-clip :is(video, .reaction-face) {
+  max-height: min(26dvh, 148px);
+}
+
 @media (orientation: landscape) {
+  body.at-table #arena #moment-clip {
+    max-width: min(44vw, 185px);
+  }
   #moment-clip :is(video, .reaction-face) {
-    max-height: min(22dvh, 108px);
+    max-height: min(28dvh, 140px);
   }
 }
 

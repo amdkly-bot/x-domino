@@ -1,4 +1,4 @@
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, readdir, stat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import vm from 'node:vm';
 import { roomReactions } from './worker/reactions.mjs';
@@ -42,11 +42,39 @@ const economy = await cafeSource('economy.mjs');
 const tableStyles = await cafeSource('table-view.css');
 // The native build omits the installer so the APK never contains a copy of itself.
 let androidLink = '';
+function parseApkVersion(name) {
+  const match = name.match(/(\d+(?:\.\d+)*)/);
+  return match ? match[1].split('.').map(Number) : [0];
+}
+function compareApkVersions(a, b) {
+  const va = parseApkVersion(a.name);
+  const vb = parseApkVersion(b.name);
+  const len = Math.max(va.length, vb.length);
+  for (let i = 0; i < len; i++) {
+    const diff = (vb[i] || 0) - (va[i] || 0);
+    if (diff !== 0) return diff;
+  }
+  return b.mtimeMs - a.mtimeMs;
+}
 if (!new URL(import.meta.url).searchParams.has('native')) {
   try {
-    const apk = await readFile(new URL('./release/X-Domino-0.10-test.apk', import.meta.url));
-    const path = hashedAsset('X-Domino-0.10-test.apk', 'application/vnd.android.package-archive', apk);
-    androidLink = '<a class="club-button" href="' + path + '" download="X-Domino-0.10-test.apk">تحميل تطبيق أندرويد 0.10 (APK)</a>';
+    const releaseUrl = new URL('./release/', import.meta.url);
+    const entries = await readdir(releaseUrl);
+    const apks = [];
+    for (const name of entries) {
+      if (!name.toLowerCase().endsWith('.apk')) continue;
+      const info = await stat(new URL(name, releaseUrl));
+      if (info.isFile()) apks.push({ name, mtimeMs: info.mtimeMs });
+    }
+    apks.sort(compareApkVersions);
+    if (apks.length) {
+      const latest = apks[0];
+      const apk = await readFile(new URL(latest.name, releaseUrl));
+      const path = hashedAsset(latest.name, 'application/vnd.android.package-archive', apk);
+      const versionMatch = latest.name.match(/(\d+(?:\.\d+)*)/);
+      const versionLabel = versionMatch ? versionMatch[1] : '';
+      androidLink = `<a id="install-apk-link" class="install-apk-btn" href="${path}" download="${latest.name}">تحميل تطبيق أندرويد ${versionLabel} (APK)</a>`;
+    }
   } catch (err) {
     if (err?.code !== 'ENOENT') throw err;
   }
@@ -99,6 +127,9 @@ let html = assembled.replace(moduleScript, `<script type="module" src="${script}
   .replace('<!-- GAME_UTILITIES -->', `<link rel="stylesheet" href="${styles}">`)
   .replace('<!-- CLUB_STYLES -->', '');
 for (const [original, versioned] of Object.entries(icons)) html = html.replaceAll(`"${original}"`, `"${versioned}"`);
+const buildVersion = hash(Buffer.from(script + styles + html)).slice(0, 12);
+const swSource = Buffer.from(pwaAssets['/sw.js'].content, 'base64').toString('utf8');
+pwaAssets['/sw.js'].content = Buffer.from(swSource.replace('x-domino-offline-v1', 'x-domino-offline-' + buildVersion)).toString('base64');
 
 await mkdir(new URL('./dist/server', import.meta.url), { recursive: true });
 await writeFile(new URL('./dist/server/index.js', import.meta.url), `const gameHTML = ${JSON.stringify(html)};\nconst gameEtag = ${JSON.stringify('"' + hash(html) + '"')};\nconst offlineBundle = ${JSON.stringify(offlineBundle)};\nconst pwaAssets = ${JSON.stringify(pwaAssets)};\nconst roomReactions = ${JSON.stringify(roomReactions)};\n${rules}\n${accounts}\n${recovery}\n${social}\n${roomSync}\n${cafeCatalog}\n${economy}\n${server}`);

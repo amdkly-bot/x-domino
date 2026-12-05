@@ -424,7 +424,7 @@ function cafeMessages(previous,messages) {
     const seat=onlineState.roomData.seats.findIndex(s=>s.uid===m.senderUid);
     if(seat<0||!engine)continue;
     if(m.reaction?.kind==='throw') cafeFlight(seat,m.reaction.target,m.reaction.key);
-    else if(m.reaction) showReaction(m.reaction.kind,m.reaction.key,m.text);
+    else if(m.reaction) showReaction(m.reaction.kind,m.reaction.key,m.text,m.sender||onlineState.roomData.seats[seat]?.name||'');
     else cafeBubble(seat,m.text);
   }
 }
