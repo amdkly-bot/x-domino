@@ -30,15 +30,6 @@ function cafeBindOrientation() {
   window.addEventListener('orientationchange', cafeOrientation);
   screen.orientation?.addEventListener?.('change', cafeOrientation);
   document.addEventListener('fullscreenchange', cafeOrientation);
-  const updateClipRail = () => {
-    if (!cafeTableActive) return;
-    const board = cafeRect(cafeId('wooden-table'));
-    const arena = cafeRect(cafeId('arena'));
-    cafeId('moment-clip').style.setProperty('--clip-rail', Math.max(0, arena.right - board.right - 4) + 'px');
-  };
-  const railObserver = new ResizeObserver(updateClipRail);
-  railObserver.observe(cafeId('wooden-table'));
-  railObserver.observe(cafeId('arena'));
 }
 
 async function cafeFullscreenLandscape() {
@@ -166,6 +157,8 @@ function cafeApplyWallet(wallet) {
   cafeWalletState = wallet;
   document.documentElement.dataset.cafeTheme = wallet.theme || 'cafe';
   document.documentElement.dataset.cafeSkin = wallet.skin;
+  const topCoins = document.getElementById?.('club-top-coins');
+  if (topCoins) topCoins.textContent = String(wallet.coins ?? 0);
 }
 async function cafeWalletRequest(item) {
   const serial = ++cafeStyleSerial;
@@ -221,20 +214,29 @@ function cafeGroup(root,label) {
   return row;
 }
 async function cafeShop() {
-  const root = cafeDialog('تخصيص ومتجر');
+  const en = typeof isEn === 'function' && isEn();
+  const shopTitle = en ? 'Shop & Customize' : 'تخصيص ومتجر';
+  const root = cafeDialog(shopTitle);
   const status = cafeId('cafe-dialog-status');
   try { await cafeWalletRequest(); } catch (error) { status.textContent=error.message; return; }
-  if (!cafeId('cafe-dialog').open || cafeId('cafe-dialog-title').textContent !== 'تخصيص ومتجر') return;
+  if (!cafeId('cafe-dialog').open || cafeId('cafe-dialog-title').textContent !== shopTitle) return;
   root.replaceChildren();
   const balance = document.createElement('p');
   balance.className = 'cafe-coins';
-  balance.textContent = (cafePracticeMode()?'رصيد التدريب':'رصيد القعدة')+' · 🪙 '+cafeWalletState.coins;
+  balance.textContent = (cafePracticeMode()
+    ? (en ? 'Practice Balance' : 'رصيد التدريب')
+    : (en ? 'Club Balance' : 'رصيد القعدة')) + ' · 🪙 ' + cafeWalletState.coins;
   root.append(balance);
-  for (const [group,title] of [['theme','الطاولة'],['skin','أحجار الدومينو']]) {
+  const groups = en ? [['theme','Table Theme'],['skin','Domino Tiles']] : [['theme','الطاولة'],['skin','أحجار الدومينو']];
+  for (const [group,title] of groups) {
     const row = cafeGroup(root,title);
     for (const [id,item] of Object.entries(cafeItems).filter(([,entry])=>entry.group===group)) {
       const owned = !item.cost || cafeWalletState.owned.includes(id);
-      const button = cafeButton(item.label+' · '+(cafeWalletState[group]===id?'مُختار':owned?'متاح':item.cost+' 🪙'),async()=>{
+      const itemTitle = typeof cafeItemLabel === 'function' ? cafeItemLabel(id, item.label) : item.label;
+      const stateLabel = cafeWalletState[group]===id
+        ? (en ? 'Selected' : 'مُختار')
+        : owned ? (en ? 'Owned' : 'متاح') : item.cost + ' 🪙';
+      const button = cafeButton(itemTitle + ' · ' + stateLabel, async()=>{
         button.disabled=true;
         try { await cafeWalletRequest(id); await cafeShop(); }
         catch(error) { status.textContent=error.message; button.disabled=false; }
@@ -250,12 +252,13 @@ async function cafeShop() {
       row.append(button);
     }
   }
-  const portraits=cafeGroup(root,'الشخصيات');
+  const portraits=cafeGroup(root, en ? 'Characters' : 'الشخصيات');
   for (const char of CHARACTERS.filter(c=>cafePortraits[c.id])) {
-    const button=cafeButton(char.name,async()=>{
+    const label = typeof charName === 'function' ? charName(char) : char.name;
+    const button=cafeButton(label, async()=>{
       try {
-        if (onlineState.watchKey) throw Error('التخصيص للاعبين على الطاولة.');
-        if (onlineState.active && !await onlineAction('avatar',{charId:char.id})) throw Error('تعذّر تحديث الشخصية على الطاولة.');
+        if (onlineState.watchKey) throw Error(en ? 'Customization is for seated players.' : 'التخصيص للاعبين على الطاولة.');
+        if (onlineState.active && !await onlineAction('avatar',{charId:char.id})) throw Error(en ? 'Could not update avatar.' : 'تعذّر تحديث الشخصية على الطاولة.');
         if (engine && !onlineState.active) { seatCharacters[0]=char; renderSeats(); }
         if (account) { account = await accountRequest('profile',{ nickname:account.nickname,avatar:char.id }); renderAccount(true); }
         else { selectCharacter(char.id); localStorage.setItem('cafe-guest-avatar',char.id); }
@@ -268,19 +271,24 @@ async function cafeShop() {
   }
 }
 function cafeSoundMenu() {
-  const root=cafeDialog('صوت القعدة');
-  for (const [channel,label] of [['ambience','أجواء القهوة والعود'],['effects','مؤثرات اللعب']]) {
+  const en = typeof isEn === 'function' && isEn();
+  const root=cafeDialog(en ? 'Audio Settings' : 'صوت القعدة');
+  const channels = en
+    ? [['ambience','Cafe Ambience & Oud'],['effects','Tile Sound Effects']]
+    : [['ambience','أجواء القهوة والعود'],['effects','مؤثرات اللعب']];
+  for (const [channel,label] of channels) {
     const row=cafeGroup(root,label);
     const settings=CafeAudio.get(channel);
-    const toggle=cafeButton(settings.muted?'تشغيل':'كتم',()=>{
+    const muteText = muted => muted ? (en ? 'Unmute' : 'تشغيل') : (en ? 'Mute' : 'كتم');
+    const toggle=cafeButton(muteText(settings.muted),()=>{
       const muted=!CafeAudio.get(channel).muted;
-      CafeAudio.set(channel,{muted}); toggle.textContent=muted?'تشغيل':'كتم';
+      CafeAudio.set(channel,{muted}); toggle.textContent=muteText(muted);
       toggle.setAttribute('aria-pressed',String(muted));
     });
     toggle.setAttribute('aria-pressed',String(settings.muted));
     const volume=document.createElement('input');
     Object.assign(volume,{type:'range',min:0,max:1,step:0.01,value:settings.volume});
-    volume.setAttribute('aria-label','مستوى '+label);
+    volume.setAttribute('aria-label',(en ? 'Volume: ' : 'مستوى ')+label);
     volume.oninput=()=>CafeAudio.set(channel,{volume:Number(volume.value)});
     row.append(toggle,volume);
   }

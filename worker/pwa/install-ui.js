@@ -1,8 +1,9 @@
 (() => {
   let installPrompt = null;
-  let initialEtag = null;
+  let updatePending = false;
   let lastVersionCheck = 0;
   let reloadingForUpdate = false;
+  const tr = (ar, en) => document.documentElement.lang === 'en' ? en : ar;
   const displayMode = matchMedia('(display-mode: standalone)');
   const appUrl = new URL('/', location.origin).href;
   const isNativeApk = () => Boolean(window.AndroidApp) || location.hostname === 'appassets.androidplatform.net';
@@ -19,6 +20,7 @@
   }
 
   function safeReloadForUpdate() {
+    updatePending = true;
     if (reloadingForUpdate || document.body?.classList.contains('at-table')) return;
     reloadingForUpdate = true;
     location.reload();
@@ -31,13 +33,9 @@
     lastVersionCheck = now;
     try {
       const res = await fetch('/', { method: 'HEAD', cache: 'no-cache' });
-      const etag = res.headers.get('etag');
-      if (!etag) return;
-      if (!initialEtag) {
-        initialEtag = etag;
-        return;
-      }
-      if (etag !== initialEtag) safeReloadForUpdate();
+      const running = document.querySelector('meta[name="x-domino-build"]')?.content;
+      const latest = res.headers.get('x-domino-build');
+      if (running && latest && latest !== running) safeReloadForUpdate();
     } catch {
       // Ignore transient network failures during background sync check.
     }
@@ -84,7 +82,8 @@
     installPrompt = null;
     updateInstallControls();
     try {
-      const choice = await prompt.prompt();
+      await prompt.prompt();
+      const choice = await prompt.userChoice;
       if (choice?.outcome === 'accepted') {
         const dialog = document.getElementById('install-dialog');
         if (dialog.open) dialog.close();
@@ -98,14 +97,14 @@
     const status = document.getElementById('install-status');
     try {
       await navigator.clipboard.writeText(appUrl);
-      status.textContent = 'تم نسخ رابط اللعبة.';
+      status.textContent = tr('تم نسخ رابط اللعبة.', 'Game link copied.');
     } catch {
       const input = document.getElementById('install-link');
       input.value = appUrl;
       input.hidden = false;
       input.focus();
       input.select();
-      status.textContent = 'الرابط جاهز للنسخ.';
+      status.textContent = tr('الرابط جاهز للنسخ.', 'Link ready to copy.');
     }
   }
 
@@ -121,6 +120,10 @@
     document.getElementById('install-copy-link')?.addEventListener('click', copyAppLink);
     updateInstallControls();
 
+    window.addEventListener('x-domino-home', () => {
+      if (updatePending) safeReloadForUpdate();
+      else checkLatestBuild();
+    });
     if ('serviceWorker' in navigator && !isNativeApk()) {
       let hadController = Boolean(navigator.serviceWorker.controller);
       navigator.serviceWorker.addEventListener('controllerchange', () => {

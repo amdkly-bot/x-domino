@@ -181,7 +181,7 @@
         for (const id of ['setup-host-watch', 'lobby-host-watch']) {
           const panel = document.getElementById(id);
           panel.classList.toggle('hidden', !visible);
-          panel.querySelector('[data-watch-toggle]').textContent = data?.spectatorsEnabled ? 'إقفال المشاهدة' : 'تفعيل المشاهدة';
+          panel.querySelector('[data-watch-toggle]').textContent = data?.spectatorsEnabled ? tr('إقفال المشاهدة', 'Disable spectating') : tr('تفعيل المشاهدة', 'Enable spectating');
           panel.querySelector('[data-watch-copy]').classList.toggle('hidden', !data?.spectatorKey);
           const field = panel.querySelector('[data-watch-url]');
           if (!visible || !data?.spectatorKey || !field.value.endsWith('#watch=' + data.spectatorKey)) {
@@ -202,7 +202,7 @@
         document.getElementById('lobby-ready-controls').classList.toggle('hidden', data.spectator);
         document.getElementById('lobby-start-btn').disabled = !active.length || waiting.length > 0;
         const button = document.getElementById('lobby-ready-btn');
-        button.textContent = mine?.lobbyReady ? 'جاهز ✓ · إلغاء' : 'جاهز';
+        button.textContent = mine?.lobbyReady ? tr('جاهز ✓ · إلغاء', 'Ready ✓ · Cancel') : tr('جاهز', 'Ready');
         button.setAttribute('aria-pressed', String(Boolean(mine?.lobbyReady)));
         document.getElementById('lobby-ready-status').textContent = waiting.length
           ? `في الانتظار: ${waiting.map(seat => seat.name).join('، ')}`
@@ -223,7 +223,7 @@
             <span class="text-sm font-bold">${escapeHTML(entry.name)} ${entry.kind === 'watch' ? 'عايز يتفرّج' : 'عايز ينضم'}</span>
             <div class="flex gap-2">
               <button type="button" class="primary-action" onclick="UI.admitPlayer('${entry.id}', true, '${entry.kind}')">قبول</button>
-              <button type="button" class="secondary-action" onclick="UI.admitPlayer('${entry.id}', false, '${entry.kind}')">رفض</button>
+              <button type="button" class="secondary-action" onclick="UI.admitPlayer('${entry.id}', false, '${entry.kind}')">${tr('رفض', 'Decline')}</button>
             </div>
           </div>
         `).join('');
@@ -269,7 +269,12 @@
       }
 
       function closeClubDialog(id) {
-        document.getElementById(id).close();
+        const dialog = document.getElementById(id);
+        if (!dialog) return;
+        dialog.close();
+        if (id === 'friends-dialog') {
+          document.getElementById('club-header-user')?.setAttribute('aria-expanded', 'false');
+        }
       }
 
       async function friendsRequest(action, fields, countOnly = false) {
@@ -281,6 +286,9 @@
         }
         const url = new URL('/api/friends', location.origin);
         if (countOnly) url.searchParams.set('count', '1');
+        if (!action && typeof isPresenceOffline === 'function' && isPresenceOffline()) {
+          url.searchParams.set('offline', '1');
+        }
         if (onlineState.roomCode && !onlineState.watchKey) url.searchParams.set('room', onlineState.roomCode);
         const response = await fetch(url, options);
         const data = await response.json();
@@ -296,8 +304,9 @@
 
       function renderFriendBadge(count, onlineCount = 0) {
         friendBadgeRequest++;
-        const description = count ? `طلبات ودعوات جديدة (${count})` : '';
-        document.getElementById('club-online-count').textContent = account ? `${onlineCount} متصل` : '';
+        const description = count ? tr(`طلبات ودعوات جديدة (${count})`, `New requests & invites (${count})`) : '';
+        document.getElementById('club-online-count').textContent = account
+          ? (isEn() ? `${onlineCount} online` : `${onlineCount} متصل`) : '';
         for (const id of ['friends-count', 'menu-friend-count', 'club-friend-count', 'header-friend-count']) {
           setNotificationCount(id, count);
         }
@@ -342,7 +351,7 @@
 
       function updateMuteButton() {
         const button = document.getElementById('mute-player-btn');
-        if (button) button.textContent = mutedPlayers.has(selectedProfile?.uid) ? 'إلغاء كتم الدردشة' : 'كتم الدردشة';
+        if (button) button.textContent = mutedPlayers.has(selectedProfile?.uid) ? tr('إلغاء كتم الدردشة', 'Unmute chat') : tr('كتم الدردشة', 'Mute chat');
       }
 
       function togglePlayerMute() {
@@ -371,9 +380,9 @@
       }
 
       function friendRequestMessage(status) {
-        if (status === 'friends') return 'اللاعب ده موجود في قائمة أصحابك.';
-        if (status === 'incoming') return 'عندك طلب منه. افتح «أصحابي والترتيب» عشان تقبله.';
-        return 'طلب الصداقة اتبعت. مستني موافقة صاحبك.';
+        if (status === 'friends') return tr('اللاعب ده موجود في قائمة أصحابك.', 'This player is already your friend.');
+        if (status === 'incoming') return tr('عندك طلب منه. افتح «أصحابي والترتيب» عشان تقبله.', 'Open Requests to accept this player’s friend request.');
+        return tr('طلب الصداقة اتبعت. مستني موافقة صاحبك.', 'Friend request sent.');
       }
 
       function friendActionButton(action, uid, label, primary = false) {
@@ -386,8 +395,8 @@
         document.getElementById(section).innerHTML = entries.map(entry => {
           const avatar = CHARACTERS.find(character => character.id === entry.avatar) || CHARACTERS[0];
           const buttons = incoming
-            ? friendActionButton('accept', entry.uid, 'قبول', true) + friendActionButton('decline', entry.uid, 'رفض')
-            : friendActionButton('cancel', entry.uid, 'إلغاء الطلب');
+            ? friendActionButton('accept', entry.uid, tr('قبول', 'Accept'), true) + friendActionButton('decline', entry.uid, tr('رفض', 'Decline'))
+            : friendActionButton('cancel', entry.uid, tr('إلغاء الطلب', 'Cancel request'));
           return `<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-800/60 bg-stone-950/75 p-2">
             <div class="flex min-w-0 items-center gap-2">
               ${renderAvatarSVG(avatar, 32)}
@@ -405,17 +414,17 @@
         renderFriendBadge(incoming.length + invites.length, onlineCount);
         setNotificationCount('friend-requests-count', incoming.length);
         setNotificationCount('friend-invites-count', invites.length);
-        const snapshot = JSON.stringify([players, incoming, outgoing, invites, onlineState.roomCode, onlineState.watchKey]);
+        const snapshot = JSON.stringify([players, incoming, outgoing, invites, onlineState.roomCode, onlineState.watchKey, siteLang]);
         if (snapshot === friendsSnapshot) return;
         friendsSnapshot = snapshot;
         document.getElementById('friends-overview').classList.remove('hidden');
         renderFriendRequests(incoming, true);
         renderFriendRequests(outgoing, false);
         document.getElementById('club-invites-panel').innerHTML = invites.length
-          ? invites.map(invite => `<article class="club-invite-row"><p>${escapeHTML(invite.nickname)} دعاك للقعدة.</p>
-            <button type="button" class="primary-action" onclick="UI.answerClubInvite('${invite.roomCode}', true, this)">انضم</button>
-            <button type="button" class="secondary-action" onclick="UI.answerClubInvite('${invite.roomCode}', false, this)">رفض</button></article>`).join('')
-          : '<p>معندكش دعوات لعب جديدة.</p>';
+          ? invites.map(invite => `<article class="club-invite-row"><p>${tr(escapeHTML(invite.nickname) + ' دعاك للقعدة.', escapeHTML(invite.nickname) + ' invited you to play.')}</p>
+            <button type="button" class="primary-action" onclick="UI.answerClubInvite('${invite.roomCode}', true, this)">${tr('انضم', 'Join')}</button>
+            <button type="button" class="secondary-action" onclick="UI.answerClubInvite('${invite.roomCode}', false, this)">${tr('رفض', 'Decline')}</button></article>`).join('')
+          : `<p>${tr('معندكش دعوات لعب جديدة.', 'No new game invitations.')}</p>`;
         showFriendTab(clubFriendTab);
         filterClubFriends();
       }
@@ -432,45 +441,50 @@
       function filterClubFriends() {
         const term = document.getElementById('club-friends-search').value.trim().toLowerCase();
         const players = (clubFriendsData?.players || []).filter(entry => !entry.mine && entry.nickname.toLowerCase().includes(term));
-        const labels = { online: 'أونلاين', playing: 'أونلاين · بيلعب', offline: 'أوفلاين' };
+        const labels = isEn()
+          ? { online: 'Online', playing: 'Online · Playing', offline: 'Offline' }
+          : { online: 'أونلاين', playing: 'أونلاين · بيلعب', offline: 'أوفلاين' };
         const list = document.getElementById('friends-list');
         const selected = list.querySelector('details[open]')?.dataset.friend;
         const currentRoomInvite = onlineState.active && !onlineState.watchKey && !onlineState.roomData?.solo;
         list.innerHTML = players.length ? players.map(entry => {
           const avatar = CHARACTERS.find(character => character.id === entry.avatar) || CHARACTERS[0];
           const room = entry.activity;
+          const joinTitle = room?.approval
+            ? tr('اطلب الانضمام للطاولة', 'Request to join table')
+            : tr('انضم للطاولة مباشرة', 'Join table directly');
           const joinBtn = room?.canJoin && !onlineState.active
-            ? `<button type="button" class="club-table-join-btn" title="${room.approval ? 'اطلب الانضمام للطاولة' : 'انضم للطاولة مباشرة'}" aria-label="${room.approval ? 'اطلب الانضمام للطاولة' : 'انضم للطاولة'}" onclick="event.preventDefault(); event.stopPropagation(); UI.followClubFriend('${entry.uid}', 'join', this)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M9 10v4M15 10v4M12 10h.01"/></svg></button>`
+            ? `<button type="button" class="club-table-join-btn" title="${joinTitle}" aria-label="${joinTitle}" onclick="event.preventDefault(); event.stopPropagation(); UI.followClubFriend('${entry.uid}', 'join', this)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M9 10v4M15 10v4M12 10h.01"/></svg></button>`
             : '';
           return `<details class="club-friend-card rounded-xl border border-amber-800/60 bg-stone-950/75" name="club-friends" data-friend="${entry.uid}" ${entry.uid === selected ? 'open' : ''}>
             <summary class="club-friend-summary">
             <div class="flex min-w-0 items-center gap-2">
               <span class="text-sm font-black text-amber-300">${entry.place}</span>${renderAvatarSVG(avatar, 32)}
               <div class="min-w-0"><p class="truncate font-bold">${escapeHTML(entry.nickname)}</p>
-              <p class="text-xs text-amber-100/80"><bdi dir="ltr">lvl ${entry.level}</bdi> · ${entry.wins} فوز</p></div>
+              <p class="text-xs text-amber-100/80"><bdi dir="ltr">lvl ${entry.level}</bdi> · ${entry.wins} ${tr('فوز', 'wins')}</p></div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               ${joinBtn}
-              <span class="club-friend-status" data-presence="${entry.presence}"><span class="club-status-dot" aria-hidden="true"></span>${labels[entry.presence] || 'أوفلاين'}</span>
+              <span class="club-friend-status" data-presence="${entry.presence}"><span class="club-status-dot" aria-hidden="true"></span>${labels[entry.presence] || labels.offline}</span>
             </div>
             </summary>
             <div class="club-friend-actions">
-              ${room?.canJoin && !onlineState.active ? `<button type="button" class="primary-action" onclick="UI.followClubFriend('${entry.uid}', 'join', this)">${room.approval ? 'اطلب الانضمام' : 'انضم للطاولة'}</button>` : ''}
-              ${room?.canWatch && !onlineState.active ? `<button type="button" class="secondary-action" onclick="UI.followClubFriend('${entry.uid}', 'watch', this)">اطلب المشاهدة</button>` : ''}
-              ${room && !room.canJoin && !onlineState.active ? '<small>الطاولة مكتملة</small>' : ''}
-              ${room && !room.canWatch && !onlineState.active ? '<small>المشاهدة مقفولة</small>' : ''}
-              ${currentRoomInvite ? friendActionButton('invite', entry.uid, 'ادعُ للقعدة', true) : ''}
-              ${friendActionButton('remove', entry.uid, 'إزالة')}
+              ${room?.canJoin && !onlineState.active ? `<button type="button" class="primary-action" onclick="UI.followClubFriend('${entry.uid}', 'join', this)">${room.approval ? tr('اطلب الانضمام', 'Request Join') : tr('انضم للطاولة', 'Join Table')}</button>` : ''}
+              ${room?.canWatch && !onlineState.active ? `<button type="button" class="secondary-action" onclick="UI.followClubFriend('${entry.uid}', 'watch', this)">${tr('اطلب المشاهدة', 'Watch Match')}</button>` : ''}
+              ${room && !room.canJoin && !onlineState.active ? `<small>${tr('الطاولة مكتملة', 'Table Full')}</small>` : ''}
+              ${room && !room.canWatch && !onlineState.active ? `<small>${tr('المشاهدة مقفولة', 'Spectating Off')}</small>` : ''}
+              ${currentRoomInvite ? friendActionButton('invite', entry.uid, tr('ادعُ للقعدة', 'Invite to Table'), true) : ''}
+              ${friendActionButton('remove', entry.uid, tr('إزالة', 'Remove'))}
             </div>
           </details>`;
-        }).join('') : `<p>${term ? 'مفيش أصحاب بالاسم ده.' : 'معندكش أصحاب هنا لسه. افتح «الطلبات» عشان تضيف صاحب باليوزر نيم.'}</p>`;
+        }).join('') : `<p>${term ? tr('مفيش أصحاب بالاسم ده.', 'No friends match your search.') : tr('معندكش أصحاب هنا لسه. افتح «الطلبات» عشان تضيف صاحب باليوزر نيم.', 'No friends added yet. Open "Requests" to add friends by username.')}</p>`;
       }
 
       async function followClubFriend(uid, kind, button) {
         if (onlineBusy || friendsBusy) return;
         const status = document.getElementById('friends-status');
         if (onlineState.active || engine) {
-          status.textContent = 'اخرج من القعدة الحالية الأول.';
+          status.textContent = tr('اخرج من القعدة الحالية الأول.', 'Leave the current table first.');
           return;
         }
         if (pendingJoin) {
@@ -480,7 +494,7 @@
         onlineBusy = true;
         friendsBusy = true;
         button.disabled = true;
-        status.textContent = 'جاري فتح الماتش…';
+        status.textContent = tr('جاري فتح الماتش…', 'Opening match…');
         try {
           const data = await friendsRequest('follow', { uid, kind });
           if (data.pending) {
@@ -496,7 +510,7 @@
             attachRoom(data);
           }
         } catch (error) {
-          status.textContent = error.message || 'تعذّر فتح الماتش. جرّب تاني.';
+          status.textContent = error.message || tr('تعذّر فتح الماتش. جرّب تاني.', 'Could not open the match. Try again.');
         } finally {
           onlineBusy = false;
           friendsBusy = false;
@@ -511,7 +525,7 @@
           return;
         }
         if (onlineState.active) {
-          document.getElementById('friends-status').textContent = 'غادر القعدة الحالية الأول.';
+          document.getElementById('friends-status').textContent = tr('غادر القعدة الحالية الأول.', 'Leave the current table first.');
           return;
         }
         closeClubDialog('friends-dialog');
@@ -526,6 +540,16 @@
 
       async function openFriends(initialTab = 'friends') {
         const dialog = document.getElementById('friends-dialog');
+        if (!dialog.dataset.drawerBound) {
+          dialog.dataset.drawerBound = '1';
+          dialog.addEventListener('click', event => {
+            const sheet = dialog.querySelector('.club-drawer-sheet');
+            if (sheet && !sheet.contains(event.target)) closeClubDialog('friends-dialog');
+          });
+          dialog.addEventListener('close', () => {
+            document.getElementById('club-header-user')?.setAttribute('aria-expanded', 'false');
+          });
+        }
         if (dialog.open) return;
         const view = ++friendsView;
         const status = document.getElementById('friends-status');
@@ -536,12 +560,15 @@
         document.getElementById('friends-overview').classList.add('hidden');
         form.classList.add('hidden');
         form.reset();
-        status.textContent = 'جاري التحميل…';
+        status.textContent = tr('جاري التحميل…', 'Loading…');
         dialog.showModal();
+        document.getElementById('club-header-user')?.setAttribute('aria-expanded', 'true');
         await accountReady;
         if (!dialog.open || view !== friendsView) return;
         if (!account) {
-          status.innerHTML = 'سجّل دخولك عشان تشوف أصحابك الأونلاين وتنضم لطاولاتهم. <button type="button" class="secondary-action mr-2" onclick="UI.closeClubDialog(\'friends-dialog\'); UI.openClubAccount();">تسجيل الدخول</button>';
+          status.innerHTML = isEn()
+            ? 'Sign in to view online friends and join their live tables. <button type="button" class="secondary-action ml-2" onclick="UI.closeClubDialog(\'friends-dialog\'); UI.openClubAccount();">Sign In</button>'
+            : 'سجّل دخولك عشان تشوف أصحابك الأونلاين وتنضم لطاولاتهم. <button type="button" class="secondary-action mr-2" onclick="UI.closeClubDialog(\'friends-dialog\'); UI.openClubAccount();">تسجيل الدخول</button>';
           return;
         }
         try {
@@ -550,7 +577,7 @@
           renderFriends(data);
           status.textContent = '';
         } catch (error) {
-          status.textContent = error.message || 'تعذر تحميل أصحابك.';
+          status.textContent = error.message || tr('تعذر تحميل أصحابك.', 'Could not load friends.');
         }
       }
 
@@ -573,7 +600,7 @@
           status.textContent = action === 'request' ? friendRequestMessage(data.status) : outcome[action];
           if (action === 'request' && data.status === 'sent') document.getElementById('friend-request-form').reset();
         } catch (error) {
-          if (dialog.open && view === friendsView) status.textContent = error.message || 'تعذر تحديث قائمة الأصدقاء.';
+          if (dialog.open && view === friendsView) status.textContent = error.message || tr('تعذر تحديث قائمة الأصدقاء.', 'Could not refresh friends.');
         } finally {
           friendsBusy = false;
           button.disabled = false;
@@ -641,10 +668,10 @@
         stopMomentClip();
         const sequence = momentSequence;
         const video = document.getElementById('moment-video');
-        document.getElementById('moment-caption').textContent = text;
+        document.getElementById('moment-caption').textContent = reactionCaption('clip', kind, text);
         const senderEl = document.getElementById('moment-sender');
         if (senderEl) {
-          senderEl.textContent = sender ? `من: ${sender}` : '';
+          senderEl.textContent = sender ? (isEn() ? `From: ${sender}` : `من: ${sender}`) : '';
           senderEl.hidden = !sender;
         }
         const panel = document.getElementById('moment-clip');
@@ -666,8 +693,9 @@
       function showReaction(kind, key, text, sender = '') {
         const item = reactionChoice(kind, key);
         if (!item || document.hidden) return;
+        const localizedCaption = reactionCaption(kind, key, text);
         if (kind === 'clip') {
-          showMomentClip(key, text, sender);
+          showMomentClip(key, localizedCaption, sender);
           return;
         }
         stopMomentClip();
@@ -680,10 +708,10 @@
         document.getElementById('moment-meme').append(face);
         const senderEl = document.getElementById('moment-sender');
         if (senderEl) {
-          senderEl.textContent = sender ? `من: ${sender}` : '';
+          senderEl.textContent = sender ? (isEn() ? `From: ${sender}` : `من: ${sender}`) : '';
           senderEl.hidden = !sender;
         }
-        document.getElementById('moment-caption').textContent = text;
+        document.getElementById('moment-caption').textContent = localizedCaption;
         panel.dataset.kind = 'meme';
         panel.hidden = false;
         momentTimer = setTimeout(stopMomentClip, 3500);
@@ -707,7 +735,7 @@
           const art = kind === 'meme'
             ? `<img class="reaction-face" src="${memeArtwork[item.face]}" alt="">`
             : `<span class="reaction-clip-icon" aria-hidden="true">${item.glyph}</span>`;
-          return `<button type="button" class="reaction-choice" onclick="UI.chooseReaction('${kind}', '${key}')">${art}<span>${item.caption}</span></button>`;
+          return `<button type="button" class="reaction-choice" onclick="UI.chooseReaction('${kind}', '${key}')">${art}<span>${reactionCaption(kind, key, item.caption)}</span></button>`;
         }).join('');
         document.getElementById('reactions-status').textContent = '';
       }
@@ -728,7 +756,7 @@
         }
         closeClubDialog('reactions-dialog');
         if (onlineState.active && !onlineState.roomData?.solo) await onlineAction('reaction', { kind, key });
-        else showReaction(kind, key, item.caption, account?.nickname || localStorage.getItem('cafe-guest-name') || 'أنت');
+        else showReaction(kind, key, reactionCaption(kind, key, item.caption), account?.nickname || localStorage.getItem('cafe-guest-name') || tr('أنت', 'You'));
       }
 
       const moveDuration = event => event.type === "GIVE" ? 430 : 310;

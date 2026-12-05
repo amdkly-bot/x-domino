@@ -6,8 +6,8 @@
         document.getElementById('account-forgot-password').hidden = !recoveryAvailable || accountMode !== 'login' || Boolean(account);
         document.getElementById('profile-recovery-settings').hidden = !recoveryAvailable || !account;
         const email = document.getElementById('profile-recovery-address');
-        email.textContent = account?.recoveryEmail || 'لسه مفيش إيميل مؤكّد.';
-        email.dir = account?.recoveryEmail ? 'ltr' : 'rtl';
+        email.textContent = account?.recoveryEmail || tr('لسه مفيش إيميل مؤكّد.', 'No verified email yet.');
+        email.dir = account?.recoveryEmail ? 'ltr' : document.documentElement.dir;
       }
 
       async function submitRecoveryEmail(event) {
@@ -20,12 +20,12 @@
         const password = form.elements.password.value;
         form.elements.password.value = '';
         button.disabled = true;
-        status.textContent = 'جاري إرسال رابط التأكيد…';
+        status.textContent = tr('جاري إرسال رابط التأكيد…', 'Sending confirmation link…');
         try {
           const result = await accountOperation('emailVerifyStart', { email, password });
-          status.textContent = result.alreadyVerified ? 'الإيميل ده مؤكّد بالفعل.' : 'بعتنا رابط تأكيد للإيميل. الرابط صالح لمدة ٢٤ ساعة.';
+          status.textContent = result.alreadyVerified ? tr('الإيميل ده مؤكّد بالفعل.', 'This email is already verified.') : tr('بعتنا رابط تأكيد للإيميل. الرابط صالح لمدة ٢٤ ساعة.', 'Confirmation link sent. It expires in 24 hours.');
         } catch (error) {
-          status.textContent = error instanceof TypeError ? 'تعذّر الاتصال. جرّب تاني.' : error.message;
+          status.textContent = error instanceof TypeError ? tr('تعذّر الاتصال. جرّب تاني.', 'Could not connect. Try again.') : error.message;
         } finally {
           button.disabled = false;
         }
@@ -35,8 +35,8 @@
         const dialog = document.getElementById('account-recovery-dialog');
         const form = document.getElementById('account-recovery-form');
         const button = document.getElementById('account-recovery-submit');
-        const titles = { request: 'نسيت كلمة السر؟', signup: 'كمّل إنشاء الحساب', verify: 'تأكيد إيميل الحساب', reset: 'اختار كلمة سر جديدة' };
-        const labels = { request: 'ابعت رابط الاسترجاع', signup: 'إنشاء الحساب', verify: 'أكّد الإيميل', reset: 'احفظ كلمة السر الجديدة' };
+        const titles = { request: tr('نسيت كلمة السر؟', 'Forgot password?'), signup: tr('كمّل إنشاء الحساب', 'Finish creating your account'), verify: tr('تأكيد إيميل الحساب', 'Verify account email'), reset: tr('اختار كلمة سر جديدة', 'Choose a new password') };
+        const labels = { request: tr('ابعت رابط الاسترجاع', 'Send reset link'), signup: tr('إنشاء الحساب', 'Create account'), verify: tr('أكّد الإيميل', 'Verify email'), reset: tr('احفظ كلمة السر الجديدة', 'Save new password') };
         recoveryMode = mode;
         recoveryToken = token;
         form.reset();
@@ -94,7 +94,7 @@
         } else if (mode === 'signup') {
           const password = form.elements.signupPassword.value;
           if (password !== form.elements.signupConfirmPassword.value) {
-            status.textContent = 'كلمتا السر مختلفتين.';
+            status.textContent = tr('كلمتا السر مختلفتين.', 'Passwords do not match.');
             return;
           }
           action = 'registerFinish';
@@ -104,7 +104,7 @@
         } else {
           const password = form.elements.password.value;
           if (password !== form.elements.confirmPassword.value) {
-            status.textContent = 'كلمتا السر مختلفتين.';
+            status.textContent = tr('كلمتا السر مختلفتين.', 'Passwords do not match.');
             return;
           }
           action = 'passwordResetFinish';
@@ -112,14 +112,14 @@
           form.elements.password.value = '';
           form.elements.confirmPassword.value = '';
         }
-        status.textContent = 'جاري التنفيذ…';
+        status.textContent = tr('جاري التنفيذ…', 'Working…');
         button.disabled = true;
         try {
           await accountOperation(action, fields);
           if (mode !== 'request') await refreshAccount(mode === 'signup');
           if (!dialog.open || recoveryMode !== mode || recoveryToken !== token) return;
           if (mode === 'request') {
-            status.textContent = 'لو الإيميل مربوط بحساب ومؤكّد، هيوصلك رابط تغيير كلمة السر.';
+            status.textContent = tr('لو الإيميل مربوط بحساب ومؤكّد، هيوصلك رابط تغيير كلمة السر.', 'If this verified email belongs to an account, you will receive a reset link.');
             return;
           }
           dialog.close();
@@ -139,7 +139,7 @@
           accountStatus(messages[mode]);
         } catch (error) {
           if (dialog.open && recoveryMode === mode && recoveryToken === token) {
-            status.textContent = error instanceof TypeError ? 'تعذّر الاتصال. جرّب تاني.' : error.message;
+            status.textContent = error instanceof TypeError ? tr('تعذّر الاتصال. جرّب تاني.', 'Could not connect. Try again.') : error.message;
           }
         } finally {
           if (recoveryMode === mode && recoveryToken === token) button.disabled = false;

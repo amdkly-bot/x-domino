@@ -192,12 +192,22 @@ async function handleFriends(request, db) {
   if (request.method === 'GET') {
     const now = Date.now();
     const params = new URL(request.url).searchParams;
-    await noteClubPresence(db, me, params.get('room'), now);
+    if (params.get('offline') === '1') {
+      await db.prepare('DELETE FROM club_presence WHERE account_id = ?').bind(me.id).run();
+    } else {
+      await noteClubPresence(db, me, params.get('room'), now);
+    }
     if (params.get('count') === '1') return json(await clubBadges(db, me.id, now));
     return json(await friendsOverview(db, me));
   }
   check(request.method === 'POST', 405, 'الطلب غير صالح.');
   const body = await readBody(request);
+  if (body.action === 'presence') {
+    const offline = Boolean(body.offline);
+    if (offline) await db.prepare('DELETE FROM club_presence WHERE account_id = ?').bind(me.id).run();
+    else await noteClubPresence(db, me, body.roomCode || null, Date.now());
+    return json({ offline });
+  }
   if (body.action === 'dismissInvite') {
     check(isRoomCode(body.roomCode), 400, 'رابط الدعوة غير صالح.');
     await db.prepare('DELETE FROM game_invites WHERE recipient_id = ? AND room_code = ?')

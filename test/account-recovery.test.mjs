@@ -245,3 +245,34 @@ test('the old public address redirects to the configured game domain and keeps t
   assert.equal((await worker.fetch(new Request(old + '/api/account'), env)).status, 200);
   assert.equal((await worker.fetch(new Request('https://play.x-domino.com/'), env)).status, 200);
 });
+
+test('lobby ranks stored results and credits each daily reward once', async t => {
+  const { client, sqlite } = fixture(t, false);
+  const player = client();
+  const lobby = '/api/lobby';
+  const credentials = {
+    username: 'lobby_player', email: 'lobby@example.test',
+    password: '1234', passwordConfirm: '1234'
+  };
+  assert.equal((await player('register', credentials)).status, 200);
+  assert.equal((await client()('claimDaily', { challengeId: 'play_1' }, lobby)).status, 401);
+  assert.equal((await player('claimDaily', { challengeId: 'play_1' }, lobby)).status, 409);
+
+  const { id } = sqlite.prepare('SELECT id FROM accounts WHERE username = ?').get(credentials.username);
+  sqlite.prepare('INSERT INTO match_results VALUES (?, ?, ?, ?, ?)').run(id, 'lobby-match', 1, 18, Date.now());
+  const { data } = await player(null, {}, lobby);
+  assert.equal(data.leaderboard[0].levelPoints, 18);
+  assert.equal(data.leaderboard[0].rank, 1);
+  assert.equal(Object.hasOwn(data.leaderboard[0], 'username'), false);
+  assert.equal(data.challenges.find(item => item.id === 'play_1').completed, true);
+
+  const claims = await Promise.all([
+    player('claimDaily', { challengeId: 'play_1' }, lobby),
+    player('claimDaily', { challengeId: 'play_1' }, lobby)
+  ]);
+  for (const claim of claims) {
+    assert.equal(claim.status, 200);
+    assert.equal(claim.data.wallet.coins, 10);
+    assert.equal(claim.data.challenges.find(item => item.id === 'play_1').claimed, true);
+  }
+});

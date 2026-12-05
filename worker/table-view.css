@@ -670,10 +670,11 @@ body.at-table :is(#seat-left, #seat-right) > .truncate {
 /* ---------- 6. Non-Blocking Reactions, Speech Bubbles & Throwables ---------- */
 
 body.at-table #arena #moment-clip {
-  inset-inline: auto;
-  position: absolute;
-  top: 6px;
-  right: 6px;
+  position: relative;
+  inset: auto;
+  align-self: flex-end;
+  flex: none;
+  margin: 2px 4px;
   width: 185px;
   max-width: 44vw;
   box-sizing: border-box;
@@ -692,7 +693,7 @@ body.at-table #arena #moment-clip {
     max-width: min(44vw, 185px);
   }
   #moment-clip :is(video, .reaction-face) {
-    max-height: min(28dvh, 140px);
+    max-height: min(20dvh, 140px);
   }
 }
 
@@ -1065,3 +1066,5 @@ body #cafe-dialog.social-popover[data-position="top"] { margin-top: 8px; }
 
 #table-exit-dialog .exit-choices { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 #table-exit-dialog .table-exit { background: #a51f32; color: white; padding: 8px 14px; border-radius: 10px; }
+
+html[lang="ar"] #arena #moment-clip { align-self: flex-start; }

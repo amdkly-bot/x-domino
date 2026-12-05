@@ -495,6 +495,7 @@
     #account-form input[aria-invalid="true"] { border-color: #f87171; }
     #account-password-hint { color: #fca5a5; }
   </style>
+  <!-- GAME_BUILD -->
   <!-- GAME_UTILITIES -->
   <!-- CLUB_STYLES -->
 </head>
@@ -507,8 +508,8 @@
     <header class="w-full px-2 sm:px-4 py-1 sm:py-1.5 bg-stone-950/90 border-b border-amber-800/40 flex items-center justify-between gap-1.5 z-30 shrink-0">
       <div hidden aria-hidden="true" id="legacy-table-badges">
         <span id="spectators-active"></span>
-        <button id="badge-room" onclick="UI.copyRoomInvite()" title="اضغط لنسخ كود الغرفة ورابط الدعوة" class="hidden px-2 py-0.5 rounded-full bg-sky-900/90 hover:bg-sky-800 border border-sky-400/50 text-[10px] sm:text-xs font-black text-sky-200 shrink-0 flex items-center gap-1 transition">
-          <span>🌐 غرفة:</span>
+        <button id="badge-room" onclick="UI.copyRoomInvite()" title="اضغط لنسخ كود الغرفة ورابط الدعوة" class="hidden px-2 py-0.5 rounded-full bg-sky-900/90 hover:bg-sky-800 border border-sky-400/50 text-[10px] sm:text-xs font-black text-sky-200 shrink-0 flex items-center gap-1 transition" data-i18n-title="copyRoomLink">
+          <span><span data-i18n="roomBadge">🌐 غرفة:</span></span>
           <span id="badge-room-code" class="tracking-wider">----</span>
           <span>📋</span>
         </button>
@@ -517,41 +518,41 @@
       <!-- Center Turn Status Pill -->
       <div id="turn-banner" class="px-2.5 py-0.5 sm:px-3.5 sm:py-1 rounded-full bg-stone-900 border border-amber-500/50 text-[11px] sm:text-xs font-extrabold text-amber-200 shadow-inner flex items-center gap-1.5 truncate max-w-[36vw]">
         <span id="turn-indicator-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-        <span id="turn-status-text" class="truncate">جاهز للبدء</span>
-        <span id="timer-pill" class="hidden" aria-label="الوقت المتبقي">20ث</span>
+        <span id="turn-status-text" class="truncate"><span data-i18n="readyToStart">جاهز للبدء</span></span>
+        <span id="timer-pill" class="hidden" aria-label="الوقت المتبقي" data-i18n-aria="timeRemaining"><span data-i18n="initialTimer">20ث</span></span>
       </div>
 
       <!-- Right Controls: Quick Zoom + Mute + Fullscreen + Menu -->
       <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
         <div class="flex items-center bg-stone-900 border border-amber-700/50 rounded-lg overflow-hidden text-amber-200 text-xs font-black">
-          <button onclick="UI.adjustTileScale(-0.1)" title="تصغير الكروت" class="px-2 py-1 hover:bg-stone-800 active:bg-stone-700 transition">−</button>
+          <button onclick="UI.adjustTileScale(-0.1)" title="تصغير الكروت" class="px-2 py-1 hover:bg-stone-800 active:bg-stone-700 transition" data-i18n-title="zoomOutTiles">−</button>
           <span id="header-zoom-label" class="px-1 text-[10px] sm:text-xs tabular-nums text-amber-300">115%</span>
-          <button onclick="UI.adjustTileScale(0.1)" title="تكبير الكروت" class="px-2 py-1 hover:bg-stone-800 active:bg-stone-700 transition">+</button>
+          <button onclick="UI.adjustTileScale(0.1)" title="تكبير الكروت" class="px-2 py-1 hover:bg-stone-800 active:bg-stone-700 transition" data-i18n-title="zoomInTiles">+</button>
         </div>
-        <button id="btn-chat-toggle" onclick="UI.toggleChatDrawer()" title="دردشة القعدة" aria-label="دردشة القعدة" class="hidden relative px-2 py-1 rounded-lg bg-sky-900/80 hover:bg-sky-800 border border-sky-500/40 text-sky-200 text-xs font-bold transition">
+        <button id="btn-chat-toggle" onclick="UI.toggleChatDrawer()" title="دردشة القعدة" aria-label="دردشة القعدة" class="hidden relative px-2 py-1 rounded-lg bg-sky-900/80 hover:bg-sky-800 border border-sky-500/40 text-sky-200 text-xs font-bold transition" data-i18n-title="tableChat" data-i18n-aria="tableChat">
           💬
           <span id="chat-unread-count" class="notification-count hidden" aria-hidden="true"></span>
         </button>
         <button id="btn-reactions" type="button" onclick="UI.openReactions()" aria-label="ميمز وكليبات" aria-haspopup="dialog"
-          class="hidden px-2 py-1 rounded-lg bg-amber-950 border border-amber-600/70 text-amber-200 text-sm">😄</button>
-        <button id="btn-mute" onclick="UI.cafeSoundMenu()" title="الصوت" class="px-2 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-600/50 text-amber-200 text-xs font-bold transition">
+          class="hidden px-2 py-1 rounded-lg bg-amber-950 border border-amber-600/70 text-amber-200 text-sm" data-i18n-aria="reactionMenu">😄</button>
+        <button id="btn-mute" onclick="UI.cafeSoundMenu()" title="الصوت" class="px-2 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-600/50 text-amber-200 text-xs font-bold transition" data-i18n-title="audioMenu">
           🔊
         </button>
-        <button id="btn-fullscreen" onclick="UI.toggleFullscreenLandscape()" title="ملء الشاشة" class="px-2 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-600/50 text-amber-200 text-xs font-bold transition">
+        <button id="btn-fullscreen" onclick="UI.toggleFullscreenLandscape()" title="ملء الشاشة" class="px-2 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-600/50 text-amber-200 text-xs font-bold transition" data-i18n-title="fullscreen">
           ⛶
         </button>
-        <button id="btn-table-exit" class="table-exit" type="button" onclick="UI.exitTable()">خروج</button>
+        <button id="btn-table-exit" class="table-exit" type="button" onclick="UI.exitTable()" data-i18n="exitBtn">خروج</button>
         <button id="btn-menu" onclick="UI.openSetupModal()" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-amber-950 font-extrabold text-xs shadow transition">
-          القائمة<span id="menu-friend-count" class="notification-count friend-count hidden"></span>
+          <span data-i18n="menuBtnLabel">القائمة</span><span id="menu-friend-count" class="notification-count friend-count hidden"></span>
         </button>
       </div>
     </header>
 
     <!-- Main Cafe Table Arena (Maximized Board + Compact External Seats) -->
     <main id="arena" class="flex-1 w-full relative flex flex-col items-center justify-center px-1.5 sm:px-3 py-1 min-h-0">
-      <div id="game-join-requests" class="club-live-requests hidden" aria-label="طلبات دخول القعدة"></div>
+      <div id="game-join-requests" class="club-live-requests hidden" aria-label="طلبات دخول القعدة" data-i18n-aria="tableJoinRequests"></div>
 
-  <aside id="moment-clip" class="moment-clip" data-kind="clip" hidden onclick="UI.dismissMomentClip()" title="اضغط للإخفاء">
+  <aside id="moment-clip" class="moment-clip" data-kind="clip" hidden role="button" tabindex="0" onclick="UI.dismissMomentClip()" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); UI.dismissMomentClip(); }" title="اضغط للإخفاء" data-i18n-title="momentDismissTitle">
     <video id="moment-video" muted playsinline preload="none" disablepictureinpicture></video>
     <div id="moment-meme"></div>
     <p id="moment-sender" class="moment-sender" hidden></p>
@@ -563,7 +564,7 @@
       <!-- Middle Row: Left Seat + Maximized Wooden Table + Right Seat -->
       <div dir="ltr" class="flex-1 w-full flex items-center justify-center gap-1 sm:gap-2 min-h-0">
         <!-- Left Opponent Seat -->
-        <div id="seat-left" dir="rtl" class="hidden z-20 shrink-0"></div>
+        <div id="seat-left" dir="auto" class="hidden z-20 shrink-0"></div>
 
         <!-- Wooden Cafe Table -->
         <div id="wooden-table" class="wood-frame flex-1 h-full max-w-[1160px] rounded-[20px] sm:rounded-[28px] p-1.5 sm:p-2.5 relative flex items-center justify-center min-w-0">
@@ -594,7 +595,7 @@
             <div class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.07]">
               <div class="text-center">
                 <div class="text-2xl sm:text-4xl font-black tracking-widest text-white">X DOMINO</div>
-                <div class="text-xs sm:text-base font-bold text-amber-200">إكس دومينو</div>
+                <div class="text-xs sm:text-base font-bold text-amber-200"><span data-i18n="gameName">إكس دومينو</span></div>
               </div>
             </div>
 
@@ -612,7 +613,7 @@
         </div>
 
         <!-- Right Opponent Seat -->
-        <div id="seat-right" dir="rtl" class="hidden z-20 shrink-0"></div>
+        <div id="seat-right" dir="auto" class="hidden z-20 shrink-0"></div>
       </div>
 
       <!-- Contextual Decision Floating Bar (Give/Substitute or Tayr Prompt) -->
@@ -627,21 +628,21 @@
       <!-- Local Player Badge Above Tiles -->
       <div class="flex w-full max-w-4xl items-center justify-between gap-2 px-1">
         <div id="local-seat-badge" class="min-w-0"></div>
-        <button id="hand-order-btn" type="button" onclick="UI.toggleHandOrder()" aria-pressed="false" class="hidden shrink-0 rounded-lg border border-amber-600/60 bg-stone-900 px-2 py-1 text-xs font-bold text-amber-200">ترتيب اليد</button>
+        <button id="hand-order-btn" type="button" onclick="UI.toggleHandOrder()" aria-pressed="false" data-i18n="sortHandBtn" class="hidden shrink-0 rounded-lg border border-amber-600/60 bg-stone-900 px-2 py-1 text-xs font-bold text-amber-200">ترتيب اليد</button>
       </div>
 
       <div id="spectator-hands" class="hidden grid gap-1"></div>
       <div id="spectator-controls" class="hidden flex w-full max-w-4xl items-center justify-between gap-2 text-sm text-amber-100">
-        <span id="spectator-hand-status">وضع المشاهدة · الكروت بتظهر بعد نهاية الجولة</span>
-        <button type="button" class="secondary-action" onclick="UI.leaveOnlineRoom()">إنهاء المشاهدة</button>
+        <span id="spectator-hand-status" data-i18n="spectatorStatus">وضع المشاهدة · الكروت بتظهر بعد نهاية الجولة</span>
+        <button type="button" class="secondary-action" onclick="UI.leaveOnlineRoom()" data-i18n="endWatchBtn">إنهاء المشاهدة</button>
       </div>
       <!-- Full-Width Hand Strip -->
       <div id="player-hand-strip" dir="ltr" class="w-full max-w-4xl flex items-center gap-1.5">
-        <button id="hand-scroll-left" onclick="UI.scrollHand(-140)" aria-label="تمرير الكروت شمال" class="flex w-7 h-12 rounded-xl bg-stone-800/90 hover:bg-stone-700 border border-amber-600/40 items-center justify-center text-amber-300 font-black shrink-0">‹</button>
+        <button id="hand-scroll-left" onclick="UI.scrollHand(-140)" aria-label="تمرير الكروت شمال" class="flex w-7 h-12 rounded-xl bg-stone-800/90 hover:bg-stone-700 border border-amber-600/40 items-center justify-center text-amber-300 font-black shrink-0" data-i18n-aria="scrollTilesLeft">‹</button>
         <div id="player-hand-container" class="flex-1 flex items-center justify-start gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-1 px-2 min-h-[76px] sm:min-h-[84px]">
           <!-- Local player tiles injected here -->
         </div>
-        <button id="hand-scroll-right" onclick="UI.scrollHand(140)" aria-label="تمرير الكروت يمين" class="flex w-7 h-12 rounded-xl bg-stone-800/90 hover:bg-stone-700 border border-amber-600/40 items-center justify-center text-amber-300 font-black shrink-0">›</button>
+        <button id="hand-scroll-right" onclick="UI.scrollHand(140)" aria-label="تمرير الكروت يمين" class="flex w-7 h-12 rounded-xl bg-stone-800/90 hover:bg-stone-700 border border-amber-600/40 items-center justify-center text-amber-300 font-black shrink-0" data-i18n-aria="scrollTilesRight">›</button>
       </div>
     </footer>
   </div>
@@ -649,21 +650,21 @@
   <div id="cafe-surfaces">
   <div id="cafe-swap" aria-hidden="true"></div>
   <dialog id="table-exit-dialog" class="club-dialog" dir="rtl" aria-labelledby="table-exit-title">
-    <h2 id="table-exit-title">تخرج من الطاولة؟</h2>
+    <h2 id="table-exit-title" data-i18n="exitDialogTitle">تخرج من الطاولة؟</h2>
     <div class="exit-choices">
-      <button class="secondary-action" type="button" autofocus onclick="this.closest('dialog').close()">✕ أكمل اللعب</button>
-      <button class="table-exit" type="button" onclick="UI.confirmTableExit()">✓ تأكيد الخروج</button>
+      <button class="secondary-action" type="button" autofocus onclick="this.closest('dialog').close()" data-i18n="continuePlayBtn">✕ أكمل اللعب</button>
+      <button class="table-exit" type="button" onclick="UI.confirmTableExit()" data-i18n="confirmExitBtn">✓ تأكيد الخروج</button>
     </div>
   </dialog>
-  <dialog id="cafe-dialog" class="club-dialog" dir="rtl"><div class="dialog-top"><h2 id="cafe-dialog-title"></h2><button class="secondary-action" onclick="this.closest('dialog').close()">إغلاق</button></div><div id="cafe-dialog-body"></div><p id="cafe-dialog-status" role="status"></p></dialog>
-  <dialog id="cafe-rematch" class="club-dialog" dir="rtl"><h2>يا بالع، اختار كرسيك <span id="cafe-remaining"></span></h2><div class="cafe-options"></div></dialog>
+  <dialog id="cafe-dialog" class="club-dialog" dir="rtl"><div class="dialog-top"><h2 id="cafe-dialog-title"></h2><button class="secondary-action" onclick="this.closest('dialog').close()"><span data-i18n="closeDialog">إغلاق</span></button></div><div id="cafe-dialog-body"></div><p id="cafe-dialog-status" role="status"></p></dialog>
+  <dialog id="cafe-rematch" class="club-dialog" dir="rtl"><h2><span data-i18n="chooseSeat">يا بالع، اختار كرسيك </span><span id="cafe-remaining"></span></h2><div class="cafe-options"></div></dialog>
   <dialog id="performance-report" class="club-dialog" dir="rtl" aria-labelledby="performance-title">
     <div class="dialog-top">
-      <h2 id="performance-title">قياس الأداء</h2>
-      <button class="secondary-action" onclick="this.closest('dialog').close()">إغلاق</button>
+      <h2 id="performance-title"><span data-i18n="performance">قياس الأداء</span></h2>
+      <button class="secondary-action" onclick="this.closest('dialog').close()"><span data-i18n="closeDialog">إغلاق</span></button>
     </div>
     <div id="performance-values" aria-live="polite"></div>
-    <p class="mt-2 text-sm">القراءات بتتسجل في الصفحة دي بس، وبتبدأ من جديد مع تحديثها.</p>
+    <p class="mt-2 text-sm"><span data-i18n="measurements">القراءات بتتسجل في الصفحة دي بس، وبتبدأ من جديد مع تحديثها.</span></p>
   </dialog>
 
   <span id="friends-alert" role="status"></span>
@@ -672,44 +673,212 @@
   <main id="club-home" aria-labelledby="club-title">
     <div class="club-wrap">
       <header class="club-header">
-        <button id="club-install-btn" class="club-install-btn" type="button" dir="rtl" aria-label="تحميل وتثبيت تطبيق إكس دومينو">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>
-          <span>تحميل التطبيق</span>
-        </button>
-        <div class="club-header-brand" dir="rtl">
-          <div class="club-wordmark"><img src="/app-icon-192.png" alt="" width="42" height="42"> <bdi>X DOMINO</bdi></div>
-          <button id="club-header-user" class="club-header-user" type="button" onclick="UI.openFriends()" aria-label="الأصدقاء والحساب">
+        <div class="club-header-left">
+          <button id="club-install-btn" class="club-install-btn" type="button" aria-label="تحميل وتثبيت تطبيق إكس دومينو" data-i18n-aria="installAria">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>
+            <span data-i18n="installBtn">تحميل التطبيق</span>
+          </button>
+          <div class="club-lang-switch" role="group" aria-label="Language">
+            <button type="button" data-lang-btn="ar" aria-pressed="true" onclick="UI.setSiteLanguage('ar')">عربي</button>
+            <button type="button" data-lang-btn="en" aria-pressed="false" onclick="UI.setSiteLanguage('en')">EN</button>
+          </div>
+        </div>
+
+        <div class="club-header-stats">
+          <button type="button" id="club-top-coins-btn" class="club-stat-pill" onclick="UI.cafeShop()" title="فتح المتجر والمحفظة" data-i18n-title="shopBadgeTitle">
+            <span aria-hidden="true">🪙</span>
+            <strong id="club-top-coins">0</strong>
+          </button>
+          <button type="button" id="club-top-level-btn" class="club-stat-pill" onclick="UI.selectClubSection('profile')">
+            <span aria-hidden="true">⭐</span>
+            <strong id="club-top-level" dir="ltr">lvl 1</strong>
+            <small id="club-top-points">0</small>
+          </button>
+          <button type="button" id="club-top-rooms-btn" class="club-stat-pill club-stat-live" onclick="UI.selectClubSection('rooms')">
+            <span class="club-live-pulse" aria-hidden="true"></span>
+            <strong id="club-top-rooms-count">0</strong>
+            <span data-i18n="roomsBadgeLabel">غرف نشطة</span>
+          </button>
+        </div>
+
+        <div class="club-header-brand">
+          <div class="club-wordmark"><img src="/app-icon-192.png" alt="" width="38" height="38"> <bdi>X DOMINO</bdi></div>
+          <button id="club-header-user" class="club-header-user" type="button" aria-haspopup="dialog" aria-expanded="false" onclick="UI.openFriends()" aria-label="الأصدقاء والحساب" data-i18n-aria="friendsAndAccount">
             <span id="club-header-avatar" class="club-header-avatar"></span>
             <span id="club-header-online-dot" class="club-online-dot" data-online="true" aria-hidden="true"></span>
             <span id="header-friend-count" class="club-count" hidden></span>
           </button>
         </div>
       </header>
-      <section class="club-hero">
-        <div class="club-lead">
-          <p class="club-kicker">قعدة القهوة المصرية</p>
-          <h1 id="club-title">إكس دومينو</h1>
-          <p class="club-description">أربع لاعبين على ترابيزة واحدة. أقل بونط يكسب العشرة.</p>
-          <div class="club-actions" id="club-entry-actions">
-            <button class="club-button club-primary" type="button" onclick="UI.showOnlineHome()">Online</button>
-            <button class="club-button club-outline" type="button" onclick="UI.openSetupModal('offline')">Offline</button>
-            <button id="club-account-button" class="club-button club-outline" type="button" onclick="UI.openClubAccount()">حسابي</button>
-          </div>
-          <div class="club-actions" id="club-online-actions" hidden>
-            <button class="club-button club-primary" type="button" onclick="UI.openSetupModal('quick')">انضمام سريع</button>
-            <button class="club-button club-outline" type="button" onclick="UI.openSetupModal('private')">غرفة أصحاب</button>
-          </div>
-          <button id="club-online-back" class="secondary-action" type="button" onclick="UI.showOnlineHome(false)" hidden>رجوع</button>
-        </div>
-        <div class="club-scene" aria-hidden="true">
-          <div class="club-felt"></div>
-          <div id="club-scene-tiles" class="club-scene-tiles"></div>
-        </div>
-      </section>
-      <footer class="club-footer">
-        <span>تصميم اللعبة — حماد &amp; علي</span>
-        <button hidden data-performance-button type="button" onclick="UI.openPerformanceReport()">قياس الأداء</button>
 
+      <div class="club-hub-shell">
+        <div class="club-stage">
+          <!-- 1. Home / Play Lobby -->
+          <section id="club-panel-home" data-club-panel="home" class="club-hero">
+            <div class="club-lead">
+              <p class="club-kicker" data-i18n="clubKicker">قعدة القهوة المصرية الأصيلة</p>
+              <h1 id="club-title" data-i18n="clubTitle">إكس دومينو</h1>
+              <p class="club-description" data-i18n="clubDescription">أربع لاعبين على ترابيزة واحدة. أقل بونط يكسب العشرة.</p>
+              <div class="club-actions" id="club-entry-actions">
+                <button class="club-button club-primary" type="button" onclick="UI.showOnlineHome()" data-i18n="btnOnline">اللعب أونلاين</button>
+                <button class="club-button club-outline" type="button" onclick="UI.openSetupModal('offline')" data-i18n="btnOffline">لعب بدون نت</button>
+                <button id="club-account-button" class="club-button club-outline" type="button" onclick="UI.openClubAccount()" data-i18n="btnMyAccount">حسابي</button>
+                <button class="club-button club-outline" type="button" onclick="UI.cafeShop()" data-i18n="navShop">المتجر</button>
+              </div>
+              <div class="club-actions" id="club-online-actions" hidden>
+                <button class="club-button club-primary" type="button" onclick="UI.openSetupModal('quick')" data-i18n="btnQuickJoin">انضمام سريع</button>
+                <button class="club-button club-outline" type="button" onclick="UI.openSetupModal('private')" data-i18n="btnPrivateRoom">غرفة أصحاب</button>
+              </div>
+              <button id="club-online-back" class="secondary-action mt-2" type="button" onclick="UI.showOnlineHome(false)" data-i18n="btnBack" hidden>رجوع</button>
+
+              <form class="club-quick-code-bar" onsubmit="UI.quickJoinByCode(event)">
+                <input id="club-quick-code" type="text" maxlength="8" dir="ltr" placeholder="كود الغرفة (8 حروف)..." data-i18n-placeholder="joinCodePlaceholder" aria-label="Room Code" />
+                <button type="submit" class="club-button club-outline" data-i18n="joinCodeBtn">دخول كود</button>
+              </form>
+
+              <div class="club-daily-preview">
+                <div class="club-daily-preview-head">
+                  <strong data-i18n="dailyPreviewTitle">تحديات اليوم</strong>
+                  <button type="button" class="club-link-btn" onclick="UI.selectClubSection('challenges')" data-i18n="viewAllBtn">عرض الكل</button>
+                </div>
+                <div id="club-daily-mini" class="club-daily-mini-list"></div>
+              </div>
+            </div>
+
+            <div class="club-hero-showcase">
+              <div class="club-scene" aria-hidden="true">
+                <div class="club-felt"></div>
+                <div id="club-scene-tiles" class="club-scene-tiles"></div>
+              </div>
+              <div class="club-mode-cards">
+                <button type="button" class="club-mode-card club-mode-card-gold" onclick="UI.findPublicRoom()">
+                  <span class="club-mode-icon" aria-hidden="true">⚡</span>
+                  <div>
+                    <strong data-i18n="btnQuickJoin">انضمام سريع</strong>
+                    <small data-i18n="quickMatchDesc">ادخل أقرب طاولة عامة جاهزة</small>
+                  </div>
+                </button>
+                <button type="button" class="club-mode-card" onclick="UI.openSetupModal('private')">
+                  <span class="club-mode-icon" aria-hidden="true">🔑</span>
+                  <div>
+                    <strong data-i18n="btnPrivateRoom">غرفة أصحاب</strong>
+                    <small data-i18n="privateRoomDesc">أنشئ كود خاص وادعُ أصحابك</small>
+                  </div>
+                </button>
+                <button type="button" class="club-mode-card" onclick="UI.openSetupModal('solo')">
+                  <span class="club-mode-icon" aria-hidden="true">🤖</span>
+                  <div>
+                    <strong data-i18n="soloMatchTitle">ضد الكمبيوتر</strong>
+                    <small data-i18n="soloMatchDesc">تدريب سريع في أي وقت</small>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- 2. Online Rooms Section -->
+          <section id="club-panel-rooms" data-club-panel="rooms" class="club-hub-panel" hidden>
+            <div class="club-panel-header">
+              <div>
+                <h2 data-i18n="onlineRoomsTitle">الغرف الأونلاين المتاحة</h2>
+                <p data-i18n="onlineRoomsSub">انضم مباشرة لأي طاولة عامة أو افتح طاولة جديدة بإعداداتك.</p>
+              </div>
+              <div class="club-panel-actions">
+                <button type="button" class="secondary-action" onclick="UI.refreshClubLobby(true)" data-i18n="refreshBtn">تحديث</button>
+                <button type="button" class="primary-action" onclick="UI.openSetupModal('quick')" data-i18n="createPublicBtn">+ فتح طاولة عامة</button>
+              </div>
+            </div>
+            <div id="club-rooms-list" class="club-rooms-grid"></div>
+          </section>
+
+          <!-- 3. Global Leaderboard Section -->
+          <section id="club-panel-leaderboard" data-club-panel="leaderboard" class="club-hub-panel" hidden>
+            <div class="club-panel-header">
+              <div>
+                <h2 data-i18n="leaderboardTitle">لوحة المتصدرين</h2>
+                <p data-i18n="leaderboardSub">مرتبة حسب نقاط المستوى الحقيقية والانتصارات المسجلة في القاعدة.</p>
+              </div>
+              <button type="button" class="secondary-action" onclick="UI.refreshClubLobby(true)" data-i18n="refreshBtn">تحديث</button>
+            </div>
+            <div id="club-leaderboard-list" class="club-leaderboard-table"></div>
+          </section>
+
+          <!-- 4. Daily Challenges Section -->
+          <section id="club-panel-challenges" data-club-panel="challenges" class="club-hub-panel" hidden>
+            <div class="club-panel-header">
+              <div>
+                <h2 data-i18n="challengesTitle">التحديات اليومية</h2>
+                <p data-i18n="challengesSub">أكمل التحديات في المباريات اليومية واستلم عملات القهوة مجاناً.</p>
+              </div>
+              <span id="club-challenges-day" class="club-day-pill" dir="ltr"></span>
+            </div>
+            <p id="club-challenges-status" class="text-sm text-sky-200 mb-2" role="status"></p>
+            <div id="club-challenges-list" class="club-challenges-grid"></div>
+          </section>
+
+          <!-- 5. Profile & Stats Section -->
+          <section id="club-panel-profile" data-club-panel="profile" class="club-hub-panel" hidden>
+            <div class="club-panel-header">
+              <div>
+                <h2 data-i18n="profileHubTitle">ملفي وإحصائياتي</h2>
+              </div>
+              <div class="club-panel-actions">
+                <button type="button" class="primary-action" onclick="UI.openClubAccount()" data-i18n="editProfileBtn">تعديل الحساب والأفاتار</button>
+              </div>
+            </div>
+            <div class="club-presence-bar">
+              <div>
+                <strong data-i18n="presenceLabel">حالة الظهور للأصدقاء</strong>
+                <p id="club-presence-desc" class="text-xs text-amber-100/75"></p>
+              </div>
+              <button type="button" id="club-presence-toggle-btn" class="club-presence-switch" aria-pressed="true" onclick="UI.togglePresenceMode()">
+                <span class="club-status-dot" aria-hidden="true"></span>
+                <span id="club-presence-toggle-label"><span data-i18n="onlineStatus">أونلاين</span></span>
+              </button>
+            </div>
+            <div id="club-hub-profile-card" class="club-hub-profile-body"></div>
+          </section>
+        </div>
+
+        <!-- Right Navigation Rail -->
+        <nav class="club-nav-rail" aria-label="Club sections">
+          <button type="button" class="club-rail-btn" data-club-nav="home" aria-pressed="true" onclick="UI.selectClubSection('home')">
+            <span class="club-rail-icon" aria-hidden="true">🎲</span>
+            <span class="club-rail-label" data-i18n="navPlay">الرئيسية</span>
+          </button>
+          <button type="button" class="club-rail-btn" data-club-nav="rooms" aria-pressed="false" onclick="UI.selectClubSection('rooms')">
+            <span class="club-rail-icon" aria-hidden="true">🌐</span>
+            <span class="club-rail-label" data-i18n="navRooms">الغرف الأونلاين</span>
+            <span id="nav-rooms-badge" class="club-rail-badge" hidden>0</span>
+          </button>
+          <button type="button" class="club-rail-btn" data-club-nav="leaderboard" aria-pressed="false" onclick="UI.selectClubSection('leaderboard')">
+            <span class="club-rail-icon" aria-hidden="true">🏆</span>
+            <span class="club-rail-label" data-i18n="navLeaderboard">المتصدرين</span>
+          </button>
+          <button type="button" class="club-rail-btn" data-club-nav="challenges" aria-pressed="false" onclick="UI.selectClubSection('challenges')">
+            <span class="club-rail-icon" aria-hidden="true">🎯</span>
+            <span class="club-rail-label" data-i18n="navChallenges">التحديات اليومية</span>
+            <span id="nav-challenges-badge" class="club-rail-badge" hidden>0</span>
+          </button>
+          <button type="button" class="club-rail-btn" data-club-nav="profile" aria-pressed="false" onclick="UI.selectClubSection('profile')">
+            <span class="club-rail-icon" aria-hidden="true">👤</span>
+            <span class="club-rail-label" data-i18n="navProfile">ملفي وإحصائياتي</span>
+          </button>
+          <div class="club-rail-divider" aria-hidden="true"></div>
+          <button type="button" class="club-rail-btn" onclick="UI.openRules()">
+            <span class="club-rail-icon" aria-hidden="true">📖</span>
+            <span class="club-rail-label" data-i18n="rulesBtn">قواعد إكس</span>
+          </button>
+          <button type="button" class="club-rail-btn" onclick="UI.openTraining()">
+            <span class="club-rail-icon" aria-hidden="true">🎓</span>
+            <span class="club-rail-label" data-i18n="trainingBtn">جولة تدريب</span>
+          </button>
+        </nav>
+      </div>
+
+      <footer class="club-footer">
+        <span data-i18n="footerCredit">تصميم اللعبة — حماد &amp; علي</span>
+        <button hidden data-performance-button type="button" onclick="UI.openPerformanceReport()" data-i18n="perfBtn">قياس الأداء</button>
       </footer>
     </div>
   </main>
@@ -720,176 +889,176 @@
         <div class="setup-brand flex items-center gap-2.5">
           <span class="w-10 h-10 rounded-2xl bg-amber-500 text-amber-950 font-black text-2xl flex items-center justify-center shadow-lg">X</span>
           <div>
-            <h2 id="club-setup-title" class="text-xl sm:text-2xl font-black text-amber-300">غرفة أصحاب</h2>
+            <h2 id="club-setup-title" class="text-xl sm:text-2xl font-black text-amber-300"><span data-i18n="privateRoom">غرفة أصحاب</span></h2>
           </div>
         </div>
         <div class="setup-header-actions">
-          <button id="close-setup-btn" type="button" onclick="UI.closeSetupModal()" class="secondary-action">رجوع</button>
+          <button id="close-setup-btn" type="button" onclick="UI.closeSetupModal()" class="secondary-action" data-i18n="btnBack">رجوع</button>
         </div>
       </div>
 
       <div class="space-y-4">
         <section data-setup="invite">
-          <p id="invite-room-number" class="mb-3 text-sm text-amber-100">غرفة رقم <bdi id="invite-room-code" class="font-extrabold text-sky-200" dir="ltr"></bdi></p>
+          <p id="invite-room-number" class="mb-3 text-sm text-amber-100"><span data-i18n="roomCodeLabel">غرفة رقم </span><bdi id="invite-room-code" class="font-extrabold text-sky-200" dir="ltr"></bdi></p>
         </section>
-        <section id="setup-account-panel" data-setup="account invite settings" class="rounded-2xl border border-amber-700/50 bg-stone-950/75 p-3" aria-label="حساب اللاعب">
+        <section id="setup-account-panel" data-setup="account invite settings" class="rounded-2xl border border-amber-700/50 bg-stone-950/75 p-3" aria-label="حساب اللاعب" data-i18n-aria="accountMenu">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p class="font-extrabold text-amber-200" id="account-title">حساب اللاعب</p>
-              <p class="text-sm text-amber-100/75"><bdi id="account-level" class="hidden" dir="ltr"></bdi><span id="account-progress">سجّل دخولك عشان كل عشرة كاملة تتحسب لك.</span></p>
+              <p class="font-extrabold text-amber-200" id="account-title"><span data-i18n="playerAccount">حساب اللاعب</span></p>
+              <p class="text-sm text-amber-100/75"><bdi id="account-level" class="hidden" dir="ltr"></bdi><span id="account-progress"><span data-i18n="recordMatches">سجّل دخولك عشان كل عشرة كاملة تتحسب لك.</span></span></p>
             </div>
             <div class="flex flex-wrap gap-2">
-              <button id="account-open-login" type="button" onclick="UI.openAccountForm('login')" class="rounded-lg bg-amber-500 px-3 py-2 text-sm font-extrabold text-amber-950">تسجيل دخول</button>
-              <button id="account-open-register" type="button" onclick="UI.openAccountForm('register')" class="rounded-lg border border-amber-700 px-3 py-2 text-sm font-bold text-amber-100">حساب جديد</button>
-              <button id="account-open-profile" type="button" onclick="UI.openMyProfile()" class="hidden rounded-lg bg-amber-500 px-3 py-2 text-sm font-extrabold text-amber-950">حسابي</button>
-              <button id="account-logout" type="button" onclick="UI.logoutAccount()" class="hidden rounded-lg border border-amber-700 px-3 py-2 text-sm font-bold text-amber-100">خروج من الحساب</button>
+              <button id="account-open-login" type="button" onclick="UI.openAccountForm('login')" data-i18n="loginBtn" class="rounded-lg bg-amber-500 px-3 py-2 text-sm font-extrabold text-amber-950">تسجيل دخول</button>
+              <button id="account-open-register" type="button" onclick="UI.openAccountForm('register')" data-i18n="registerBtn" class="rounded-lg border border-amber-700 px-3 py-2 text-sm font-bold text-amber-100">حساب جديد</button>
+              <button id="account-open-profile" type="button" onclick="UI.openMyProfile()" data-i18n="btnMyAccount" class="hidden rounded-lg bg-amber-500 px-3 py-2 text-sm font-extrabold text-amber-950">حسابي</button>
+              <button id="account-logout" type="button" onclick="UI.logoutAccount()" data-i18n="logoutBtn" class="hidden rounded-lg border border-amber-700 px-3 py-2 text-sm font-bold text-amber-100">خروج من الحساب</button>
             </div>
           </div>
           <form id="account-form" class="hidden mt-3 space-y-2" onsubmit="UI.submitAccount(event)">
             <div class="grid gap-2 sm:grid-cols-2">
-              <label class="grid gap-1 text-sm">الإيميل
+              <label class="grid gap-1 text-sm"><span data-i18n="emailLabel">الإيميل</span>
                 <input id="account-email" name="email" type="email" required maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false" dir="ltr" class="min-w-0 rounded-lg border border-stone-600 bg-stone-900 px-3 py-2 text-base">
               </label>
-              <label class="hidden gap-1 text-sm">اسم المستخدم
+              <label class="hidden gap-1 text-sm"><span data-i18n="usernameLabel">اسم المستخدم</span>
                 <input id="account-username" name="username" type="text" disabled minlength="3" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" dir="auto" class="min-w-0 rounded-lg border border-stone-600 bg-stone-900 px-3 py-2 text-base">
               </label>
-              <label class="grid gap-1 text-sm">كلمة المرور
+              <label class="grid gap-1 text-sm"><span data-i18n="passwordLabel">كلمة المرور</span>
                 <input id="account-password" name="password" type="password" required aria-describedby="account-password-hint" minlength="4" maxlength="128" autocomplete="current-password" class="min-w-0 rounded-lg border border-stone-600 bg-stone-900 px-3 py-2 text-base">
               </label>
-              <label class="hidden gap-1 text-sm">اكتب كلمة المرور تاني
+              <label class="hidden gap-1 text-sm"><span data-i18n="passwordConfirmLabel">اكتب كلمة المرور تاني</span>
                 <input id="account-password-confirm" name="passwordConfirm" type="password" disabled minlength="4" maxlength="128" autocomplete="new-password" aria-describedby="account-password-hint" class="min-w-0 rounded-lg border border-stone-600 bg-stone-900 px-3 py-2 text-base">
               </label>
             </div>
             <p id="account-password-hint" class="text-sm" role="status" hidden></p>
             <div class="flex gap-2">
-              <button id="account-submit" class="rounded-lg bg-amber-500 px-4 py-2 text-sm font-extrabold text-amber-950">تسجيل دخول</button>
-              <button type="button" onclick="UI.openAccountForm(null)" class="rounded-lg px-3 py-2 text-sm">إلغاء</button>
-              <button id="account-forgot-password" type="button" onclick="UI.openForgotPassword()" class="secondary-action" hidden>نسيت كلمة السر؟</button>
+              <button id="account-submit" class="rounded-lg bg-amber-500 px-4 py-2 text-sm font-extrabold text-amber-950"><span data-i18n="signIn">تسجيل دخول</span></button>
+              <button type="button" onclick="UI.openAccountForm(null)" data-i18n="cancelBtn" class="rounded-lg px-3 py-2 text-sm">إلغاء</button>
+              <button id="account-forgot-password" type="button" onclick="UI.openForgotPassword()" data-i18n="forgotPasswordBtn" class="secondary-action" hidden>نسيت كلمة السر؟</button>
             </div>
           </form>
           <p id="account-status" role="status" class="hidden mt-2 text-sm text-sky-200"></p>
         </section>
 
         <div data-setup="account" id="guest-account-actions"><div id="club-account-actions" class="club-account-actions">
-          <button class="club-button club-outline" type="button" onclick="UI.openFriends('invites')">الدعوات والأصحاب<span id="club-friend-count" class="notification-count friend-count hidden"></span><small id="club-online-count"></small></button>
-          <button type="button" class="club-button club-outline" onclick="UI.cafeShop()">تخصيص ومتجر</button>
-          <button id="install-app-btn" type="button" class="club-button club-outline">تحميل التطبيق</button>
+          <button class="club-button club-outline" type="button" onclick="UI.openFriends('invites')"><span data-i18n="invitesAndFriendsBtn">الدعوات والأصحاب</span><span id="club-friend-count" class="notification-count friend-count hidden"></span><small id="club-online-count"></small></button>
+          <button type="button" class="club-button club-outline" onclick="UI.cafeShop()" data-i18n="shopAndCustomizeBtn">تخصيص ومتجر</button>
+          <button id="install-app-btn" type="button" class="club-button club-outline" data-i18n="installBtn">تحميل التطبيق</button>
         </div>
 
         </div>
         <!-- Player Name & Character Avatar Selection -->
         <div id="guest-profile" data-setup="quick private join invite solo settings">
-          <label for="input-player-name" class="block text-sm font-bold text-amber-300 mb-1.5">اسمك في القعدة (Nickname) والأفاتار</label>
-          <input id="input-player-name" type="text" maxlength="24" value="المعلم" class="w-full bg-stone-950 border border-amber-700/60 rounded-xl px-3 py-2 text-sm font-bold text-amber-100 focus:outline-none focus:border-amber-400 mb-2.5" placeholder="اكتب اسمك هنا..." />
+          <label for="input-player-name" class="block text-sm font-bold text-amber-300 mb-1.5" data-i18n="guestNicknameLabel">اسمك في القعدة (Nickname) والأفاتار</label>
+          <input id="input-player-name" type="text" maxlength="24" value="المعلم" data-i18n-placeholder="guestNicknamePlaceholder" class="w-full bg-stone-950 border border-amber-700/60 rounded-xl px-3 py-2 text-sm font-bold text-amber-100 focus:outline-none focus:border-amber-400 mb-2.5" placeholder="اكتب اسمك هنا..." />
           <div id="avatar-picker-grid" class="grid grid-cols-4 gap-2">
             <!-- Populated by JS -->
           </div>
         </div>
-        <button id="invite-join" data-setup="invite" type="button" class="hidden club-button club-primary" onclick="UI.joinInvitedRoom()">ادخل كضيف</button>
+        <button id="invite-join" data-setup="invite" type="button" class="hidden club-button club-primary" onclick="UI.joinInvitedRoom()" data-i18n="inviteJoinGuest">ادخل كضيف</button>
 
         <!-- Match Settings Grid -->
         <div data-setup="quick private solo settings" class="grid grid-cols-2 gap-2.5">
           <div class="bg-stone-950/80 border border-amber-800/50 rounded-2xl p-2.5">
-            <p id="limit-setting-label" class="text-sm font-bold text-amber-300 mb-1">حد نهاية المباراة</p>
+            <p id="limit-setting-label" class="text-sm font-bold text-amber-300 mb-1" data-i18n="limitSettingLabel">حد نهاية المباراة</p>
             <div class="grid grid-cols-3 gap-1.5" role="group" aria-labelledby="limit-setting-label">
-              <button type="button" data-limit="all" aria-pressed="true" onclick="UI.selectSetting('targetLimit', 'all')" class="setting-control py-1.5 rounded-xl text-xs font-extrabold">الكل</button>
+              <button type="button" data-limit="all" aria-pressed="true" onclick="UI.selectSetting('targetLimit', 'all')" data-i18n="allOption" class="setting-control py-1.5 rounded-xl text-xs font-extrabold">الكل</button>
               <button type="button" data-limit="101" aria-pressed="false" onclick="UI.selectSetting('targetLimit', 101)" class="setting-control py-1.5 rounded-xl text-xs font-extrabold">101</button>
               <button type="button" data-limit="151" aria-pressed="false" onclick="UI.selectSetting('targetLimit', 151)" class="setting-control py-1.5 rounded-xl text-xs font-extrabold">151</button>
             </div>
           </div>
 
           <div class="rounded-2xl border border-amber-800/50 bg-stone-950/80 p-2.5">
-            <p id="clock-setting-label" class="text-sm font-bold text-amber-300 mb-1">وقت الدور</p>
+            <p id="clock-setting-label" class="text-sm font-bold text-amber-300 mb-1" data-i18n="clockSettingLabel">وقت الدور</p>
             <div class="grid grid-cols-4 gap-1.5" role="group" aria-labelledby="clock-setting-label">
-              <button type="button" data-seconds="all" aria-pressed="true" onclick="UI.selectSetting('turnSeconds', 'all')" class="setting-control py-1.5 rounded-xl text-xs font-extrabold">الكل</button>
-              <button type="button" data-seconds="15" aria-pressed="false" onclick="UI.selectSetting('turnSeconds', 15)" class="setting-control py-1.5 rounded-xl text-xs font-extrabold">١٥ ث</button>
-              <button type="button" data-seconds="20" aria-pressed="false" onclick="UI.selectSetting('turnSeconds', 20)" class="setting-control py-1.5 rounded-xl text-xs font-extrabold">٢٠ ث</button>
-              <button type="button" data-seconds="25" aria-pressed="false" onclick="UI.selectSetting('turnSeconds', 25)" class="setting-control py-1.5 rounded-xl text-xs font-extrabold">٢٥ ث</button>
+              <button type="button" data-seconds="all" aria-pressed="true" onclick="UI.selectSetting('turnSeconds', 'all')" data-i18n="allOption" class="setting-control py-1.5 rounded-xl text-xs font-extrabold">الكل</button>
+              <button type="button" data-seconds="15" aria-pressed="false" onclick="UI.selectSetting('turnSeconds', 15)" data-i18n="sec15" class="setting-control py-1.5 rounded-xl text-xs font-extrabold">١٥ ث</button>
+              <button type="button" data-seconds="20" aria-pressed="false" onclick="UI.selectSetting('turnSeconds', 20)" data-i18n="sec20" class="setting-control py-1.5 rounded-xl text-xs font-extrabold">٢٠ ث</button>
+              <button type="button" data-seconds="25" aria-pressed="false" onclick="UI.selectSetting('turnSeconds', 25)" data-i18n="sec25" class="setting-control py-1.5 rounded-xl text-xs font-extrabold">٢٥ ث</button>
             </div>
           </div>
         </div>
 
-        <p data-setup="quick" class="text-xs text-amber-200/80">«الكل» بتقبل أي قيمة عند البحث عن طاولة.</p>
-        <p data-setup="quick private solo settings" class="text-xs text-amber-200/80">عند بدء ماتش، «الكل» بتختار قيمة من الاختيارات تلقائيًا.</p>
+        <p data-setup="quick" class="text-xs text-amber-200/80" data-i18n="quickAllHint">«الكل» بتقبل أي قيمة عند البحث عن طاولة.</p>
+        <p data-setup="quick private solo settings" class="text-xs text-amber-200/80" data-i18n="startAllHint">عند بدء ماتش، «الكل» بتختار قيمة من الاختيارات تلقائيًا.</p>
 
         <div data-setup="settings" id="table-orientation" class="rounded-2xl border border-amber-800/50 bg-stone-950/80 p-2.5">
-          <p id="table-orientation-label" class="mb-1 text-sm font-bold text-amber-300">اتجاه اللعب</p>
+          <p id="table-orientation-label" class="mb-1 text-sm font-bold text-amber-300" data-i18n="orientationLabel">اتجاه اللعب</p>
           <div id="table-orientation-options" class="grid grid-cols-2 gap-1.5" role="group" aria-labelledby="table-orientation-label">
-            <button type="button" data-orientation="auto" class="setting-control py-1.5 rounded-xl text-xs font-extrabold" aria-pressed="true" onclick="UI.cafeSelectOrientation(false)">تلقائي</button>
-            <button type="button" data-orientation="portrait" class="setting-control py-1.5 rounded-xl text-xs font-extrabold" aria-pressed="false" onclick="UI.cafeSelectOrientation(true)">رأسي</button>
+            <button type="button" data-orientation="auto" class="setting-control py-1.5 rounded-xl text-xs font-extrabold" aria-pressed="true" onclick="UI.cafeSelectOrientation(false)" data-i18n="orientationAuto">تلقائي</button>
+            <button type="button" data-orientation="portrait" class="setting-control py-1.5 rounded-xl text-xs font-extrabold" aria-pressed="false" onclick="UI.cafeSelectOrientation(true)" data-i18n="orientationPortrait">رأسي</button>
           </div>
           <p id="table-orientation-status" role="status" class="mt-1 text-xs text-amber-200/80"></p>
         </div>
 
         <!-- Tile Scale Slider -->
         <div data-setup="settings" class="bg-stone-950/80 border border-amber-800/50 rounded-2xl px-3 py-2 flex items-center justify-between gap-3">
-          <span class="text-xs font-bold text-amber-300">حجم كروت الطاولة:</span>
+          <span class="text-xs font-bold text-amber-300" data-i18n="tileScaleLabel">حجم كروت الطاولة:</span>
           <input id="input-tile-scale" type="range" min="0.85" max="1.5" step="0.05" value="1.15" oninput="UI.setTileScale(this.value)" class="flex-1 accent-amber-500" />
           <span id="tile-scale-label" class="text-xs font-extrabold text-amber-200 w-10 text-left">115%</span>
         </div>
-        <section data-setup="appearance settings" class="appearance-panel" aria-label="ألوان القعدة">
+        <section data-setup="appearance settings" class="appearance-panel" aria-label="ألوان القعدة" data-i18n-aria="tableAppearance">
           <fieldset>
-            <legend>لون الطاولة</legend>
+            <legend data-i18n="tableColorLegend">لون الطاولة</legend>
             <div id="appearance-tableColor" class="appearance-options"></div>
           </fieldset>
           <fieldset>
-            <legend>لون الكروت</legend>
+            <legend data-i18n="tileColorLegend">لون الكروت</legend>
             <div id="appearance-tileColor" class="appearance-options"></div>
           </fieldset>
-          <label class="appearance-clip-toggle"><input id="appearance-clips" type="checkbox" checked> المقاطع الفكاهية</label>
+          <label class="appearance-clip-toggle"><input id="appearance-clips" type="checkbox" checked> <span data-i18n="funnyClipsToggle">المقاطع الفكاهية</span></label>
         </section>
 
         <details data-setup="private" class="rounded-2xl border border-sky-800/70 bg-stone-950/75 p-3">
-          <summary class="cursor-pointer text-sm font-bold text-sky-200">إعدادات الغرفة الأونلاين</summary>
+          <summary class="cursor-pointer text-sm font-bold text-sky-200" data-i18n="roomSettingsSummary">إعدادات الغرفة الأونلاين</summary>
           <div class="mt-3 grid gap-3">
             <fieldset class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-              <legend class="mb-1 font-bold">دخول اللاعبين</legend>
-              <label><input type="radio" name="room-admission" value="open" checked> بالرابط أو الكود</label>
-              <label><input type="radio" name="room-admission" value="approval"> بموافقة المضيف</label>
+              <legend class="mb-1 font-bold" data-i18n="admissionLegend">دخول اللاعبين</legend>
+              <label><input type="radio" name="room-admission" value="open" checked> <span data-i18n="admissionOpen">بالرابط أو الكود</span></label>
+              <label><input type="radio" name="room-admission" value="approval"> <span data-i18n="admissionApproval">بموافقة المضيف</span></label>
             </fieldset>
             <fieldset class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-              <legend class="mb-1 font-bold">دردشة القعدة</legend>
-              <label><input type="radio" name="room-chat-mode" value="open" checked> كتابة حرة ورسائل سريعة</label>
-              <label><input type="radio" name="room-chat-mode" value="quick"> رسائل سريعة بس</label>
+              <legend class="mb-1 font-bold" data-i18n="chatModeLegend">دردشة القعدة</legend>
+              <label><input type="radio" name="room-chat-mode" value="open" checked> <span data-i18n="chatOpen">كتابة حرة ورسائل سريعة</span></label>
+              <label><input type="radio" name="room-chat-mode" value="quick"> <span data-i18n="chatQuick">رسائل سريعة بس</span></label>
             </fieldset>
-            <label class="text-sm font-bold"><input id="setup-spectators" type="checkbox"> السماح بالمشاهدة برابط منفصل</label>
-            <span class="text-xs text-amber-200/80">المتفرج بيشوف الطاولة أثناء اللعب والكروت بعد نهاية الجولة.</span>
+            <label class="text-sm font-bold"><input id="setup-spectators" type="checkbox"> <span data-i18n="allowSpectators">السماح بالمشاهدة برابط منفصل</span></label>
+            <span class="text-xs text-amber-200/80" data-i18n="spectatorNote">المتفرج بيشوف الطاولة أثناء اللعب والكروت بعد نهاية الجولة.</span>
           </div>
         </details>
         <div data-setup="settings" class="flex flex-wrap gap-2">
-          <button type="button" class="secondary-action" onclick="UI.openFriends()">أصحابي والترتيب<span id="friends-count" class="notification-count friend-count hidden"></span></button>
-          <button type="button" class="secondary-action" onclick="UI.openRules()">قواعد إكس</button>
-          <button type="button" class="secondary-action" onclick="UI.openTraining()">جولة تدريب</button>
+          <button type="button" class="secondary-action" onclick="UI.openFriends()"><span data-i18n="friendsAndRankBtn">أصحابي والترتيب</span><span id="friends-count" class="notification-count friend-count hidden"></span></button>
+          <button type="button" class="secondary-action" onclick="UI.openRules()" data-i18n="rulesBtn">قواعد إكس</button>
+          <button type="button" class="secondary-action" onclick="UI.openTraining()" data-i18n="trainingBtn">جولة تدريب</button>
         </div>
-        <div data-setup="settings"><button hidden data-performance-button type="button" class="secondary-action" onclick="UI.openPerformanceReport()">قياس الأداء</button></div>
-        <button data-setup="settings" class="secondary-action" onclick="UI.cafeShop()">تخصيص ومتجر</button>
+        <div data-setup="settings"><button hidden data-performance-button type="button" class="secondary-action" onclick="UI.openPerformanceReport()" data-i18n="perfBtn">قياس الأداء</button></div>
+        <button data-setup="settings" class="secondary-action" onclick="UI.cafeShop()" data-i18n="shopAndCustomizeBtn">تخصيص ومتجر</button>
         <div data-setup="settings" id="setup-host-watch" class="hidden flex flex-wrap gap-2">
           <button type="button" class="secondary-action" onclick="UI.toggleSpectatorInvites()" data-watch-toggle></button>
-          <button type="button" class="secondary-action hidden" onclick="UI.copySpectatorInvite()" data-watch-copy>نسخ رابط المشاهدة</button>
-        <input type="text" readonly dir="ltr" data-watch-url aria-label="رابط المشاهدة" class="hidden w-full rounded-lg border border-sky-700 bg-stone-950 px-2 py-1.5 text-sm text-sky-100">
+          <button type="button" class="secondary-action hidden" onclick="UI.copySpectatorInvite()" data-watch-copy data-i18n="copyWatchLink">نسخ رابط المشاهدة</button>
+        <input type="text" readonly dir="ltr" data-watch-url aria-label="رابط المشاهدة" class="hidden w-full rounded-lg border border-sky-700 bg-stone-950 px-2 py-1.5 text-sm text-sky-100" data-i18n-aria="watchLink">
         </div>
-        <button id="cancel-join-wait" type="button" class="secondary-action hidden" onclick="UI.cancelPendingRequest()">إلغاء الطلب</button>
+        <button id="cancel-join-wait" type="button" class="secondary-action hidden" onclick="UI.cancelPendingRequest()" data-i18n="cancelJoinWait">إلغاء الطلب</button>
 
         <!-- Primary Action Buttons -->
         <div class="flex flex-col gap-2.5 pt-1">
-          <button data-setup="offline" type="button" class="club-button club-primary" onclick="UI.openSetupModal('solo')">ضد الكمبيوتر</button>
-          <button data-setup="offline" type="button" class="club-button club-outline" onclick="UI.openHotspot()">هوتسبوت</button>
-          <button data-setup="solo" type="button" class="club-button club-primary" onclick="UI.startNewMatch()">ابدأ اللعب</button>
-          <button data-setup="private" type="button" class="club-button club-primary" onclick="UI.createOnlineRoom()">إنشاء غرفة خاصة</button>
-          <button data-setup="quick" type="button" class="club-button club-primary" onclick="UI.findPublicRoom()">دوّر على طاولة</button>
+          <button data-setup="offline" type="button" class="club-button club-primary" onclick="UI.openSetupModal('solo')" data-i18n="soloMatchTitle">ضد الكمبيوتر</button>
+          <button data-setup="offline" type="button" class="club-button club-outline" onclick="UI.openHotspot()" data-i18n="hotspotBtn">هوتسبوت</button>
+          <button data-setup="solo" type="button" class="club-button club-primary" onclick="UI.startNewMatch()" data-i18n="startPlayBtn">ابدأ اللعب</button>
+          <button data-setup="private" type="button" class="club-button club-primary" onclick="UI.createOnlineRoom()" data-i18n="createPrivateBtn">إنشاء غرفة خاصة</button>
+          <button data-setup="quick" type="button" class="club-button club-primary" onclick="UI.findPublicRoom()" data-i18n="findTableBtn">دوّر على طاولة</button>
           <section id="public-room-suggestion" class="hidden club-suggestion" data-setup="quick">
             <p id="public-room-message" role="status"></p>
-            <button id="public-room-alternate" type="button" class="club-button club-primary" onclick="UI.acceptPublicRoom()">انضم لأقرب طاولة</button>
-            <button type="button" class="club-button club-outline" onclick="UI.createPublicRoom()">افتح طاولة عامة بإعداداتك</button>
+            <button id="public-room-alternate" type="button" class="club-button club-primary" onclick="UI.acceptPublicRoom()" data-i18n="acceptAlternateBtn">انضم لأقرب طاولة</button>
+            <button type="button" class="club-button club-outline" onclick="UI.createPublicRoom()" data-i18n="openPublicWithSettings">افتح طاولة عامة بإعداداتك</button>
           </section>
 
           <p id="setup-online-status" role="status" class="hidden text-sm text-sky-200 break-all"></p>
-          <button id="leave-current-room" onclick="UI.leaveOnlineRoom()" class="hidden rounded-xl bg-rose-900 p-2 font-bold">مغادرة الغرفة الحالية</button>
-          <button id="leave-local-match" type="button" onclick="UI.leaveLocalMatch()" class="hidden rounded-xl bg-rose-900 p-2 font-bold">إنهاء الماتش والرجوع للرئيسية</button>
+          <button id="leave-current-room" onclick="UI.leaveOnlineRoom()" data-i18n="leaveCurrentRoom" class="hidden rounded-xl bg-rose-900 p-2 font-bold">مغادرة الغرفة الحالية</button>
+          <button id="leave-local-match" type="button" onclick="UI.leaveLocalMatch()" data-i18n="leaveLocalMatch" class="hidden rounded-xl bg-rose-900 p-2 font-bold">إنهاء الماتش والرجوع للرئيسية</button>
           <!-- Join Existing Room Box -->
           <div data-setup="private join" class="bg-stone-950/90 border border-sky-700/50 rounded-2xl p-2.5 flex items-center gap-2">
-            <input id="input-join-code" type="text" maxlength="8" aria-label="كود الغرفة" placeholder="ادخل كود الغرفة للانضمام..." class="flex-1 bg-stone-900 border border-stone-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-black text-sky-200 uppercase tracking-widest focus:outline-none focus:border-sky-400" />
-            <button onclick="UI.joinOnlineRoom()" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black text-xs sm:text-sm shrink-0 transition">
+            <input id="input-join-code" type="text" maxlength="8" aria-label="كود الغرفة" placeholder="ادخل كود الغرفة للانضمام..." data-i18n-placeholder="joinCodePlaceholder" class="flex-1 bg-stone-900 border border-stone-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-black text-sky-200 uppercase tracking-widest focus:outline-none focus:border-sky-400" / data-i18n-aria="roomCode">
+            <button onclick="UI.joinOnlineRoom()" data-i18n="joinRoomBtn" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black text-xs sm:text-sm shrink-0 transition">
               انضم لغرفة 🚪
             </button>
           </div>
@@ -904,28 +1073,28 @@
     <div class="bg-stone-900 border-2 border-sky-500/70 rounded-3xl max-w-xl w-full p-4 sm:p-6 shadow-2xl text-amber-100 my-auto">
       <div class="flex items-center justify-between border-b border-sky-800/50 pb-3 mb-4">
         <div>
-          <span id="lobby-room-type" class="club-kicker">غرفة أصحاب</span>
-          <h3 class="text-lg sm:text-xl font-black text-sky-200">غرفة رقم: <span id="lobby-room-code" class="text-amber-300 tracking-widest select-all">----</span></h3>
+          <span id="lobby-room-type" class="club-kicker"><span data-i18n="privateRoom">غرفة أصحاب</span></span>
+          <h3 class="text-lg sm:text-xl font-black text-sky-200"><span data-i18n="roomCodePrefix">غرفة رقم: </span><span id="lobby-room-code" class="text-amber-300 tracking-widest select-all">----</span></h3>
         </div>
-        <button onclick="UI.leaveOnlineRoom()" class="px-3 py-1.5 rounded-xl bg-rose-900/80 hover:bg-rose-800 border border-rose-500/50 text-rose-200 text-xs font-extrabold">
+        <button onclick="UI.leaveOnlineRoom()" data-i18n="lobbyLeaveBtn" class="px-3 py-1.5 rounded-xl bg-rose-900/80 hover:bg-rose-800 border border-rose-500/50 text-rose-200 text-xs font-extrabold">
           مغادرة الغرفة ✕
         </button>
       </div>
 
       <!-- Invite Copy Bar -->
       <div id="lobby-invite" class="bg-stone-950 border border-sky-700/50 rounded-2xl p-3 mb-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-        <div class="text-xs text-sky-200/90 text-center sm:text-right">
+        <div class="text-xs text-sky-200/90 text-center sm:text-right" data-i18n="lobbyInviteHint">
           ابعت الكود أو رابط الدعوة لصحابك عشان يدخلوا معاك في نفس القعدة:
         </div>
-        <div class="club-invite-actions"><button type="button" class="secondary-action" onclick="UI.openFriends()">ادعُ أصحابك</button><button type="button" class="secondary-action" onclick="UI.copyRoomInvite()">نسخ الرابط</button><button type="button" class="secondary-action" onclick="UI.shareRoomWhatsApp()">واتساب</button></div>
+        <div class="club-invite-actions"><button type="button" class="secondary-action" onclick="UI.openFriends()" data-i18n="inviteFriendsBtn">ادعُ أصحابك</button><button type="button" class="secondary-action" onclick="UI.copyRoomInvite()" data-i18n="copyLinkBtn">نسخ الرابط</button><button type="button" class="secondary-action" onclick="UI.shareRoomWhatsApp()" data-i18n="whatsappBtn">واتساب</button></div>
       </div>
 
       <p id="lobby-online-status" role="status" class="hidden text-sm text-sky-200 break-all mb-3"></p>
       <!-- Room Seats List -->
       <div class="mb-4">
         <div class="flex items-center justify-between text-xs font-bold text-amber-300 mb-2">
-          <span>اللاعبون على الترابيزة (<span id="lobby-seats-count">1/4</span>)</span>
-          <span id="lobby-settings-badge" class="text-stone-400">4 لاعبين • الحد 101</span>
+          <span><span data-i18n="tablePlayers">اللاعبون على الترابيزة (</span><span id="lobby-seats-count">1/4</span>)</span>
+          <span id="lobby-settings-badge" class="text-stone-400"><span data-i18n="initialPlayers">4 لاعبين • الحد 101</span></span>
         </div>
         <div class="club-lobby-table"><div class="club-lobby-mark" aria-hidden="true">X</div><div id="lobby-seats-list" class="club-lobby-seats">
           <!-- Populated dynamically -->
@@ -934,22 +1103,22 @@
 
       <div id="lobby-privacy-note" class="mb-3 text-sm text-sky-200"></div>
       <div id="lobby-ready-controls" class="mb-3 flex flex-wrap items-center gap-2">
-        <button id="lobby-ready-btn" type="button" class="primary-action" onclick="UI.toggleLobbyReady()">جاهز</button>
+        <button id="lobby-ready-btn" type="button" class="primary-action" onclick="UI.toggleLobbyReady()" data-i18n="readyBtn">جاهز</button>
         <span id="lobby-ready-status" class="text-sm text-amber-200" role="status"></span>
       </div>
       <div id="lobby-host-watch" class="hidden mb-3 flex flex-wrap items-center gap-2">
         <button type="button" class="secondary-action" onclick="UI.toggleSpectatorInvites()" data-watch-toggle></button>
-        <button type="button" class="secondary-action hidden" onclick="UI.copySpectatorInvite()" data-watch-copy>نسخ رابط المشاهدة</button>
-        <input type="text" readonly dir="ltr" data-watch-url aria-label="رابط المشاهدة" class="hidden w-full rounded-lg border border-sky-700 bg-stone-950 px-2 py-1.5 text-sm text-sky-100">
+        <button type="button" class="secondary-action hidden" onclick="UI.copySpectatorInvite()" data-watch-copy data-i18n="copyWatchLink">نسخ رابط المشاهدة</button>
+        <input type="text" readonly dir="ltr" data-watch-url aria-label="رابط المشاهدة" class="hidden w-full rounded-lg border border-sky-700 bg-stone-950 px-2 py-1.5 text-sm text-sky-100" data-i18n-aria="watchLink">
       </div>
       <div id="lobby-join-requests" class="mb-3 grid gap-2"></div>
       <!-- Lobby Controls -->
       <div id="lobby-host-controls" class="space-y-2">
-        <button id="lobby-start-btn" onclick="UI.hostStartOnlineMatch()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-stone-950 font-black text-base shadow-lg transition">
+        <button id="lobby-start-btn" onclick="UI.hostStartOnlineMatch()" data-i18n="hostStartBtn" class="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-stone-950 font-black text-base shadow-lg transition">
           ابدأ المباراة الآن (وإكمال أي مقعد فاضي ببوت) 🎲
         </button>
       </div>
-      <div id="lobby-guest-wait" class="hidden text-center py-3 px-4 rounded-2xl bg-stone-950/90 border border-amber-700/40 text-xs sm:text-sm font-bold text-amber-200">
+      <div id="lobby-guest-wait" data-i18n="guestWaitNote" class="hidden text-center py-3 px-4 rounded-2xl bg-stone-950/90 border border-amber-700/40 text-xs sm:text-sm font-bold text-amber-200">
         ⏳ في انتظار صاحب الغرفة (المضيف) لبدء المباراة...
       </div>
     </div>
@@ -958,21 +1127,21 @@
   <!-- ==================== ONLINE CAFE CHAT DRAWER ==================== -->
   <div id="chat-drawer" class="hidden fixed bottom-24 left-3 z-[48] w-72 sm:w-80 bg-stone-950/95 border-2 border-sky-500/70 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
     <div class="px-3 py-2 bg-sky-950/90 border-b border-sky-800/60 flex items-center justify-between">
-      <span class="text-xs font-black text-sky-200">💬 كلام القعدة</span>
-      <button id="chat-close" aria-label="إغلاق الدردشة" onclick="UI.toggleChatDrawer()" class="text-xs text-stone-300 hover:text-white font-bold">إغلاق ✕</button>
+      <span class="text-xs font-black text-sky-200" data-i18n="chatTitle">💬 كلام القعدة</span>
+      <button id="chat-close" aria-label="إغلاق الدردشة" onclick="UI.toggleChatDrawer()" data-i18n="chatCloseBtn" class="text-xs text-stone-300 hover:text-white font-bold" data-i18n-aria="closeChat">إغلاق ✕</button>
     </div>
     <div id="chat-messages-list" class="p-2.5 h-44 overflow-y-auto space-y-1.5 text-xs">
       <!-- Chat messages -->
     </div>
     <div class="px-2 py-1.5 bg-stone-900 border-t border-stone-800 flex gap-1 overflow-x-auto no-scrollbar">
-      <button onclick="UI.sendQuickChat('العب يا معلم! 🎲')" class="px-2 py-0.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-[10px] text-amber-200 shrink-0">العب يا معلم!</button>
-      <button onclick="UI.sendQuickChat('إكس ولا إيه؟ ⚡')" class="px-2 py-0.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-[10px] text-amber-200 shrink-0">إكس ولا إيه؟</button>
-      <button onclick="UI.sendQuickChat('يا ساتر قفلت! 🔒')" class="px-2 py-0.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-[10px] text-amber-200 shrink-0">يا ساتر قفلت!</button>
-      <button onclick="UI.sendQuickChat('تسلم إيدك 👏')" class="px-2 py-0.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-[10px] text-amber-200 shrink-0">تسلم إيدك 👏</button>
+      <button onclick="UI.sendQuickChat('العب يا معلم! 🎲')" class="px-2 py-0.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-[10px] text-amber-200 shrink-0"><span data-i18n="quickChatPlay">العب يا معلم!</span></button>
+      <button onclick="UI.sendQuickChat('إكس ولا إيه؟ ⚡')" class="px-2 py-0.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-[10px] text-amber-200 shrink-0"><span data-i18n="quickChatX">إكس ولا إيه؟</span></button>
+      <button onclick="UI.sendQuickChat('يا ساتر قفلت! 🔒')" class="px-2 py-0.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-[10px] text-amber-200 shrink-0"><span data-i18n="quickChatBlocked">يا ساتر قفلت!</span></button>
+      <button onclick="UI.sendQuickChat('تسلم إيدك 👏')" class="px-2 py-0.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-[10px] text-amber-200 shrink-0"><span data-i18n="quickChatPraise">تسلم إيدك 👏</span></button>
     </div>
     <form id="free-chat-form" onsubmit="UI.sendChatForm(event)" class="p-2 bg-stone-950 border-t border-stone-800 flex gap-1.5">
-      <input id="input-chat-msg" type="text" maxlength="80" placeholder="اكتب رسالة لصحابك..." class="flex-1 bg-stone-900 border border-stone-700 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-400" />
-      <button type="submit" class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-stone-950 font-black text-xs">إرسال</button>
+      <input id="input-chat-msg" type="text" maxlength="80" placeholder="اكتب رسالة لصحابك..." data-i18n-placeholder="chatPlaceholder" class="flex-1 bg-stone-900 border border-stone-700 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-400" />
+      <button type="submit" data-i18n="sendBtn" class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-stone-950 font-black text-xs">إرسال</button>
     </form>
   </div>
 
@@ -982,10 +1151,10 @@
 
     <!-- Persistent Floating Toggle Button between Board View & Reveal View -->
     <div id="result-tabs" class="fixed top-12 left-1/2 -translate-x-1/2 z-[60] pointer-events-auto flex items-center gap-2 bg-stone-950/95 border-2 border-amber-400 rounded-full p-1 shadow-2xl">
-      <button id="btn-view-reveal" onclick="UI.setResultViewMode('reveal')" class="px-3.5 py-1 rounded-full text-xs sm:text-sm font-black bg-amber-500 text-amber-950 transition">
+      <button id="btn-view-reveal" onclick="UI.setResultViewMode('reveal')" data-i18n="revealTabBtn" class="px-3.5 py-1 rounded-full text-xs sm:text-sm font-black bg-amber-500 text-amber-950 transition">
         🃏 عرض الكشف والنتيجة
       </button>
-      <button id="btn-view-board" onclick="UI.setResultViewMode('board')" class="px-3.5 py-1 rounded-full text-xs sm:text-sm font-black text-amber-200 hover:bg-stone-800 transition">
+      <button id="btn-view-board" onclick="UI.setResultViewMode('board')" data-i18n="boardTabBtn" class="px-3.5 py-1 rounded-full text-xs sm:text-sm font-black text-amber-200 hover:bg-stone-800 transition">
         👁️ عرض الطاولة
       </button>
     </div>
@@ -996,8 +1165,8 @@
         <p id="board-bar-summary" class="text-xs font-bold text-amber-200"></p>
         <p id="board-round-ready" class="mt-1 text-xs text-amber-100/80" role="status"></p>
       </div>
-      <button class="table-exit result-exit" hidden onclick="UI.exitTable()">خروج</button>
-      <button id="btn-next-from-board" onclick="UI.handleNextRoundOrMatch()" class="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-amber-950 font-black text-xs sm:text-sm">
+      <button class="table-exit result-exit" hidden onclick="UI.exitTable()" data-i18n="exitBtn">خروج</button>
+      <button id="btn-next-from-board" onclick="UI.handleNextRoundOrMatch()" data-i18n="nextBtn" class="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-amber-950 font-black text-xs sm:text-sm">
         التالي
       </button>
     </div>
@@ -1007,25 +1176,25 @@
       <div class="result-scroll">
       <div class="px-4 py-3 bg-gradient-to-r from-amber-950 via-stone-900 to-amber-950 border-b border-amber-700/50 flex items-center justify-between shrink-0">
         <div>
-          <span id="result-finish-badge" class="inline-block px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-500 text-amber-950 mb-0.5">نهاية الجولة</span>
-          <h3 id="result-title" class="text-base sm:text-xl font-black text-amber-200">تفاصيل الجولة وكشف الأيدي</h3>
+          <span id="result-finish-badge" class="inline-block px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-500 text-amber-950 mb-0.5"><span data-i18n="roundOver">نهاية الجولة</span></span>
+          <h3 id="result-title" class="text-base sm:text-xl font-black text-amber-200"><span data-i18n="roundDetails">تفاصيل الجولة وكشف الأيدي</span></h3>
         </div>
         <div id="result-next-opener-info" class="text-left text-xs text-amber-300/90 font-bold"></div>
       </div>
 
       <!-- Bala'a Banner (ONLY shown when match ends!) -->
       <div id="balaa-banner" class="hidden mx-4 mt-3 p-3 rounded-2xl bg-gradient-to-r from-rose-950 via-red-900 to-rose-950 border-2 border-rose-400 text-center shadow-lg shrink-0">
-        <div class="text-lg sm:text-2xl font-black text-rose-200">🚰 البلاعة: <span id="balaa-name" class="text-yellow-300 underline"></span> 🚰</div>
-        <div class="text-xs text-rose-100/90 mt-0.5">وصل للحد الأعلى وانفرد بالخسارة النهائية للمباراة!</div>
+        <div class="text-lg sm:text-2xl font-black text-rose-200"><span data-i18n="balaaLabel">🚰 البلاعة: </span><span id="balaa-name" class="text-yellow-300 underline"></span> 🚰</div>
+        <div class="text-xs text-rose-100/90 mt-0.5"><span data-i18n="balaaExplanation">وصل للحد الأعلى وانفرد بالخسارة النهائية للمباراة!</span></div>
       </div>
 
       <p id="round-ready-status" class="px-4 pt-2 text-sm text-amber-200" role="status"></p>
       <section id="seat-swap" class="hidden club-seat-swap">
         <form id="seat-swap-form" onsubmit="UI.chooseSeatSwap(event)">
-          <label for="seat-swap-player">بدّل مكانك مع لاعب واحد في العشرة الجاية</label>
+          <label for="seat-swap-player"><span data-i18n="swapPrompt">بدّل مكانك مع لاعب واحد في العشرة الجاية</span></label>
           <div>
             <select id="seat-swap-player" required></select>
-            <button type="submit" class="secondary-action">بدّل مكاني</button>
+            <button type="submit" class="secondary-action"><span data-i18n="swapSeat">بدّل مكاني</span></button>
           </div>
         </form>
         <p id="seat-swap-message" role="status"></p>
@@ -1038,8 +1207,8 @@
       </div>
       <div class="px-4 py-3 bg-stone-950 border-t border-amber-800/50 flex items-center justify-between gap-3 shrink-0">
         <div id="tiebreaker-note" class="text-xs text-amber-300 font-bold"></div>
-        <button class="table-exit result-exit" hidden onclick="UI.exitTable()">خروج</button>
-        <button id="btn-result-action" onclick="UI.handleNextRoundOrMatch()" class="px-6 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-amber-950 font-black text-sm sm:text-base shadow-lg">
+        <button class="table-exit result-exit" hidden onclick="UI.exitTable()" data-i18n="exitBtn">خروج</button>
+        <button id="btn-result-action" onclick="UI.handleNextRoundOrMatch()" data-i18n="nextBtn" class="px-6 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-amber-950 font-black text-sm sm:text-base shadow-lg">
           التالي
         </button>
       </div>
@@ -1047,70 +1216,70 @@
   </div>
 
   <dialog id="reactions-dialog" class="club-dialog" dir="rtl" aria-labelledby="reactions-title">
-    <div class="dialog-top"><h2 id="reactions-title">ميمز وكليبات</h2><button type="button" class="secondary-action" onclick="UI.closeClubDialog('reactions-dialog')">إغلاق</button></div>
-    <div class="club-tabs" aria-label="نوع التفاعل">
-      <button type="button" data-reaction-tab="meme" aria-pressed="true" onclick="UI.showReactionTab('meme')">ميمز</button>
-      <button type="button" data-reaction-tab="clip" aria-pressed="false" onclick="UI.showReactionTab('clip')">كليبات</button>
+    <div class="dialog-top"><h2 id="reactions-title" data-i18n="reactionsTitle">ميمز وكليبات</h2><button type="button" class="secondary-action" onclick="UI.closeClubDialog('reactions-dialog')" data-i18n="closeBtn">إغلاق</button></div>
+    <div class="club-tabs" aria-label="نوع التفاعل" data-i18n-aria="reactionType">
+      <button type="button" data-reaction-tab="meme" aria-pressed="true" onclick="UI.showReactionTab('meme')" data-i18n="memesTab">ميمز</button>
+      <button type="button" data-reaction-tab="clip" aria-pressed="false" onclick="UI.showReactionTab('clip')" data-i18n="clipsTab">كليبات</button>
     </div>
     <div id="reaction-choices" class="reaction-choices"></div>
     <p id="reactions-status" class="text-sm text-amber-200" role="status"></p>
   </dialog>
 
   <dialog id="my-profile-dialog" class="club-dialog" dir="rtl" aria-labelledby="my-profile-title">
-    <div class="dialog-top"><h2 id="my-profile-title">حسابي</h2><button type="button" class="secondary-action" onclick="UI.closeClubDialog('my-profile-dialog')">إغلاق</button></div>
-    <p class="mb-3 text-sm text-amber-100/80">اليوزر نيم <bdi id="my-profile-username"></bdi></p>
+    <div class="dialog-top"><h2 id="my-profile-title" data-i18n="myProfileTitle">حسابي</h2><button type="button" class="secondary-action" onclick="UI.closeClubDialog('my-profile-dialog')" data-i18n="closeBtn">إغلاق</button></div>
+    <p class="mb-3 text-sm text-amber-100/80"><span data-i18n="usernameLabel">اليوزر نيم</span> <bdi id="my-profile-username"></bdi></p>
     <p id="profile-coins" class="cafe-coins"></p>
     <div id="profile-account-actions"></div>
-    <button type="button" class="secondary-action" onclick="UI.logoutProfile()">خروج من الحساب</button>
+    <button type="button" class="secondary-action" onclick="UI.logoutProfile()" data-i18n="logoutBtn">خروج من الحساب</button>
     <div id="club-profile-stats" class="club-profile-stats"></div>
     <form class="space-y-3" onsubmit="UI.submitMyProfile(event)">
-      <label for="my-profile-nickname" class="block text-sm font-bold text-amber-300">اسمك في القعدة</label>
+      <label for="my-profile-nickname" class="block text-sm font-bold text-amber-300" data-i18n="guestNicknameLabel">اسمك في القعدة</label>
       <input id="my-profile-nickname" type="text" required maxlength="24" class="w-full bg-stone-950 border border-amber-700/60 rounded-xl px-3 py-2 text-base font-bold text-amber-100" />
-      <p id="my-profile-avatar-label" class="text-sm font-bold text-amber-300">الأفاتار</p>
+      <p id="my-profile-avatar-label" class="text-sm font-bold text-amber-300">Avatar</p>
       <div id="profile-avatar-picker" class="grid grid-cols-4 gap-2" role="group" aria-labelledby="my-profile-avatar-label"></div>
       <p id="my-profile-status" class="text-sm text-sky-200" role="status"></p>
-      <button id="my-profile-save" type="submit" class="primary-action">حفظ التعديلات</button>
+      <button id="my-profile-save" type="submit" class="primary-action" data-i18n="saveChangesBtn">حفظ التعديلات</button>
     </form>
     <details id="profile-recovery-settings" class="club-recovery-settings" hidden>
-      <summary>إيميل الحساب والاسترجاع</summary>
+      <summary data-i18n="recoverySummary">إيميل الحساب والاسترجاع</summary>
       <p id="profile-recovery-address" class="text-sm text-amber-100/80"></p>
       <form class="club-recovery-form" onsubmit="UI.submitRecoveryEmail(event)">
-        <label>الإيميل الجديد
-          <input name="email" type="email" required maxlength="254" autocomplete="email" dir="ltr">
+        <label><span data-i18n="newEmail">الإيميل الجديد
+          </span><input name="email" type="email" required maxlength="254" autocomplete="email" dir="ltr">
         </label>
-        <label>كلمة السر الحالية
-          <input name="password" type="password" required minlength="4" maxlength="128" autocomplete="current-password">
+        <label><span data-i18n="currentPassword">كلمة السر الحالية
+          </span><input name="password" type="password" required minlength="4" maxlength="128" autocomplete="current-password">
         </label>
-        <button type="submit" class="primary-action">ابعت رابط التأكيد</button>
+        <button type="submit" class="primary-action"><span data-i18n="sendConfirmation">ابعت رابط التأكيد</span></button>
         <p id="profile-recovery-status" class="text-sm text-sky-200" role="status"></p>
       </form>
     </details>
   </dialog>
 
   <dialog id="account-recovery-dialog" class="club-dialog" dir="rtl" aria-labelledby="account-recovery-title">
-    <div class="dialog-top"><h2 id="account-recovery-title"></h2><button type="button" class="secondary-action" onclick="UI.closeClubDialog('account-recovery-dialog')">إغلاق</button></div>
+    <div class="dialog-top"><h2 id="account-recovery-title"></h2><button type="button" class="secondary-action" onclick="UI.closeClubDialog('account-recovery-dialog')"><span data-i18n="closeDialog">إغلاق</span></button></div>
     <form id="account-recovery-form" class="club-recovery-form" onsubmit="UI.submitAccountRecovery(event)">
-      <label data-recovery-mode="request">الإيميل المؤكّد
-        <input name="email" type="email" required maxlength="254" autocomplete="email" dir="ltr">
+      <label data-recovery-mode="request"><span data-i18n="verifiedEmail">الإيميل المؤكّد
+        </span><input name="email" type="email" required maxlength="254" autocomplete="email" dir="ltr">
       </label>
-      <p data-recovery-mode="verify" class="text-sm text-amber-100/80">اضغط تأكيد عشان تستخدم الإيميل الجديد للدخول والاسترجاع.</p>
+      <p data-recovery-mode="verify" class="text-sm text-amber-100/80"><span data-i18n="confirmEmailHint">اضغط تأكيد عشان تستخدم الإيميل الجديد للدخول والاسترجاع.</span></p>
       <div class="club-recovery-form" data-recovery-mode="signup">
-        <label>اسم المستخدم للأصدقاء
-          <input name="signupUsername" type="text" required minlength="3" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" dir="auto">
+        <label><span data-i18n="friendUsername">اسم المستخدم للأصدقاء
+          </span><input name="signupUsername" type="text" required minlength="3" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" dir="auto">
         </label>
-        <label>كلمة المرور
-          <input name="signupPassword" type="password" required minlength="4" maxlength="128" autocomplete="new-password">
+        <label><span data-i18n="password">كلمة المرور
+          </span><input name="signupPassword" type="password" required minlength="4" maxlength="128" autocomplete="new-password">
         </label>
-        <label>أكّد كلمة المرور
-          <input name="signupConfirmPassword" type="password" required minlength="4" maxlength="128" autocomplete="new-password">
+        <label><span data-i18n="confirmPassword">أكّد كلمة المرور
+          </span><input name="signupConfirmPassword" type="password" required minlength="4" maxlength="128" autocomplete="new-password">
         </label>
       </div>
       <div class="club-recovery-form" data-recovery-mode="reset">
-        <label>كلمة السر الجديدة
-          <input name="password" type="password" required minlength="4" maxlength="128" autocomplete="new-password">
+        <label><span data-i18n="newPassword">كلمة السر الجديدة
+          </span><input name="password" type="password" required minlength="4" maxlength="128" autocomplete="new-password">
         </label>
-        <label>أكّد كلمة السر الجديدة
-          <input name="confirmPassword" type="password" required minlength="4" maxlength="128" autocomplete="new-password">
+        <label><span data-i18n="confirmNewPassword">أكّد كلمة السر الجديدة
+          </span><input name="confirmPassword" type="password" required minlength="4" maxlength="128" autocomplete="new-password">
         </label>
       </div>
       <button id="account-recovery-submit" type="submit" class="primary-action"></button>
@@ -1119,48 +1288,53 @@
   </dialog>
 
   <dialog id="player-dialog" class="club-dialog" dir="rtl">
-    <div class="dialog-top"><h2>اللاعب</h2><button type="button" class="secondary-action" onclick="UI.closeClubDialog('player-dialog')">إغلاق</button></div>
+    <div class="dialog-top"><h2><span data-i18n="playerLabel">اللاعب</span></h2><button type="button" class="secondary-action" onclick="UI.closeClubDialog('player-dialog')"><span data-i18n="closeDialog">إغلاق</span></button></div>
     <div id="player-card" class="space-y-3"></div>
     <p id="player-card-status" class="mt-2 text-sm text-sky-200" role="status"></p>
   </dialog>
 
-  <dialog id="friends-dialog" class="club-dialog" dir="rtl">
-    <div class="dialog-top"><h2>أصحابي والترتيب</h2><button type="button" class="secondary-action" onclick="UI.closeClubDialog('friends-dialog')">إغلاق</button></div>
-    <form id="friend-request-form" class="hidden mb-3" onsubmit="UI.sendFriendByUsername(event)">
-      <label for="friend-username" class="block text-sm font-bold text-amber-300 mb-1.5">اليوزر نيم بتاع صاحبك</label>
-      <div class="flex items-center gap-2">
-        <input id="friend-username" type="text" dir="auto" required minlength="3" maxlength="24" autocapitalize="none" spellcheck="false" class="min-w-0 flex-1 rounded-lg border border-stone-600 bg-stone-900 px-3 py-2 text-base" />
-        <button type="submit" class="primary-action shrink-0">ابعت طلب</button>
+  <dialog id="friends-dialog" class="club-dialog club-friends-drawer" dir="rtl" aria-labelledby="friends-drawer-title">
+    <div class="club-drawer-sheet">
+      <div class="dialog-top">
+        <h2 id="friends-drawer-title" data-i18n="friendsDialogTitle">أصحابي والترتيب</h2>
+        <button type="button" class="secondary-action" autofocus onclick="UI.closeClubDialog('friends-dialog')" data-i18n="closeBtn">إغلاق</button>
       </div>
-    </form>
-    <p id="friends-status" class="mb-2 text-sm text-sky-200" role="status"></p>
-    <div id="friends-overview" class="hidden space-y-3">
-      <div class="club-tabs">
-        <button type="button" data-friend-tab="friends" onclick="UI.showFriendTab('friends')" aria-pressed="true">الأصحاب</button>
-        <button type="button" data-friend-tab="requests" onclick="UI.showFriendTab('requests')" aria-pressed="false">الطلبات<span id="friend-requests-count" class="notification-count friend-count hidden"></span></button>
-        <button type="button" data-friend-tab="invites" onclick="UI.showFriendTab('invites')" aria-pressed="false">دعوات اللعب<span id="friend-invites-count" class="notification-count friend-count hidden"></span></button>
+      <form id="friend-request-form" class="hidden mb-3" onsubmit="UI.sendFriendByUsername(event)">
+        <label for="friend-username" class="block text-sm font-bold text-amber-300 mb-1.5" data-i18n="friendUsernameLabel">اليوزر نيم بتاع صاحبك</label>
+        <div class="flex items-center gap-2">
+          <input id="friend-username" type="text" dir="auto" required minlength="3" maxlength="24" autocapitalize="none" spellcheck="false" class="min-w-0 flex-1 rounded-lg border border-stone-600 bg-stone-900 px-3 py-2 text-base" />
+          <button type="submit" class="primary-action shrink-0" data-i18n="sendRequestBtn">ابعت طلب</button>
+        </div>
+      </form>
+      <p id="friends-status" class="mb-2 text-sm text-sky-200" role="status"></p>
+      <div id="friends-overview" class="hidden space-y-3">
+        <div class="club-tabs">
+          <button type="button" data-friend-tab="friends" onclick="UI.showFriendTab('friends')" aria-pressed="true" data-i18n="friendsTab">الأصحاب</button>
+          <button type="button" data-friend-tab="requests" onclick="UI.showFriendTab('requests')" aria-pressed="false"><span data-i18n="requestsTab">الطلبات</span><span id="friend-requests-count" class="notification-count friend-count hidden"></span></button>
+          <button type="button" data-friend-tab="invites" onclick="UI.showFriendTab('invites')" aria-pressed="false"><span data-i18n="gameInvitesTab">دعوات اللعب</span><span id="friend-invites-count" class="notification-count friend-count hidden"></span></button>
+        </div>
+        <section id="club-friends-panel">
+          <label for="club-friends-search" data-i18n="searchFriendsLabel">ابحث باسم القعدة</label>
+          <input id="club-friends-search" type="search" class="club-search" oninput="UI.filterClubFriends()" />
+          <div id="friends-list" class="grid gap-2"></div>
+        </section>
+        <div id="club-requests-panel" class="hidden space-y-3">
+        <section id="incoming-friends-section" class="hidden">
+          <h3 class="mb-1.5 text-sm font-bold text-amber-300" data-i18n="incomingRequestsTitle">طلبات وصلتك</h3>
+          <div id="incoming-friends" class="grid gap-2"></div>
+        </section>
+        <section id="outgoing-friends-section" class="hidden">
+          <h3 class="mb-1.5 text-sm font-bold text-amber-300" data-i18n="outgoingRequestsTitle">طلبات بعتها</h3>
+          <div id="outgoing-friends" class="grid gap-2"></div>
+        </section>
+        </div>
+        <div id="club-invites-panel" class="hidden"></div>
       </div>
-      <section id="club-friends-panel">
-        <label for="club-friends-search">ابحث باسم القعدة</label>
-        <input id="club-friends-search" type="search" class="club-search" oninput="UI.filterClubFriends()" />
-        <div id="friends-list" class="grid gap-2"></div>
-      </section>
-      <div id="club-requests-panel" class="hidden space-y-3">
-      <section id="incoming-friends-section" class="hidden">
-        <h3 class="mb-1.5 text-sm font-bold text-amber-300">طلبات وصلتك</h3>
-        <div id="incoming-friends" class="grid gap-2"></div>
-      </section>
-      <section id="outgoing-friends-section" class="hidden">
-        <h3 class="mb-1.5 text-sm font-bold text-amber-300">طلبات بعتها</h3>
-        <div id="outgoing-friends" class="grid gap-2"></div>
-      </section>
-      </div>
-      <div id="club-invites-panel" class="hidden"></div>
     </div>
   </dialog>
 
   <dialog id="rules-dialog" class="club-dialog" dir="rtl">
-    <div class="dialog-top"><h2>قواعد إكس</h2><button type="button" class="secondary-action" onclick="UI.closeClubDialog('rules-dialog')">إغلاق</button></div>
+    <div class="dialog-top"><h2 data-i18n="rulesDialogTitle">قواعد إكس</h2><button type="button" class="secondary-action" onclick="UI.closeClubDialog('rules-dialog')" data-i18n="closeBtn">إغلاق</button></div>
     <ol class="rules-list">
       <li>كل مباراة جديدة فيها ٤ لاعبين، وكل لاعب يبدأ بـ٧ كروت.</li>
       <li>أول جولة يبدأ فيها صاحب الدش ٦/٦، واللعب يلف عكس عقارب الساعة. في مرحلة السد، بنقفل أذرع الدش بكارت مناسب قبل اللعب المفتوح.</li>
@@ -1169,17 +1343,17 @@
       <li><strong>إكس</strong> لما تخلّص كروتك أو تسيب البلاطة وحدها بعد حركة صالحة. إكس يخصم ٢٥ من بونطك.</li>
       <li><strong>طير</strong> ممكن بعد حركة عادية لو فضل في إيدك ٥ بونط أو أقل. لو مفيش حد يقدر يلعب، الجولة بتتقفل ويتحسب بونط الكروت المتبقية.</li>
       <li>العشرة بتخلص عند حد ١٠١ أو ١٥١ لما أعلى لاعب ينفرد بالبونط ويبقى البلاعة. أقل بونط يكسب. لو أعلى بونط متعادل، تلعبوا جولة كسر تعادل.</li>
-      <li>مدة الدور ١٠ أو ١٥ أو ٢٠ ثانية حسب إعداد المباراة. بعدها الكمبيوتر يلعب بدالك، بالأولوية لإكس ثم طير ثم الاستكمال. بعد كل جولة، كل لاعب متصل يضغط «التالي» لما يخلص قراءة النتيجة.</li>
+      <li>مدة الدور ١٥ أو ٢٠ أو ٢٥ ثانية حسب إعداد المباراة. بعدها الكمبيوتر يلعب بدالك، بالأولوية لإكس ثم طير ثم الاستكمال. بعد كل جولة، كل لاعب متصل يضغط «التالي» لما يخلص قراءة النتيجة.</li>
     </ol>
-    <button type="button" class="primary-action mt-4" onclick="UI.closeClubDialog('rules-dialog'); UI.openTraining()">جرّب التدريب</button>
+    <button type="button" class="primary-action mt-4" onclick="UI.closeClubDialog('rules-dialog'); UI.openTraining()" data-i18n="tryTrainingBtn">جرّب التدريب</button>
   </dialog>
 
   <dialog id="training-dialog" class="club-dialog" dir="rtl">
-    <div class="dialog-top"><h2>جولة تدريب</h2><button type="button" class="secondary-action" onclick="UI.closeClubDialog('training-dialog')">إغلاق</button></div>
-    <div class="mb-3 flex flex-wrap gap-2" aria-label="تمارين التدريب">
-      <button type="button" class="secondary-action" onclick="UI.selectTrial('give')">الإعطاء</button>
-      <button type="button" class="secondary-action" onclick="UI.selectTrial('substitute')">البديل</button>
-      <button type="button" class="secondary-action" onclick="UI.selectTrial('tayr')">طير</button>
+    <div class="dialog-top"><h2 data-i18n="trainingDialogTitle">جولة تدريب</h2><button type="button" class="secondary-action" onclick="UI.closeClubDialog('training-dialog')" data-i18n="closeBtn">إغلاق</button></div>
+    <div class="mb-3 flex flex-wrap gap-2" aria-label="تمارين التدريب" data-i18n-aria="trainingExercises">
+      <button type="button" class="secondary-action" onclick="UI.selectTrial('give')" data-i18n="trialGive">الإعطاء</button>
+      <button type="button" class="secondary-action" onclick="UI.selectTrial('substitute')" data-i18n="trialSub">البديل</button>
+      <button type="button" class="secondary-action" onclick="UI.selectTrial('tayr')" data-i18n="trialTayr">طير</button>
     </div>
     <div id="training-stage" class="training-stage"></div>
     <p id="training-feedback" class="mt-3 text-sm text-emerald-200" role="status"></p>
@@ -1187,8 +1361,8 @@
 
   <dialog id="install-dialog" class="club-dialog" dir="rtl" aria-labelledby="install-title">
     <div class="dialog-top">
-      <h2 id="install-title">تحميل إكس دومينو</h2>
-      <button id="install-close" type="button" class="secondary-action">إغلاق</button>
+      <h2 id="install-title" data-i18n="installDialogTitle">تحميل إكس دومينو</h2>
+      <button id="install-close" type="button" class="secondary-action" data-i18n="closeBtn">إغلاق</button>
     </div>
     <div id="install-apk-container" class="install-apk-box"><!-- ANDROID_PACKAGE_LINK --></div>
     <section data-install-platform="ios" hidden>
@@ -1209,11 +1383,11 @@
       <p>افتح رابط اللعبة في <strong>Chrome</strong> أو <strong>Edge</strong>، واضغط أيقونة التثبيت جنب شريط العنوان. هتلاقي اختيار التثبيت كمان في قائمة المتصفح.</p>
     </section>
     <div class="flex flex-wrap gap-2 mt-4">
-      <button id="install-app-now" type="button" class="primary-action" hidden>ثبّت التطبيق</button>
-      <button id="install-copy-link" type="button" class="secondary-action">نسخ رابط اللعبة</button>
+      <button id="install-app-now" type="button" class="primary-action" data-i18n="installNowBtn" hidden>ثبّت التطبيق</button>
+      <button id="install-copy-link" type="button" class="secondary-action" data-i18n="copyGameLinkBtn">نسخ رابط اللعبة</button>
     </div>
     <p id="install-status" role="status" class="mt-2 text-sm text-sky-200"></p>
-    <input id="install-link" type="text" class="install-link" dir="ltr" aria-label="رابط اللعبة" readonly hidden>
+    <input id="install-link" type="text" class="install-link" dir="ltr" aria-label="رابط اللعبة" readonly hidden data-i18n-aria="gameLink">
   </dialog>
 
   </div>
@@ -2434,6 +2608,7 @@
         { id: 'gaber', name: 'الصعيدي', role: 'صاحب النكتة', bg: '#4a3573', accent: '#c5a8f0', skin: '#c08c63', hat: 'wrap' },
         { id: 'fouad', name: 'الحاج فؤاد', role: 'أقدم لاعب', bg: '#4c4e24', accent: '#d6d576', skin: '#ddaa79', hat: 'beret' }
       ];
+    // SITE_I18N
       const avatarAccessories = {
         tarboosh: '<path d="M16 14 L18 6 L30 6 L32 14 Z" fill="#b91c1c"/><line x1="30" y1="7" x2="33" y2="13" stroke="#fbbf24" stroke-width="1.5"/>',
         cap: '<path d="M14 15 C14 9 34 9 34 15 Z" fill="#1f2937"/><rect x="14" y="14" width="22" height="2.5" rx="1" fill="#111827"/>',
@@ -2503,13 +2678,13 @@
         cafeId(account ? 'profile-account-actions' : 'guest-account-actions').append(cafeId('club-account-actions'));
         cafeLoadProfile();
         const signedIn = Boolean(account);
-        document.getElementById('account-title').textContent = signedIn ? account.nickname : 'حساب اللاعب';
+        document.getElementById('account-title').textContent = signedIn ? account.nickname : tr('حساب اللاعب', 'Player Account');
         const level = document.getElementById('account-level');
         level.textContent = signedIn ? `lvl ${account.level}` : '';
         level.classList.toggle('hidden', !signedIn);
         document.getElementById('account-progress').textContent = signedIn
-          ? ` · ${account.wins} فوز · ${account.matches} عشرة · ${account.levelPoints} نقطة`
-          : 'سجّل دخولك عشان كل عشرة كاملة تتحسب لك.';
+          ? (isEn() ? ` · ${account.wins} Wins · ${account.matches} Matches · ${account.levelPoints} pts` : ` · ${account.wins} فوز · ${account.matches} عشرة · ${account.levelPoints} نقطة`)
+          : tr('سجّل دخولك عشان كل عشرة كاملة تتحسب لك.', 'Sign in so every completed match counts toward your rank.');
         document.getElementById('account-open-login').classList.toggle('hidden', signedIn);
         document.getElementById('account-open-register').classList.toggle('hidden', signedIn);
         document.getElementById('account-open-profile').classList.toggle('hidden', !signedIn);
@@ -2523,6 +2698,8 @@
         }
         renderRecoveryControls();
         renderHeaderUser();
+        if (typeof updateLobbyTopBalances === 'function') updateLobbyTopBalances();
+        if (typeof renderProfileHubPanel === 'function') renderProfileHubPanel();
       }
 
       async function refreshAccount(applyProfile = false) {
@@ -2558,7 +2735,7 @@
           input.closest('label').classList.toggle('grid', registering);
         }
         validateAccountPassword();
-        document.getElementById('account-submit').textContent = registering ? 'إنشاء الحساب' : 'تسجيل دخول';
+        document.getElementById('account-submit').textContent = registering ? tr('إنشاء الحساب', 'Create account') : tr('تسجيل دخول', 'Sign in');
         renderRecoveryControls();
         accountStatus('');
         if (mode) document.getElementById('account-email').focus();
@@ -2570,8 +2747,8 @@
         const hint = document.getElementById('account-password-hint');
         const tooShort = Boolean(password.value) && Array.from(password.value).length < 4;
         const mismatch = !confirm.disabled && Boolean(confirm.value) && confirm.value !== password.value;
-        const lengthError = tooShort ? 'كلمة المرور لازم تكون ٤ خانات أو أكتر.' : '';
-        const matchError = mismatch ? 'كلمتا المرور مش متطابقتين.' : '';
+        const lengthError = tooShort ? tr('كلمة المرور لازم تكون ٤ خانات أو أكتر.', 'Password must be at least 4 characters.') : '';
+        const matchError = mismatch ? tr('كلمتا المرور مش متطابقتين.', 'Passwords do not match.') : '';
         password.setCustomValidity(lengthError);
         confirm.setCustomValidity(matchError);
         password.setAttribute('aria-invalid', String(tooShort));
@@ -2602,12 +2779,12 @@
             details.username = document.getElementById('account-username').value;
             details.passwordConfirm = document.getElementById('account-password-confirm').value;
           }
-          accountStatus(mode === 'register' ? 'جاري إنشاء الحساب…' : 'جاري تسجيل الدخول…');
+          accountStatus(mode === 'register' ? tr('جاري إنشاء الحساب…', 'Creating account…') : tr('جاري تسجيل الدخول…', 'Signing in…'));
           account = await accountRequest(mode, details);
           openAccountForm(null);
           renderAccount(true);
           refreshFriendBadge();
-          accountStatus(mode === 'register' ? 'تم إنشاء حسابك.' : 'تم تسجيل الدخول.');
+          accountStatus(mode === 'register' ? tr('تم إنشاء حسابك.', 'Account created.') : tr('تم تسجيل الدخول.', 'Signed in.'));
         } catch (error) {
           accountStatus(error instanceof TypeError ? 'تعذر الاتصال بالحساب. جرب تاني.' : error.message);
         } finally {
@@ -2622,7 +2799,7 @@
         const dialog = document.getElementById('my-profile-dialog');
         if (!account || dialog.open) return;
         document.getElementById('my-profile-username').textContent = account.username;
-        cafeWalletRequest().then(()=>cafeId('profile-coins').textContent='رصيدك · '+cafeWalletState.coins+' عملة').catch(()=>cafeId('profile-coins').textContent='تعذر تحميل الرصيد');
+        cafeWalletRequest().then(()=>cafeId('profile-coins').textContent=tr('رصيدك · '+cafeWalletState.coins+' عملة','Balance · '+cafeWalletState.coins+' coins')).catch(()=>cafeId('profile-coins').textContent=tr('تعذر تحميل الرصيد','Could not load balance'));
         const input = document.getElementById('my-profile-nickname');
         input.value = account.nickname;
         document.getElementById('my-profile-status').textContent = '';
@@ -2660,7 +2837,7 @@
           account = await accountRequest('profile', { nickname, avatar: profileAvatarDraft });
           renderAccount(true);
           document.getElementById('my-profile-dialog').close();
-          accountStatus('اتحفظ اسمك والأفاتار.');
+          accountStatus(tr('اتحفظ اسمك والأفاتار.', 'Name and avatar saved.'));
         } catch (error) {
           status.textContent = error.message || 'تعذر حفظ حسابك. جرب تاني.';
         } finally {
@@ -2682,7 +2859,7 @@
           config.selectedCharId = 'moallem';
           initAvatarPicker();
           renderAccount();
-          accountStatus('تم الخروج من الحساب.');
+          accountStatus(tr('تم الخروج من الحساب.', 'Signed out.'));
         } catch {
           accountStatus('تعذر الخروج من الحساب. جرب تاني.');
         } finally {
@@ -3576,7 +3753,7 @@
         reorderMode = enabled;
         const button = document.getElementById('hand-order-btn');
         button.setAttribute('aria-pressed', String(enabled));
-        button.textContent = enabled ? 'تم الترتيب' : 'ترتيب اليد';
+        button.textContent = enabled ? tr('تم الترتيب', 'Hand sorted') : tr('ترتيب اليد', 'Sort hand');
         document.getElementById('player-hand-container').dataset.reorder = String(enabled);
       }
 
@@ -3917,10 +4094,12 @@
         if (engine.turnState === 'TAYR_PROMPT') {
           const pts = XDominoEngine.handPoints(engine.hands[mySeat]);
           bar.classList.remove('hidden');
-          promptEl.textContent = `معك ${pts} نقط فقط! هل تريد إعلان "طير" أم الاستكمال؟`;
+          promptEl.textContent = isEn()
+            ? `You only have ${pts} pips! Declare "Tayr" or continue playing?`
+            : `معك ${pts} نقط فقط! هل تريد إعلان "طير" أم الاستكمال؟`;
           btnsEl.innerHTML = `
-            <button onclick="UI.humanChooseTayr('TAYR')" class="px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-black text-xs sm:text-sm shadow">طير 🕊️</button>
-            <button onclick="UI.humanChooseTayr('CONTINUE')" class="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-black text-xs sm:text-sm shadow">استكمال اللعب 🎲</button>
+            <button onclick="UI.humanChooseTayr('TAYR')" class="px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-black text-xs sm:text-sm shadow">${tr('طير 🕊️', 'Tayr 🕊️')}</button>
+            <button onclick="UI.humanChooseTayr('CONTINUE')" class="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-black text-xs sm:text-sm shadow">${tr('استكمال اللعب 🎲', 'Continue 🎲')}</button>
           `;
           return;
         }
@@ -3931,16 +4110,22 @@
           bar.classList.remove('hidden');
 
           if (opts.mandatorySubstitute) {
-            promptEl.textContent = `${blockedName} عاجز! يجب عليك اللعب بديلًا لتحقيق إكس`;
+            promptEl.textContent = isEn()
+              ? `${blockedName} is blocked! Play a substitute to score X`
+              : `${blockedName} عاجز! يجب عليك اللعب بديلًا لتحقيق إكس`;
           } else if (opts.canGive && !opts.canSubstitute) {
-            promptEl.textContent = `${blockedName} عاجز وليس معك لعب صالح — اختر كارتًا لإعطائه`;
+            promptEl.textContent = isEn()
+              ? `${blockedName} is blocked — select a tile from your hand to give`
+              : `${blockedName} عاجز وليس معك لعب صالح — اختر كارتًا لإعطائه`;
             if (selectedTileId) {
-              btnsEl.innerHTML = `<button onclick="UI.humanConfirmGive()" class="px-4 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-black text-xs sm:text-sm shadow">تأكيد الإعطاء 🎁</button>`;
+              btnsEl.innerHTML = `<button onclick="UI.humanConfirmGive()" class="px-4 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-black text-xs sm:text-sm shadow">${tr('تأكيد الإعطاء 🎁', 'Confirm Give 🎁')}</button>`;
             }
           } else {
-            promptEl.textContent = `${blockedName} عاجز! اختر كارتًا للإعطاء أو العب بديلًا على الطاولة`;
+            promptEl.textContent = isEn()
+              ? `${blockedName} is blocked! Select a tile to give or play a substitute`
+              : `${blockedName} عاجز! اختر كارتًا للإعطاء أو العب بديلًا على الطاولة`;
             if (selectedTileId) {
-              btnsEl.innerHTML = `<button onclick="UI.humanConfirmGive()" class="px-4 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-black text-xs sm:text-sm shadow">تأكيد الإعطاء 🎁</button>`;
+              btnsEl.innerHTML = `<button onclick="UI.humanConfirmGive()" class="px-4 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-black text-xs sm:text-sm shadow">${tr('تأكيد الإعطاء 🎁', 'Confirm Give 🎁')}</button>`;
             }
           }
         }
@@ -3971,7 +4156,7 @@
         document.getElementById('turn-banner').classList.toggle('local-turn-banner', myTurn);
         const dot = document.getElementById('turn-indicator-dot');
         if (engine.turnState === 'ROUND_OVER') {
-          statusText.textContent = 'انتهت الجولة';
+          statusText.textContent = tr('انتهت الجولة', 'Round Over');
           dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
           return;
         }
@@ -3979,17 +4164,17 @@
         const activeName = engine.playerNames[engine.currentTurn];
         if (engine.turnState === 'OPENING') {
           statusText.textContent = myTurn
-            ? (engine.mustOpenWithDash ? 'دورك: افتتح بالدش (6/6)' : 'دورك: افتتح بأي بفة غير البلاطة')
-            : `افتتاح ${activeName}...`;
+            ? (engine.mustOpenWithDash ? tr('دورك: افتتح بالدش (6/6)', 'Your turn: Open with 6/6') : tr('دورك: افتتح بأي بفة غير البلاطة', 'Your turn: Open with a non-0/0 double'))
+            : tr(`افتتاح ${activeName}...`, `${activeName} opening...`);
         } else if (engine.turnState === 'PREV_DECISION') {
           const blockedName = engine.playerNames[engine.blockedPlayer];
           statusText.textContent = myTurn
-            ? `${blockedName} عاجز — دورك للإعطاء أو البديل`
-            : `${blockedName} عاجز — قرار ${activeName}...`;
+            ? tr(`${blockedName} عاجز — دورك للإعطاء أو البديل`, `${blockedName} blocked — Give or Substitute`)
+            : tr(`${blockedName} عاجز — قرار ${activeName}...`, `${blockedName} blocked — ${activeName} deciding...`);
         } else if (engine.turnState === 'TAYR_PROMPT') {
-          statusText.textContent = myTurn ? 'خيار طير متاح لك!' : `${activeName} يقرر طير...`;
+          statusText.textContent = myTurn ? tr('خيار طير متاح لك!', 'Tayr option available!') : tr(`${activeName} يقرر طير...`, `${activeName} deciding Tayr...`);
         } else {
-          statusText.textContent = myTurn ? 'دورك للعب' : `دور ${activeName}`;
+          statusText.textContent = myTurn ? tr('دورك للعب', 'Your Turn') : tr(`دور ${activeName}`, `${activeName}'s Turn`);
         }
         dot.className = `w-2 h-2 rounded-full ${myTurn ? 'bg-emerald-400 animate-ping' : 'bg-amber-400 animate-pulse'} shrink-0`;
       }
@@ -4090,7 +4275,7 @@
 
         function tick() {
           const seconds = Math.max(0, Math.ceil((clock.deadline - performance.now()) / 1000));
-          pill.textContent = `${seconds}ث`;
+          pill.textContent = tr(`${seconds}ث`, `${seconds}s`);
           const seat = onlineState.active ? onlineState.roomData?.engineState?.currentTurn : engine?.currentTurn;
           const room = onlineState.roomData;
           const duration = room?.botInMs != null ? botDelayMs / 1000 : onlineState.active ? matchTurnSeconds(room?.turnSeconds) : localTurnSeconds;
@@ -4156,41 +4341,41 @@
         const tieNote = document.getElementById('tiebreaker-note');
 
         if (sum.finishType === 'X') {
-          badge.textContent = '⚡ إكس (-25 نقطة)';
+          badge.textContent = tr('⚡ إكس (-25 نقطة)', '⚡ X (-25 points)');
           badge.className = 'inline-block px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-400 text-stone-950 mb-0.5';
-          title.textContent = `${engine.playerNames[sum.finisherSeat]} قفلها إكس!`;
+          title.textContent = tr(`${engine.playerNames[sum.finisherSeat]} قفلها إكس!`, `${engine.playerNames[sum.finisherSeat]} finished with X!`);
         } else if (sum.finishType === 'TAYR') {
-          badge.textContent = sum.mandatoryTayr ? '🕊️ طير إجباري' : '🕊️ طير';
+          badge.textContent = sum.mandatoryTayr ? tr('🕊️ طير إجباري', '🕊️ Mandatory Tayr') : tr('🕊️ طير', '🕊️ Tayr');
           badge.className = 'inline-block px-2.5 py-0.5 rounded-full text-xs font-black bg-sky-400 text-stone-950 mb-0.5';
-          title.textContent = `${engine.playerNames[sum.finisherSeat]} طار!`;
+          title.textContent = tr(`${engine.playerNames[sum.finisherSeat]} طار!`, `${engine.playerNames[sum.finisherSeat]} called Tayr!`);
         } else {
-          badge.textContent = '🔒 قفلة';
+          badge.textContent = tr('🔒 قفلة', '🔒 Blocked');
           badge.className = 'inline-block px-2.5 py-0.5 rounded-full text-xs font-black bg-rose-500 text-white mb-0.5';
-          title.textContent = sum.customReason || 'قفلت الطاولة على الجميع!';
+          title.textContent = sum.customReason || tr('قفلت الطاولة على الجميع!', 'The table is blocked!');
         }
 
         if (sum.matchOver) {
           balaaBanner.classList.remove('hidden');
           document.getElementById('balaa-name').textContent = engine.playerNames[sum.balaaSeat];
-          nextInfo.textContent = 'انتهت المباراة';
+          nextInfo.textContent = tr('انتهت المباراة', 'Match over');
           tieNote.textContent = '';
         } else {
           balaaBanner.classList.add('hidden');
           nextInfo.textContent = engine.openingPriorityPlayer !== null
             ? `أولوية الجولة القادمة: ${engine.playerNames[engine.openingPriorityPlayer]}`
-            : 'الجولة القادمة: صاحب الدش (6/6)';
+            : tr('الجولة القادمة: صاحب الدش (6/6)', 'Next round: player with double six (6/6)');
           tieNote.textContent = sum.inTieBreaker
-            ? '🔥 تعادل عند الحد! جولة كسر تعادل حاسمة لكل اللاعبين'
+            ? tr('🔥 تعادل عند الحد! جولة كسر تعادل حاسمة لكل اللاعبين', '🔥 Tied at the limit! A tiebreaker round follows.')
             : '';
         }
 
         const rank = sum.matchOver ? rankMatch(sum.cumulativeScores) : null;
         if (rank) {
           const winners = rank.flatMap(({ place }, i) => place === 1 ? [engine.playerNames[i]] : []);
-          nextInfo.textContent = `المركز الأول: ${winners.join('، ')}`;
+          nextInfo.textContent = tr(`المركز الأول: ${winners.join('، ')}`, `First place: ${winners.join(', ')}`);
         }
 
-        document.getElementById('board-bar-summary').textContent = `${title.textContent} • جولة ${sum.roundNumber}`;
+        document.getElementById('board-bar-summary').textContent = tr(`${title.textContent} • جولة ${sum.roundNumber}`, `${title.textContent} • Round ${sum.roundNumber}`);
 
         listEl.innerHTML = '';
         const order = [...engine.playerNames.keys()];
@@ -4236,7 +4421,7 @@
         for(const id of ['btn-result-action','btn-next-from-board']) {
           const button=cafeId(id);
           button.disabled=ready || (engine.matchOver && seconds>0);
-          button.textContent=(ready?'أنت جاهز ✓':choice?'عشرة جديدة':engine.matchOver?'نهاية العشرة':'التالي')+(seconds?' · '+seconds+' ث':'');
+          button.textContent=(ready?tr('أنت جاهز ✓','Ready ✓'):choice?tr('عشرة جديدة','New match'):engine.matchOver?tr('نهاية العشرة','Match over'):tr('التالي','Next'))+(seconds?' · '+seconds+tr(' ث','s'):'');
         }
         if (!onlineState.active && !engine.matchOver && deadline && seconds===0) handleNextRoundOrMatch();
       }
@@ -4251,8 +4436,8 @@
           document.getElementById(id).classList.toggle('hidden', Boolean(onlineState.watchKey));
         }
         if (onlineState.watchKey) {
-          document.getElementById('round-ready-status').textContent = 'في انتظار اللاعبين يخلصوا قراءة النتيجة.';
-          document.getElementById('board-round-ready').textContent = 'في انتظار اللاعبين.';
+          document.getElementById('round-ready-status').textContent = tr('في انتظار اللاعبين يخلصوا قراءة النتيجة.', 'Waiting for players to finish viewing the result.');
+          document.getElementById('board-round-ready').textContent = tr('في انتظار اللاعبين.', 'Waiting for players.');
           return;
         }
         const members = onlineState.roomData?.seats || [];
@@ -4272,7 +4457,7 @@
         for (const label of document.querySelectorAll('[data-result-seat]')) {
           const member = members[Number(label.dataset.resultSeat)];
           const labelText = member?.isBot ? 'كمبيوتر' :
-            member?.away ? 'الكمبيوتر بداله' : member?.ready ? 'جاهز ✓' : member ? 'بيقرأ النتيجة' : '';
+            member?.away ? 'الكمبيوتر بداله' : member?.ready ? tr('جاهز ✓', 'Ready ✓') : member ? 'بيقرأ النتيجة' : '';
           label.textContent = labelText;
           label.classList.toggle('hidden', !labelText);
         }
@@ -4366,10 +4551,10 @@
 
       function renderLobby(data) {
         document.getElementById('lobby-room-code').textContent = data.roomCode;
-        document.getElementById('lobby-room-type').textContent = data.visibility === 'public' ? 'طاولة عامة' : 'غرفة أصحاب';
+        document.getElementById('lobby-room-type').textContent = data.visibility === 'public' ? tr('طاولة عامة', 'Public table') : tr('غرفة أصحاب', 'Private room');
         const humanCount = data.seats.filter(s => !s.isBot).length;
-        document.getElementById('lobby-seats-count').textContent = `${humanCount}/${data.numPlayers} لاعبين`;
-        document.getElementById('lobby-settings-badge').textContent = `${data.numPlayers} لاعبين · الحد ${data.targetLimit} · ${matchTurnSeconds(data.turnSeconds)} ث للدور`;
+        document.getElementById('lobby-seats-count').textContent = tr(`${humanCount}/${data.numPlayers} لاعبين`, `${humanCount}/${data.numPlayers} players`);
+        document.getElementById('lobby-settings-badge').textContent = tr(`${data.numPlayers} لاعبين · الحد ${data.targetLimit} · ${matchTurnSeconds(data.turnSeconds)} ث للدور`, `${data.numPlayers} players · Limit ${data.targetLimit} · ${matchTurnSeconds(data.turnSeconds)}s per turn`);
 
         const listEl = document.getElementById('lobby-seats-list');
         listEl.innerHTML = data.seats.map((seat, idx) => {
@@ -4379,8 +4564,8 @@
           return `
             <div class="club-lobby-seat" data-position="${position}" data-ready="${Boolean(seat.lobbyReady)}">
               ${seat.isBot ? '<span class="club-empty-seat" aria-hidden="true">+</span>' : renderAvatarSVG(char, 34, 'happy')}
-              <strong class="max-w-full truncate">${seat.isBot ? 'مقعد فاضي' : playerDisplay(idx, seat.name)} ${isMe ? '(أنت)' : ''}</strong>
-              <small>${seat.isBot ? 'ممكن يكمله بوت' : seat.away ? 'غايب' : seat.lobbyReady ? 'جاهز ✓' : 'بيستعد'}</small>
+              <strong class="max-w-full truncate">${seat.isBot ? tr('مقعد فاضي', 'Open seat') : playerDisplay(idx, seat.name)} ${isMe ? tr('(أنت)', '(You)') : ''}</strong>
+              <small>${seat.isBot ? tr('ممكن يكمله بوت', 'Bot can fill this seat') : seat.away ? tr('غايب', 'Away') : seat.lobbyReady ? tr('جاهز ✓', 'Ready ✓') : tr('بيستعد', 'Getting ready')}</small>
             </div>
           `;
         }).join('');
@@ -4471,11 +4656,12 @@
 
       function renderAvatarPicker(id, selected, action) {
         const grid = document.getElementById(id);
+        if (!grid) return;
         grid.innerHTML = CHARACTERS.map(c => `
           <button type="button" onclick="UI.${action}('${c.id}')" data-char="${c.id}" aria-pressed="${selected === c.id}"
             class="char-pick-btn p-2 rounded-2xl border-2 border-stone-800 bg-stone-950/70 flex flex-col items-center gap-1 transition">
             ${renderAvatarSVG(c, 42, 'happy')}
-            <span class="text-[11px] font-extrabold text-amber-200 truncate w-full text-center">${c.name}</span>
+            <span class="text-[11px] font-extrabold text-amber-200 truncate w-full text-center">${charName(c)}</span>
           </button>
         `).join('');
       }
@@ -4498,12 +4684,15 @@
         const avatarId = account?.avatar || config.selectedCharId || 'afandi';
         const char = CHARACTERS.find(c => c.id === avatarId) || CHARACTERS[0];
         avatarHost.innerHTML = renderAvatarSVG(char, 34);
-        const online = navigator.onLine !== false;
+        const manualOffline = typeof isPresenceOffline === 'function' && isPresenceOffline();
+        const online = navigator.onLine !== false && !manualOffline;
         if (dot) dot.dataset.online = String(online);
         if (btn) {
-          const name = account?.nickname || localStorage.getItem('cafe-guest-name') || char?.name || 'اللاعب';
-          btn.title = `${name} — ${online ? 'أونلاين · اضغط لفتح الأصدقاء' : 'أوفلاين · اضغط لفتح الأصدقاء'}`;
-          btn.setAttribute('aria-label', `الأصدقاء والحساب (${name})`);
+          const name = account?.nickname || localStorage.getItem('cafe-guest-name') || charName(char) || tr('اللاعب', 'Player');
+          btn.title = isEn()
+            ? `${name} — ${online ? 'Online · Tap to open Friends' : 'Offline · Tap to open Friends'}`
+            : `${name} — ${online ? 'أونلاين · اضغط لفتح الأصدقاء' : 'أوفلاين · اضغط لفتح الأصدقاء'}`;
+          btn.setAttribute('aria-label', isEn() ? `Friends & Account (${name})` : `الأصدقاء والحساب (${name})`);
         }
       }
 
@@ -4578,7 +4767,7 @@
         modal.dataset.mode = mode;
         for (const panel of modal.querySelectorAll('[data-setup]')) panel.hidden = !panel.dataset.setup.split(' ').includes(mode);
         if (!engine) document.getElementById('table-orientation').hidden = true;
-        document.getElementById('club-setup-title').textContent = setupTitles[mode];
+        document.getElementById('club-setup-title').textContent = (typeof getSetupTitle === 'function' ? getSetupTitle(mode) : setupTitles[mode]);
         document.getElementById('leave-current-room').classList.toggle('hidden', !onlineState.active);
         document.getElementById('leave-local-match').classList.toggle('hidden', mode !== 'settings' || !engine || onlineState.active);
         modal.classList.remove('hidden');
@@ -4619,6 +4808,7 @@
 
       window.addEventListener('DOMContentLoaded', () => {
         document.documentElement.dataset.cafeTheme ||= 'cafe';
+        applyDomTranslations();
         initAvatarPicker();
         const guestFace=localStorage.getItem('cafe-guest-avatar');
         if (cafePortraits[guestFace]) selectCharacter(guestFace);
@@ -4688,6 +4878,8 @@
 
       return {
         cafeShop, cafeSoundMenu, openPerformanceReport, dismissMomentClip: stopMomentClip,
+        setSiteLanguage, toggleSiteLanguage, selectClubSection, refreshClubLobby, claimDailyChallenge,
+        joinPublicLobbyRoom, quickJoinByCode, togglePresenceMode,
         computeOrientedVisualTile,
         selectCharacter,
         toggleHandOrder,

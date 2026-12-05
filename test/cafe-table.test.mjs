@@ -335,7 +335,7 @@ test('a new local-player turn minimizes chat without losing its draft or closing
   };
   const context = vm.createContext({
     cafeId: id => nodes[id], document: { getElementById: id => nodes[id], querySelector: () => null },
-    stopTurnTimer() {}, setInterval() {}, setChatUnread() {}, SoundFX: { playYourTurn() {} },
+    tr: ar => ar, stopTurnTimer() {}, setInterval() {}, setChatUnread() {}, SoundFX: { playYourTurn() {} },
     performance: { now: () => 0 }, onlineState: {}, engine: {}, localTurnSeconds: 20
   });
   vm.runInContext('let turnClock, timerInterval;' + clock + drawer, context);
@@ -444,6 +444,7 @@ test('signup password fields show and clear live length and confirmation errors'
     document: { getElementById: node },
     onlineState: { active: false },
     accountMode: null,
+    tr: ar => ar,
     renderRecoveryControls() {},
     accountStatus() {}
   });

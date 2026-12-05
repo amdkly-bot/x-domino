@@ -10,16 +10,15 @@ export function localDatabase() {
   const DB = {
     prepare(query) {
       const statement = sqlite.prepare(query);
-      return {
-        bind(...args) {
-          return {
-            first: () => statement.get(...args),
-            all: () => ({ results: statement.all(...args) }),
-            run: () => ({ meta: statement.run(...args) }),
-            execute() { return statement.columns().length ? this.all() : this.run(); }
-          };
-        }
-      };
+      function bind(...args) {
+        return {
+          first: () => statement.get(...args),
+          all: () => ({ results: statement.all(...args) }),
+          run: () => ({ meta: statement.run(...args) }),
+          execute() { return statement.columns().length ? this.all() : this.run(); }
+        };
+      }
+      return { ...bind(), bind };
     },
     async batch(statements) {
       sqlite.exec('BEGIN');

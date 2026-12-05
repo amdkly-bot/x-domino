@@ -17,6 +17,7 @@ const template = await readFile(new URL('./worker/game.html', import.meta.url), 
 const utilities = await readFile(new URL('./worker/utilities.css', import.meta.url), 'utf8');
 const client = await readFile(new URL('./worker/club-ui.js', import.meta.url), 'utf8');
 const clubHome = await readFile(new URL('./worker/club-home.js', import.meta.url), 'utf8');
+const siteI18n = await readFile(new URL('./worker/i18n.js', import.meta.url), 'utf8');
 const recoveryUI = await readFile(new URL('./worker/recovery-ui.js', import.meta.url), 'utf8');
 const clubStyles = await readFile(new URL('./worker/club-home.css', import.meta.url), 'utf8');
 const install = await readFile(new URL('./worker/pwa/install-ui.js', import.meta.url), 'utf8');
@@ -73,7 +74,7 @@ if (!new URL(import.meta.url).searchParams.has('native')) {
       const path = hashedAsset(latest.name, 'application/vnd.android.package-archive', apk);
       const versionMatch = latest.name.match(/(\d+(?:\.\d+)*)/);
       const versionLabel = versionMatch ? versionMatch[1] : '';
-      androidLink = `<a id="install-apk-link" class="install-apk-btn" href="${path}" download="${latest.name}">تحميل تطبيق أندرويد ${versionLabel} (APK)</a>`;
+      androidLink = `<a id="install-apk-link" class="install-apk-btn" data-apk-version="${versionLabel}" href="${path}" download="${latest.name}">تحميل تطبيق أندرويد ${versionLabel} (APK)</a>`;
     }
   } catch (err) {
     if (err?.code !== 'ENOENT') throw err;
@@ -82,6 +83,7 @@ if (!new URL(import.meta.url).searchParams.has('native')) {
 const assembled = template
   .replace('<!-- ANDROID_PACKAGE_LINK -->', androidLink)
   .replace('// CAFE_AUDIO', () => audio)
+  .replace('    // SITE_I18N', () => siteI18n)
   .replace('// CAFE_VIEW', () => cafeCatalog + '\nconst cafeArt = ' + JSON.stringify(cafeArt) + ';\n' + cafeView)
   .replace('    // CLUB_UI', () => client)
   .replace('    // CLUB_HOME', () => clubHome)
@@ -100,6 +102,7 @@ new vm.Script(install);
 const accounts = await readFile(new URL('./worker/accounts.mjs', import.meta.url), 'utf8');
 const recovery = await readFile(new URL('./worker/recovery.mjs', import.meta.url), 'utf8');
 const social = await readFile(new URL('./worker/social.mjs', import.meta.url), 'utf8');
+const lobby = await readFile(new URL('./worker/lobby.mjs', import.meta.url), 'utf8');
 const server = await readFile(new URL('./worker/rooms.mjs', import.meta.url), 'utf8');
 const roomSync = await readFile(new URL('./worker/room-sync.mjs', import.meta.url), 'utf8');
 const assetTypes = {
@@ -128,8 +131,9 @@ let html = assembled.replace(moduleScript, `<script type="module" src="${script}
   .replace('<!-- CLUB_STYLES -->', '');
 for (const [original, versioned] of Object.entries(icons)) html = html.replaceAll(`"${original}"`, `"${versioned}"`);
 const buildVersion = hash(Buffer.from(script + styles + html)).slice(0, 12);
+html = html.replace('<!-- GAME_BUILD -->', '<meta name="x-domino-build" content="' + buildVersion + '">');
 const swSource = Buffer.from(pwaAssets['/sw.js'].content, 'base64').toString('utf8');
 pwaAssets['/sw.js'].content = Buffer.from(swSource.replace('x-domino-offline-v1', 'x-domino-offline-' + buildVersion)).toString('base64');
 
 await mkdir(new URL('./dist/server', import.meta.url), { recursive: true });
-await writeFile(new URL('./dist/server/index.js', import.meta.url), `const gameHTML = ${JSON.stringify(html)};\nconst gameEtag = ${JSON.stringify('"' + hash(html) + '"')};\nconst offlineBundle = ${JSON.stringify(offlineBundle)};\nconst pwaAssets = ${JSON.stringify(pwaAssets)};\nconst roomReactions = ${JSON.stringify(roomReactions)};\n${rules}\n${accounts}\n${recovery}\n${social}\n${roomSync}\n${cafeCatalog}\n${economy}\n${server}`);
+await writeFile(new URL('./dist/server/index.js', import.meta.url), `const gameHTML = ${JSON.stringify(html)};\nconst buildVersion = ${JSON.stringify(buildVersion)};\nconst gameEtag = ${JSON.stringify('"' + hash(html) + '"')};\nconst offlineBundle = ${JSON.stringify(offlineBundle)};\nconst pwaAssets = ${JSON.stringify(pwaAssets)};\nconst roomReactions = ${JSON.stringify(roomReactions)};\n${rules}\n${accounts}\n${recovery}\n${social}\n${lobby}\n${roomSync}\n${cafeCatalog}\n${economy}\n${server}`);

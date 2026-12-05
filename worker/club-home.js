@@ -1,17 +1,131 @@
-      const setupTitles = { online: 'Online', offline: 'Offline', join: 'Join', quick: 'انضمام سريع', private: 'غرفة أصحاب', invite: 'دعوة للغرفة', solo: 'العب ضد الكمبيوتر', account: 'حسابك', appearance: 'شكل القعدة', settings: 'إعدادات اللعب', friendWait: 'متابعة طلبك' };
+      const setupTitles = {
+        online: 'Online',
+        offline: 'Offline',
+        join: 'Join',
+        quick: 'انضمام سريع',
+        private: 'غرفة أصحاب',
+        invite: 'دعوة للغرفة',
+        solo: 'العب ضد الكمبيوتر',
+        account: 'حسابك',
+        appearance: 'شكل القعدة',
+        settings: 'إعدادات اللعب',
+        friendWait: 'متابعة طلبك'
+      };
+      const setupTitlesEn = {
+        online: 'Online',
+        offline: 'Offline Play',
+        join: 'Join Room',
+        quick: 'Quick Match',
+        private: 'Friends Room',
+        invite: 'Room Invite',
+        solo: 'Solo vs AI',
+        account: 'Your Account',
+        appearance: 'Table Appearance',
+        settings: 'Game Settings',
+        friendWait: 'Join Request'
+      };
       const appearanceKey = 'x-domino-appearance';
+      const presenceOfflineKey = 'x-domino-presence-offline';
       const appearanceChoices = {
         tableColor: { green: 'أخضر', navy: 'كحلي', burgundy: 'عنابي', petrol: 'بترولي' },
         tileColor: { ivory: 'عاجي', ice: 'ثلجي', sand: 'رملي', graphite: 'فحمي' }
       };
+      const appearanceChoicesEn = {
+        tableColor: { green: 'Green', navy: 'Navy', burgundy: 'Burgundy', petrol: 'Petrol' },
+        tileColor: { ivory: 'Ivory', ice: 'Ice', sand: 'Sand', graphite: 'Graphite' }
+      };
+      const challengeCatalogText = {
+        play_1: {
+          ar: { title: 'العب عشرة اليوم', desc: 'أكمل مباراة واحدة اليوم في أي وضع وأنت مسجّل الدخول.' },
+          en: { title: 'Play 1 Match Today', desc: 'Complete 1 full match today while signed in.' }
+        },
+        win_1: {
+          ar: { title: 'اكسب عشرة اليوم', desc: 'حقق المركز الأول بأقل بونط في مباراة اليوم.' },
+          en: { title: 'Win 1 Match Today', desc: 'Finish 1st with the lowest score in a match today.' }
+        },
+        points_15: {
+          ar: { title: 'اجمع ١٥ نقطة مستوى', desc: 'احصد ١٥ نقطة مستوى أو أكثر من مباريات اليوم.' },
+          en: { title: 'Earn 15+ Level Points', desc: 'Collect 15 or more level points across matches today.' }
+        },
+        online_1: {
+          ar: { title: 'ماتش أونلاين مع لاعبين', desc: 'أكمل مباراة أونلاين واحدة اليوم على طاولة عامة أو خاصة.' },
+          en: { title: 'Complete 1 Online Match', desc: 'Finish 1 online multiplayer match today.' }
+        }
+      };
+
       let suggestedRoom = null;
       let clubHistory = null;
+      let activeClubSection = 'home';
+      let clubLobbyState = { leaderboard: [], rooms: [], challenges: [], dayKey: '' };
+      let clubLobbyBusy = false;
+      let clubLobbyPollTimer = null;
+
+      function getSetupTitle(mode) {
+        return (typeof isEn === 'function' && isEn() ? setupTitlesEn[mode] : setupTitles[mode]) || setupTitles[mode] || '';
+      }
+
+      function isPresenceOffline() {
+        try { return localStorage.getItem(presenceOfflineKey) === '1'; } catch { return false; }
+      }
+
+      async function togglePresenceMode() {
+        const nextOffline = !isPresenceOffline();
+        try { localStorage.setItem(presenceOfflineKey, nextOffline ? '1' : '0'); } catch {}
+        renderHeaderUser();
+        renderPresenceControls();
+        if (account && navigator.onLine) {
+          try {
+            await friendsRequest('presence', { offline: nextOffline });
+            refreshClubLobby(false);
+          } catch {}
+        }
+      }
+
+      function renderPresenceControls() {
+        const btn = document.getElementById('club-presence-toggle-btn');
+        const label = document.getElementById('club-presence-toggle-label');
+        const desc = document.getElementById('club-presence-desc');
+        if (!btn || !label) return;
+        const offline = isPresenceOffline();
+        const online = !offline && navigator.onLine !== false;
+        btn.setAttribute('aria-pressed', String(online));
+        btn.dataset.online = String(online);
+        label.textContent = online ? tr('أونلاين (متاح)', 'Online (Visible)') : tr('أوفلاين (مخفي)', 'Offline (Hidden)');
+        if (desc) {
+          desc.textContent = online
+            ? tr('أصحابك يشوفوك متصل ويقدروا يدخلوا طاولتك أو يبعتولك دعوة.', 'Friends can see you online and join or invite you.')
+            : tr('أنت مخفي حالياً عن قائمة المتصلين عند أصحابك.', 'You currently appear offline to friends.');
+        }
+      }
 
       function showHome(visible) {
         cafeActive(!visible);
         const home = document.getElementById('club-home');
         home.hidden = !visible;
         document.getElementById('app').inert = visible;
+        if (visible) {
+          window.dispatchEvent(new Event('x-domino-home'));
+          updateLobbyTopBalances();
+          refreshClubLobby(false);
+        }
+      }
+
+      function selectClubSection(section = 'home') {
+        const valid = ['home', 'rooms', 'leaderboard', 'challenges', 'profile'];
+        activeClubSection = valid.includes(section) ? section : 'home';
+        for (const btn of document.querySelectorAll('[data-club-nav]')) {
+          btn.setAttribute('aria-pressed', String(btn.dataset.clubNav === activeClubSection));
+        }
+        for (const panel of document.querySelectorAll('[data-club-panel]')) {
+          panel.hidden = panel.dataset.clubPanel !== activeClubSection;
+        }
+        if (activeClubSection === 'profile') {
+          renderPresenceControls();
+          renderProfileHubPanel();
+          if (account) loadClubStats();
+        } else {
+          refreshClubLobby(false);
+        }
       }
 
       function initClubHome() {
@@ -19,7 +133,29 @@
         const faces = [[6, 6], [3, 6], [2, 3]];
         document.getElementById('club-scene-tiles').innerHTML = faces.map(([a, b], index) =>
           `<div class="club-display-tile club-display-tile-${index}">${createTileHTML({ a, b }, { halfSize: 47 })}</div>`).join('');
+        selectClubSection('home');
         showHome(true);
+        clearInterval(clubLobbyPollTimer);
+        clubLobbyPollTimer = setInterval(() => {
+          const home = document.getElementById('club-home');
+          if (home && !home.hidden && !document.hidden) refreshClubLobby(false);
+        }, 15000);
+      }
+
+      function refreshAppearanceLabels() {
+        for (const [key, choices] of Object.entries(appearanceChoices)) {
+          const group = document.getElementById('appearance-' + key);
+          if (!group) continue;
+          const dict = isEn() ? appearanceChoicesEn[key] : choices;
+          for (const btn of group.querySelectorAll('button[data-color]')) {
+            const color = btn.dataset.color;
+            const sample = btn.querySelector('.appearance-sample');
+            const labelText = dict[color] || choices[color];
+            btn.replaceChildren();
+            if (sample) btn.append(sample);
+            btn.append(document.createTextNode(labelText));
+          }
+        }
       }
 
       function initAppearance() {
@@ -38,12 +174,13 @@
         });
         for (const [key, choices] of Object.entries(appearanceChoices)) {
           const group = document.getElementById('appearance-' + key);
+          const dict = isEn() ? appearanceChoicesEn[key] : choices;
           const tile = key === 'tileColor';
           const preview = tile ? createTileHTML({ a: 4, b: 6 }, { orientation: 'horizontal', halfSize: 15 }) : '';
           const attribute = tile ? 'data-tile-color' : 'data-table-color';
           group.innerHTML = Object.entries(choices).map(([color, label]) =>
             `<button type="button" class="appearance-option" data-color="${color}">
-              <span class="appearance-sample" ${attribute}="${color}" aria-hidden="true">${preview}</span>${label}
+              <span class="appearance-sample" ${attribute}="${color}" aria-hidden="true">${preview}</span>${dict[color] || label}
             </button>`).join('');
           const buttons = group.querySelectorAll('button');
           function apply(color) {
@@ -59,6 +196,316 @@
             save();
           });
         }
+      }
+
+      function updateLobbyTopBalances() {
+        const coinsEl = document.getElementById('club-top-coins');
+        const levelEl = document.getElementById('club-top-level');
+        const pointsEl = document.getElementById('club-top-points');
+        if (coinsEl) coinsEl.textContent = String(cafeWalletState?.coins ?? 0);
+        if (levelEl) levelEl.textContent = `lvl ${account?.level || 1}`;
+        if (pointsEl) {
+          const pts = account?.levelPoints || 0;
+          pointsEl.textContent = isEn() ? `${pts} pts` : `${pts} نقطة`;
+        }
+      }
+
+      async function refreshClubLobby(manual = false) {
+        if (clubLobbyBusy || !navigator.onLine || location.hostname === 'appassets.androidplatform.net') {
+          renderClubLobbyHub();
+          return;
+        }
+        clubLobbyBusy = true;
+        try {
+          const response = await fetch('/api/lobby', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+          if (response.ok) {
+            const data = await response.json();
+            clubLobbyState = {
+              leaderboard: Array.isArray(data.leaderboard) ? data.leaderboard : [],
+              rooms: Array.isArray(data.rooms) ? data.rooms : [],
+              challenges: Array.isArray(data.challenges) ? data.challenges : [],
+              dayKey: data.dayKey || ''
+            };
+          }
+        } catch {
+          if (manual) {
+            const chStatus = document.getElementById('club-challenges-status');
+            if (chStatus) chStatus.textContent = tr('تعذّر تحديث البيانات دلوقتي.', 'Could not refresh lobby data right now.');
+          }
+        } finally {
+          clubLobbyBusy = false;
+          renderClubLobbyHub();
+        }
+      }
+
+      function renderClubLobbyHub() {
+        updateLobbyTopBalances();
+        renderPresenceControls();
+        const roomsCount = clubLobbyState.rooms.length;
+        const claimableCount = clubLobbyState.challenges.filter(c => c.completed && !c.claimed).length;
+
+        const topRooms = document.getElementById('club-top-rooms-count');
+        if (topRooms) topRooms.textContent = String(roomsCount);
+
+        const navRooms = document.getElementById('nav-rooms-badge');
+        if (navRooms) {
+          navRooms.textContent = String(roomsCount);
+          navRooms.hidden = roomsCount === 0;
+        }
+        const navChallenges = document.getElementById('nav-challenges-badge');
+        if (navChallenges) {
+          navChallenges.textContent = String(claimableCount);
+          navChallenges.hidden = claimableCount === 0;
+        }
+
+        renderDailyMiniPreview();
+        renderOnlineRoomsList();
+        renderGlobalLeaderboard();
+        renderDailyChallengesList();
+        renderProfileHubPanel();
+      }
+
+      function renderDailyMiniPreview() {
+        const box = document.getElementById('club-daily-mini');
+        if (!box) return;
+        const items = clubLobbyState.challenges.length
+          ? clubLobbyState.challenges.slice(0, 2)
+          : [
+              { id: 'play_1', progress: 0, target: 1, reward: 10, completed: false, claimed: false },
+              { id: 'win_1', progress: 0, target: 1, reward: 20, completed: false, claimed: false }
+            ];
+        box.innerHTML = items.map(item => {
+          const copy = challengeCatalogText[item.id]?.[siteLang] || challengeCatalogText.play_1.ar;
+          const pct = Math.min(100, Math.round((item.progress / item.target) * 100));
+          const stateBadge = item.claimed
+            ? `<span class="club-mini-tag club-mini-claimed">✓</span>`
+            : `<span class="club-mini-tag">+${item.reward} 🪙</span>`;
+          return `<div class="club-daily-mini-item">
+            <div class="club-daily-mini-row">
+              <span>${escapeHTML(copy.title)}</span>
+              ${stateBadge}
+            </div>
+            <div class="club-progress-track"><span style="width:${pct}%"></span></div>
+          </div>`;
+        }).join('');
+      }
+
+      function renderOnlineRoomsList() {
+        const list = document.getElementById('club-rooms-list');
+        if (!list) return;
+        if (!clubLobbyState.rooms.length) {
+          list.innerHTML = `<div class="club-empty-box">
+            <p>${tr('مفيش طاولات عامة مفتوحة حالياً — ابدأ أول طاولة عامة دلوقتي!', 'No open public tables right now — start the first public table!')}</p>
+            <div class="flex flex-wrap justify-center gap-2 mt-3">
+              <button type="button" class="club-button club-primary" onclick="UI.openSetupModal('quick')">${tr('انضمام سريع / فتح طاولة', 'Quick Match / Host Table')}</button>
+              <button type="button" class="club-button club-outline" onclick="UI.openSetupModal('private')">${tr('إنشاء غرفة خاصة بكود', 'Create Private Room')}</button>
+            </div>
+          </div>`;
+          return;
+        }
+        list.innerHTML = clubLobbyState.rooms.map(room => {
+          const isPlaying = room.status === 'PLAYING';
+          const statusLabel = isPlaying ? tr('جارية الآن', 'In Progress') : tr('في الانتظار', 'Waiting in Lobby');
+          const modeLabel = isEn()
+            ? `Limit ${room.targetLimit} • ${room.turnSeconds}s`
+            : `الحد ${room.targetLimit} • ${room.turnSeconds} ث`;
+          const chatLabel = room.chatMode === 'quick' ? tr('شات سريع', 'Quick Chat') : tr('شات مفتوح', 'Open Chat');
+          const actionBtn = room.canJoin
+            ? `<button type="button" class="primary-action" onclick="UI.joinPublicLobbyRoom('${room.roomCode}')">${tr('انضم للطاولة', 'Join Table')}</button>`
+            : `<span class="club-room-full">${tr('مكتملة', 'Full')}</span>`;
+          return `<article class="club-room-card">
+            <div class="club-room-card-top">
+              <span class="club-room-status" data-status="${room.status}">${statusLabel}</span>
+              <bdi class="club-room-code" dir="ltr">#${escapeHTML(room.roomCode)}</bdi>
+            </div>
+            <div class="club-room-meta">
+              <strong>${escapeHTML(room.hostName)}</strong>
+              <p>${modeLabel} · ${chatLabel}</p>
+            </div>
+            <div class="club-room-footer">
+              <span class="club-room-seats">👥 ${room.players}/${room.maxPlayers}</span>
+              ${actionBtn}
+            </div>
+          </article>`;
+        }).join('');
+      }
+
+      function renderGlobalLeaderboard() {
+        const list = document.getElementById('club-leaderboard-list');
+        if (!list) return;
+        if (!clubLobbyState.leaderboard.length) {
+          list.innerHTML = `<div class="club-empty-box"><p>${tr('لا يوجد لاعبون مسجلون في لوحة المتصدرين بعد.', 'No ranked players on the leaderboard yet.')}</p></div>`;
+          return;
+        }
+        const statusLabels = isEn()
+          ? { online: 'Online', playing: 'Playing', offline: 'Offline' }
+          : { online: 'أونلاين', playing: 'بيلعب', offline: 'أوفلاين' };
+        list.innerHTML = clubLobbyState.leaderboard.map(entry => {
+          const char = CHARACTERS.find(c => c.id === entry.avatar) || CHARACTERS[0];
+          const medal = entry.rank === 1 ? '🥇' : entry.rank === 2 ? '🥈' : entry.rank === 3 ? '🥉' : `#${entry.rank}`;
+          return `<div class="club-leader-row ${entry.mine ? 'club-leader-mine' : ''}" data-rank="${entry.rank}">
+            <div class="club-leader-rank">${medal}</div>
+            <div class="club-leader-user">
+              ${renderAvatarSVG(char, 38)}
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <strong class="truncate">${escapeHTML(entry.nickname)}</strong>
+                  ${entry.mine ? `<span class="club-you-pill">${tr('أنت', 'You')}</span>` : ''}
+                </div>
+                <small><bdi dir="ltr">lvl ${entry.level}</bdi> · ${entry.wins} ${tr('فوز', 'wins')}</small>
+              </div>
+            </div>
+            <div class="club-leader-score">
+              <span class="club-friend-status" data-presence="${entry.presence}"><span class="club-status-dot" aria-hidden="true"></span>${statusLabels[entry.presence] || statusLabels.offline}</span>
+              <strong class="club-points-pill">${entry.levelPoints} ${tr('نقطة', 'pts')}</strong>
+            </div>
+          </div>`;
+        }).join('');
+      }
+
+      function renderDailyChallengesList() {
+        const list = document.getElementById('club-challenges-list');
+        const dayEl = document.getElementById('club-challenges-day');
+        if (dayEl) dayEl.textContent = clubLobbyState.dayKey || new Date().toISOString().slice(0, 10);
+        if (!list) return;
+        const items = clubLobbyState.challenges.length
+          ? clubLobbyState.challenges
+          : [
+              { id: 'play_1', progress: 0, target: 1, reward: 10, completed: false, claimed: false },
+              { id: 'win_1', progress: 0, target: 1, reward: 20, completed: false, claimed: false },
+              { id: 'points_15', progress: 0, target: 15, reward: 25, completed: false, claimed: false },
+              { id: 'online_1', progress: 0, target: 1, reward: 25, completed: false, claimed: false }
+            ];
+        list.innerHTML = items.map(item => {
+          const copy = challengeCatalogText[item.id]?.[siteLang] || challengeCatalogText.play_1.ar;
+          const pct = Math.min(100, Math.round((item.progress / item.target) * 100));
+          let actionHTML = '';
+          if (!account) {
+            actionHTML = `<button type="button" class="secondary-action" onclick="UI.openClubAccount()">${tr('سجّل الدخول للحفظ', 'Sign in to track')}</button>`;
+          } else if (item.claimed) {
+            actionHTML = `<span class="club-claimed-pill">✓ ${tr('تم الاستلام', 'Claimed')}</span>`;
+          } else if (item.completed) {
+            actionHTML = `<button type="button" class="primary-action" onclick="UI.claimDailyChallenge('${item.id}', this)">${tr('استلم المكافأة', 'Claim Reward')} (+${item.reward} 🪙)</button>`;
+          } else {
+            actionHTML = `<span class="club-reward-pill">+${item.reward} 🪙</span>`;
+          }
+          return `<article class="club-challenge-card ${item.completed ? 'is-complete' : ''}">
+            <div class="club-challenge-head">
+              <div>
+                <h3>${escapeHTML(copy.title)}</h3>
+                <p>${escapeHTML(copy.desc)}</p>
+              </div>
+              ${actionHTML}
+            </div>
+            <div class="club-challenge-progress">
+              <div class="club-progress-track"><span style="width:${pct}%"></span></div>
+              <small dir="ltr">${item.progress} / ${item.target}</small>
+            </div>
+          </article>`;
+        }).join('');
+      }
+
+      async function claimDailyChallenge(challengeId, button) {
+        if (!account) {
+          openClubAccount();
+          return;
+        }
+        const statusEl = document.getElementById('club-challenges-status');
+        if (button) button.disabled = true;
+        if (statusEl) statusEl.textContent = tr('جاري إضافة المكافأة لمحفظتك…', 'Crediting reward to your wallet…');
+        try {
+          const res = await fetch('/api/lobby', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'claimDaily', challengeId })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || tr('تعذّر استلام المكافأة.', 'Could not claim reward.'));
+          if (data.wallet) cafeApplyWallet(data.wallet);
+          if (Array.isArray(data.challenges)) clubLobbyState.challenges = data.challenges;
+          renderClubLobbyHub();
+          if (statusEl) statusEl.textContent = tr('تمت إضافة العملات لرصيدك بنجاح! 🪙', 'Coins added to your wallet! 🪙');
+        } catch (error) {
+          if (statusEl) statusEl.textContent = error.message;
+          if (button) button.disabled = false;
+        }
+      }
+
+      function renderProfileHubPanel() {
+        const container = document.getElementById('club-hub-profile-card');
+        if (!container) return;
+        const avatarId = account?.avatar || config.selectedCharId || 'moallem';
+        const char = CHARACTERS.find(c => c.id === avatarId) || CHARACTERS[0];
+        if (!account) {
+          const guestName = localStorage.getItem('cafe-guest-name') || charName(char);
+          container.innerHTML = `<div class="club-profile-guest-box">
+            <div class="flex items-center gap-3">
+              ${renderAvatarSVG(char, 58, 'happy')}
+              <div>
+                <h3 class="text-lg font-black text-amber-200">${escapeHTML(guestName)}</h3>
+                <p class="text-sm text-amber-100/80">${tr('أنت تلعب حالياً كضيف. سجّل دخولك لحفظ مستواك ونقاطك وعملات القهوة والأصدقاء في قاعدة البيانات.', 'Playing as guest. Sign in to save your level, points, coins, and friends in the database.')}</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-2 mt-4">
+              <button type="button" class="club-button club-primary" onclick="UI.openClubAccount()">${tr('تسجيل الدخول / حساب جديد', 'Sign In / Create Account')}</button>
+              <button type="button" class="club-button club-outline" onclick="UI.cafeShop()">${tr('تخصيص الشخصية والطاولة', 'Customize Avatar & Table')}</button>
+            </div>
+          </div>`;
+          return;
+        }
+        const total = (clubHistory?.totals || []).reduce((sum, row) => ({
+          matches: sum.matches + row.matches,
+          wins: sum.wins + row.wins,
+          balaa: sum.balaa + (row.balaa || 0),
+          streak: Math.max(sum.streak, row.longestStreak || 0)
+        }), { matches: account.matches || 0, wins: account.wins || 0, balaa: 0, streak: 0 });
+        const matchesCount = account.matches ?? total.matches;
+        const winsCount = account.wins ?? total.wins;
+        const winRate = matchesCount ? Math.round((winsCount * 100) / matchesCount) : 0;
+
+        container.innerHTML = `<div class="club-profile-overview">
+          <div class="club-profile-identity">
+            ${renderAvatarSVG(char, 62, 'happy')}
+            <div class="min-w-0">
+              <h3>${escapeHTML(account.nickname)}</h3>
+              <p><bdi dir="ltr">@${escapeHTML(account.username)}</bdi> · <bdi dir="ltr">lvl ${account.level}</bdi></p>
+            </div>
+          </div>
+          <div class="club-kpi-grid">
+            <div class="club-kpi-card"><span>${tr('نقاط المستوى', 'Level Points')}</span><strong>${account.levelPoints || 0}</strong></div>
+            <div class="club-kpi-card"><span>${tr('الانتصارات', 'Wins')}</span><strong>${winsCount} (${winRate}%)</strong></div>
+            <div class="club-kpi-card"><span>${tr('المباريات الكاملة', 'Matches')}</span><strong>${matchesCount}</strong></div>
+            <div class="club-kpi-card"><span>${tr('عملات القهوة', 'Cafe Coins')}</span><strong>🪙 ${cafeWalletState?.coins ?? 0}</strong></div>
+            <div class="club-kpi-card"><span>${tr('أطول سلسلة فوز', 'Best Streak')}</span><strong>🔥 ${total.streak}</strong></div>
+            <div class="club-kpi-card"><span>${tr('مرات البلاعة', 'Balaa Losses')}</span><strong>🚰 ${total.balaa}</strong></div>
+          </div>
+          <div class="flex flex-wrap gap-2 mt-3">
+            <button type="button" class="secondary-action" onclick="UI.openFriends()">${tr('قائمة الأصدقاء', 'Friends Drawer')}</button>
+            <button type="button" class="secondary-action" onclick="UI.cafeShop()">${tr('المتجر والمقتنيات', 'Shop & Items')}</button>
+            <button type="button" class="secondary-action" onclick="UI.openMyProfile()">${tr('إعدادات الحساب والإيميل', 'Account & Email Settings')}</button>
+          </div>
+        </div>`;
+      }
+
+      async function joinPublicLobbyRoom(code) {
+        if (!/^[A-HJ-NP-Z2-9]{8}$/.test(code || '') || onlineBusy) return;
+        document.getElementById('input-join-code').value = code;
+        await connectRoom(false);
+      }
+
+      async function quickJoinByCode(event) {
+        event.preventDefault();
+        const input = document.getElementById('club-quick-code');
+        const code = (input?.value || '').trim().toUpperCase();
+        if (!/^[A-HJ-NP-Z2-9]{8}$/.test(code)) {
+          openSetupModal('private');
+          if (code) document.getElementById('input-join-code').value = code;
+          roomStatus(tr('اكتب كود غرفة صحيح مكوّن من ٨ حروف/أرقام.', 'Enter a valid 8-character room code.'));
+          return;
+        }
+        document.getElementById('input-join-code').value = code;
+        openSetupModal('private');
+        await connectRoom(false);
       }
 
       function showOnlineHome(online=true) {
@@ -87,7 +534,7 @@
         await accountReady;
         if (onlineBusy || accountBusy) return;
         if (onlineState.active) {
-          roomStatus('غادر القعدة الحالية الأول.');
+          roomStatus(tr('غادر القعدة الحالية الأول.', 'Leave your current room first.'));
           return;
         }
         if (pendingJoin) {
@@ -97,7 +544,7 @@
         onlineBusy = true;
         clearPublicSuggestion();
         try {
-          roomStatus('بندوّر على طاولة مناسبة…');
+          roomStatus(tr('بندوّر على طاولة مناسبة…', 'Searching for a matching table…'));
           const data = await roomRequest('', 'quickJoin', {
             targetLimit: config.targetLimit, turnSeconds: config.turnSeconds,
             name: document.getElementById('input-player-name').value.trim(), charId: config.selectedCharId,
@@ -111,12 +558,15 @@
           suggestedRoom = data.quickJoin === 'alternate'
             ? { targetLimit: data.targetLimit, turnSeconds: data.turnSeconds } : null;
           document.getElementById('public-room-message').textContent = suggestedRoom
-            ? `أقرب طاولة متاحة بتلعب على ${data.targetLimit}، ووقت الدور ${data.turnSeconds} ثانية.`
-            : 'مفيش طاولة عامة متاحة دلوقتي.';
+            ? (isEn()
+                ? `Closest open table plays to ${data.targetLimit} with ${data.turnSeconds}s turn timer.`
+                : `أقرب طاولة متاحة بتلعب على ${data.targetLimit}، ووقت الدور ${data.turnSeconds} ثانية.`)
+            : tr('مفيش طاولة عامة متاحة دلوقتي.', 'No open public table right now.');
           document.getElementById('public-room-alternate').classList.toggle('hidden', !suggestedRoom);
           document.getElementById('public-room-suggestion').classList.remove('hidden');
+          if (cafeId('setup-modal').classList.contains('hidden')) openSetupModal('quick');
         } catch (error) {
-          roomStatus(error.status ? error.message : 'تعذر البحث عن طاولة. جرّب تاني.');
+          roomStatus(error.status ? error.message : tr('تعذر البحث عن طاولة. جرّب تاني.', 'Could not search for a table. Try again.'));
         } finally {
           onlineBusy = false;
         }
@@ -163,7 +613,7 @@
       function showRoomInviteActions(show) {
         const join = document.getElementById('invite-join');
         join.classList.toggle('hidden', !show);
-        join.textContent = account ? 'جرّب الانضمام تاني' : 'ادخل كضيف';
+        join.textContent = account ? tr('جرّب الانضمام تاني', 'Retry Joining') : tr('ادخل كضيف', 'Join as Guest');
         document.getElementById('setup-account-panel').hidden = !show || Boolean(account);
         document.getElementById('guest-profile').hidden = !show || Boolean(account);
       }
@@ -176,11 +626,11 @@
         document.getElementById('invite-room-number').classList.toggle('hidden', !code);
         document.getElementById('invite-room-code').textContent = code || '';
         if (!code) {
-          roomStatus('رابط الغرفة غير صالح.');
+          roomStatus(tr('رابط الغرفة غير صالح.', 'Invalid room link.'));
           return;
         }
         document.getElementById('input-join-code').value = code;
-        roomStatus('جاري فتح الغرفة…');
+        roomStatus(tr('جاري فتح الغرفة…', 'Opening room…'));
         await accountReady;
         if (!roomInviteIsOpen(code)) return;
         if (account) return joinInvitedRoom();
@@ -196,7 +646,7 @@
           }
         } catch (error) {
           if (!roomInviteIsOpen(code)) return;
-          roomStatus(error.status ? error.message : 'تعذّر فتح الغرفة. جرّب تاني.');
+          roomStatus(error.status ? error.message : tr('تعذّر فتح الغرفة. جرّب تاني.', 'Could not open room. Try again.'));
           if (!error.status || error.status >= 500) showRoomInviteActions(true);
         }
       }
@@ -214,21 +664,22 @@
         const invite = new URL('/', location.origin);
         invite.searchParams.set('room', onlineState.roomCode);
         const address = new URL('https://wa.me/');
-        address.searchParams.set('text', 'تعالى نلعب إكس دومينو ' + invite.href);
+        address.searchParams.set('text', (isEn() ? 'Come play X Domino with me: ' : 'تعالى نلعب إكس دومينو ') + invite.href);
         window.open(address.href, '_blank', 'noopener,noreferrer');
       }
 
       async function loadClubStats() {
         const panel = document.getElementById('club-profile-stats');
         clubHistory = null;
-        panel.textContent = 'جاري تحميل الإحصائيات…';
+        if (panel) panel.textContent = tr('جاري تحميل الإحصائيات…', 'Loading stats…');
         try {
           const response = await fetch('/api/account?history=1', { signal: AbortSignal.timeout(8000) });
           if (!response.ok) throw new Error();
           clubHistory = (await response.json()).history;
           showClubStats();
+          renderProfileHubPanel();
         } catch {
-          panel.textContent = 'تعذر تحميل الإحصائيات.';
+          if (panel) panel.textContent = tr('تعذر تحميل الإحصائيات.', 'Could not load stats.');
         }
       }
 
@@ -238,8 +689,10 @@
           matches:sum.matches+row.matches, wins:sum.wins+row.wins, balaa:sum.balaa+(row.balaa||0)
         }),{matches:0,wins:0,balaa:0});
         const rate=count=>total.matches?Math.round(count*100/total.matches):0;
-        cafeId('club-profile-stats').innerHTML=`<div class="club-stat-grid">
-          <span aria-label="الفوز"><span class="score-crown" aria-hidden="true"></span><strong>${total.wins}</strong>${rate(total.wins)}٪</span>
-          <span aria-label="البلاعة"><span class="score-drain" aria-hidden="true"></span><strong>${total.balaa}</strong>${rate(total.balaa)}٪</span>
+        const panel = cafeId('club-profile-stats');
+        if (!panel) return;
+        panel.innerHTML=`<div class="club-stat-grid">
+          <span aria-label="${tr('الفوز', 'Wins')}"><span class="score-crown" aria-hidden="true"></span><strong>${total.wins}</strong>${rate(total.wins)}${isEn() ? '%' : '٪'}</span>
+          <span aria-label="${tr('البلاعة', 'Balaa')}"><span class="score-drain" aria-hidden="true"></span><strong>${total.balaa}</strong>${rate(total.balaa)}${isEn() ? '%' : '٪'}</span>
         </div>`;
       }

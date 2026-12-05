@@ -831,6 +831,7 @@ export default {
           'Content-Type': 'text/html; charset=utf-8',
           'Cache-Control': 'no-cache',
           ETag: gameEtag,
+          'X-Domino-Build': buildVersion,
           'Referrer-Policy': 'no-referrer',
           'X-Content-Type-Options': 'nosniff',
           'X-Frame-Options': 'DENY',
@@ -843,6 +844,10 @@ export default {
     try {
       if (pathname === '/api/cafe') return await handleCafe(request,env);
       if (pathname === '/api/account') return await handleAccount(request, env, context);
+      if (pathname === '/api/lobby') {
+        await runRoomCleanup(env.DB, Date.now(), context);
+        return await handleLobby(request, env);
+      }
       if (pathname === '/api/friends') {
         await runRoomCleanup(env.DB, Date.now(), context);
         return await handleFriends(request, env.DB);

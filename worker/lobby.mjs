@@ -1,0 +1,167 @@
+const dailyChallengeDefs = Object.freeze([
+  { id: 'play_1', metric: 'matches', target: 1, reward: 10 },
+  { id: 'win_1', metric: 'wins', target: 1, reward: 20 },
+  { id: 'points_15', metric: 'points', target: 15, reward: 25 },
+  { id: 'online_1', metric: 'onlineMatches', target: 1, reward: 25 }
+]);
+
+function utcDayBounds(now) {
+  const date = new Date(now);
+  const dayKey = date.toISOString().slice(0, 10);
+  const dayStart = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+  return { dayKey, dayStart };
+}
+
+async function queryDailyProgress(db, accountId, now) {
+  const { dayKey, dayStart } = utcDayBounds(now);
+  if (!accountId) {
+    return {
+      dayKey,
+      items: dailyChallengeDefs.map(def => ({
+        id: def.id,
+        progress: 0,
+        target: def.target,
+        reward: def.reward,
+        completed: false,
+        claimed: false
+      }))
+    };
+  }
+  const owner = 'u_' + accountId;
+  const [statsRow, claims] = await Promise.all([
+    db.prepare(`
+      SELECT COUNT(*) AS matches,
+        COALESCE(SUM(r.place = 1), 0) AS wins,
+        COALESCE(SUM(r.level_points), 0) AS points,
+        COALESCE(SUM(d.mode = 'online'), 0) AS onlineMatches
+      FROM match_results r
+      LEFT JOIN match_details d USING(account_id, match_id)
+      WHERE r.account_id = ? AND r.finished_at >= ?
+    `).bind(accountId, dayStart).first(),
+    db.prepare(`
+      SELECT receipt FROM cafe_ledger WHERE owner = ? AND receipt LIKE ?
+    `).bind(owner, 'daily:' + dayKey + ':%').all()
+  ]);
+  const claimedSet = new Set(claims.results.map(row => row.receipt));
+  const metrics = {
+    matches: statsRow?.matches || 0,
+    wins: statsRow?.wins || 0,
+    points: statsRow?.points || 0,
+    onlineMatches: statsRow?.onlineMatches || 0
+  };
+  return {
+    dayKey,
+    items: dailyChallengeDefs.map(def => {
+      const value = metrics[def.metric] || 0;
+      const completed = value >= def.target;
+      const claimed = claimedSet.has('daily:' + dayKey + ':' + def.id);
+      return {
+        id: def.id,
+        progress: Math.min(value, def.target),
+        rawProgress: value,
+        target: def.target,
+        reward: def.reward,
+        completed,
+        claimed
+      };
+    })
+  };
+}
+
+async function queryGlobalLeaderboard(db, currentAccountId, now) {
+  const rows = await db.prepare(`
+    SELECT a.id, a.nickname, a.avatar,
+      COUNT(r.match_id) AS matches,
+      COALESCE(SUM(r.place = 1), 0) AS wins,
+      COALESCE(SUM(r.level_points), 0) AS levelPoints,
+      p.seen_at AS seenAt,
+      p.playing AS playing
+    FROM accounts a
+    LEFT JOIN match_results r ON r.account_id = a.id
+    LEFT JOIN club_presence p ON p.account_id = a.id
+    GROUP BY a.id
+    ORDER BY levelPoints DESC, wins DESC, matches DESC, a.nickname, a.id
+    LIMIT 30
+  `).all();
+  let rank = 0;
+  return rows.results.map((row, index) => {
+    const prev = rows.results[index - 1];
+    if (!prev || prev.levelPoints !== row.levelPoints || prev.wins !== row.wins) {
+      rank = index + 1;
+    }
+    const online = Boolean(row.seenAt && row.seenAt > now - 65000);
+    return {
+      rank,
+      uid: 'u_' + row.id,
+      nickname: row.nickname,
+      avatar: row.avatar,
+      matches: row.matches,
+      wins: row.wins,
+      level: 1 + row.wins,
+      levelPoints: row.levelPoints,
+      presence: online ? (row.playing ? 'playing' : 'online') : 'offline',
+      mine: Boolean(currentAccountId && row.id === currentAccountId)
+    };
+  });
+}
+
+async function queryPublicRooms(db, now) {
+  const rows = await db.prepare(`
+    SELECT code, expires_at, payload FROM rooms
+    WHERE json_extract(payload, '$.visibility') = 'public' AND expires_at > ?
+    ORDER BY expires_at DESC LIMIT 40
+  `).bind(now).all();
+  return rows.results.flatMap(row => {
+    let room;
+    try { room = JSON.parse(row.payload); } catch { return []; }
+    if (!room || room.solo || room.visibility !== 'public') return [];
+    if (effectiveRoomExpiry(room, row.expires_at) <= now || room.engine?.matchOver) return [];
+    const live = room.seats?.some(seat => !seat.isBot && !seat.away && now - seat.lastSeenAt < disconnectMs);
+    if (!live) return [];
+    const humans = room.seats.filter(seat => !seat.isBot).length;
+    const hostSeat = room.seats.find(seat => seat.uid === room.hostUid) || room.seats[0];
+    return [{
+      roomCode: room.roomCode,
+      status: room.status === 'PLAYING' ? 'PLAYING' : 'LOBBY',
+      targetLimit: room.targetLimit,
+      turnSeconds: room.turnSeconds,
+      chatMode: room.chatMode === 'quick' ? 'quick' : 'open',
+      players: humans,
+      maxPlayers: room.seats.length,
+      hostName: hostSeat?.name || '',
+      canJoin: room.admission === 'open' && room.seats.some(seat => seat.isBot)
+    }];
+  });
+}
+
+async function handleLobby(request, env) {
+  const db = env.DB;
+  const now = Date.now();
+  const account = await authenticatedAccount(request, db);
+  if (request.method === 'GET') {
+    const [leaderboard, rooms, daily] = await Promise.all([
+      queryGlobalLeaderboard(db, account?.id || null, now),
+      queryPublicRooms(db, now),
+      queryDailyProgress(db, account?.id || null, now)
+    ]);
+    return json({ leaderboard, rooms, challenges: daily.items, dayKey: daily.dayKey });
+  }
+  check(request.method === 'POST', 405, 'الطلب غير صالح.');
+  check(account, 401, 'سجّل دخولك الأول عشان تستلم مكافأة التحدي.');
+  const body = await readBody(request);
+  check(body.action === 'claimDaily', 400, 'الطلب غير صالح.');
+  const challenge = dailyChallengeDefs.find(item => item.id === body.challengeId);
+  check(challenge, 400, 'التحدي غير معروف.');
+  const daily = await queryDailyProgress(db, account.id, now);
+  const current = daily.items.find(item => item.id === challenge.id);
+  check(current?.completed, 409, 'لسه ما كملتش التحدي ده النهاردة.');
+  const owner = 'u_' + account.id;
+  const receipt = 'daily:' + daily.dayKey + ':' + challenge.id;
+  await db.prepare('INSERT OR IGNORE INTO cafe_ledger(owner, receipt, amount) VALUES (?, ?, ?)')
+    .bind(owner, receipt, challenge.reward).run();
+  const [updatedDaily, wallet] = await Promise.all([
+    queryDailyProgress(db, account.id, now),
+    cafeWallet(db, owner)
+  ]);
+  return json({ challenges: updatedDaily.items, dayKey: updatedDaily.dayKey, wallet });
+}
