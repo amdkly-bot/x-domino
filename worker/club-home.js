@@ -482,7 +482,7 @@
           <div class="flex flex-wrap gap-2 mt-3">
             <button type="button" class="secondary-action" onclick="UI.openFriends()">${tr('قائمة الأصدقاء', 'Friends Drawer')}</button>
             <button type="button" class="secondary-action" onclick="UI.cafeShop()">${tr('المتجر والمقتنيات', 'Shop & Items')}</button>
-            <button type="button" class="secondary-action" onclick="UI.openMyProfile()">${tr('إعدادات الحساب والإيميل', 'Account & Email Settings')}</button>
+            <button type="button" class="secondary-action" onclick="UI.logoutAccount()">${t('logoutBtn')}</button>
           </div>
         </div>`;
       }
@@ -669,30 +669,15 @@
       }
 
       async function loadClubStats() {
-        const panel = document.getElementById('club-profile-stats');
-        clubHistory = null;
-        if (panel) panel.textContent = tr('جاري تحميل الإحصائيات…', 'Loading stats…');
+        const currentAccount = account;
         try {
           const response = await fetch('/api/account?history=1', { signal: AbortSignal.timeout(8000) });
-          if (!response.ok) throw new Error();
-          clubHistory = (await response.json()).history;
-          showClubStats();
+          if (!response.ok) return;
+          const { history } = await response.json();
+          if (account !== currentAccount) return;
+          clubHistory = history;
           renderProfileHubPanel();
         } catch {
-          if (panel) panel.textContent = tr('تعذر تحميل الإحصائيات.', 'Could not load stats.');
+          // Keep the profile's account summary available if history cannot be loaded.
         }
-      }
-
-      function showClubStats() {
-        if (!clubHistory) return;
-        const total = clubHistory.totals.reduce((sum,row)=>({
-          matches:sum.matches+row.matches, wins:sum.wins+row.wins, balaa:sum.balaa+(row.balaa||0)
-        }),{matches:0,wins:0,balaa:0});
-        const rate=count=>total.matches?Math.round(count*100/total.matches):0;
-        const panel = cafeId('club-profile-stats');
-        if (!panel) return;
-        panel.innerHTML=`<div class="club-stat-grid">
-          <span aria-label="${tr('الفوز', 'Wins')}"><span class="score-crown" aria-hidden="true"></span><strong>${total.wins}</strong>${rate(total.wins)}${isEn() ? '%' : '٪'}</span>
-          <span aria-label="${tr('البلاعة', 'Balaa')}"><span class="score-drain" aria-hidden="true"></span><strong>${total.balaa}</strong>${rate(total.balaa)}${isEn() ? '%' : '٪'}</span>
-        </div>`;
       }

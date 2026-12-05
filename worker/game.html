@@ -1226,16 +1226,28 @@
   </dialog>
 
   <dialog id="my-profile-dialog" class="club-dialog" dir="rtl" aria-labelledby="my-profile-title">
-    <div class="dialog-top"><h2 id="my-profile-title" data-i18n="myProfileTitle">حسابي</h2><button type="button" class="secondary-action" onclick="UI.closeClubDialog('my-profile-dialog')" data-i18n="closeBtn">إغلاق</button></div>
-    <p class="mb-3 text-sm text-amber-100/80"><span data-i18n="usernameLabel">اليوزر نيم</span> <bdi id="my-profile-username"></bdi></p>
-    <p id="profile-coins" class="cafe-coins"></p>
-    <div id="profile-account-actions"></div>
-    <button type="button" class="secondary-action" onclick="UI.logoutProfile()" data-i18n="logoutBtn">خروج من الحساب</button>
-    <div id="club-profile-stats" class="club-profile-stats"></div>
+    <div class="dialog-top"><h2 id="my-profile-title" data-i18n="editProfileBtn">تعديل الحساب والأفاتار</h2><button type="button" class="secondary-action" onclick="UI.closeClubDialog('my-profile-dialog')" data-i18n="closeBtn">إغلاق</button></div>
     <form class="space-y-3" onsubmit="UI.submitMyProfile(event)">
-      <label for="my-profile-nickname" class="block text-sm font-bold text-amber-300" data-i18n="guestNicknameLabel">اسمك في القعدة</label>
-      <input id="my-profile-nickname" type="text" required maxlength="24" class="w-full bg-stone-950 border border-amber-700/60 rounded-xl px-3 py-2 text-base font-bold text-amber-100" />
-      <p id="my-profile-avatar-label" class="text-sm font-bold text-amber-300">Avatar</p>
+      <div id="my-profile-name-row" class="profile-name-row">
+        <div>
+          <p class="text-sm text-amber-100/80" data-i18n="profileNicknameLabel">اسمك في القعدة</p>
+          <bdi id="my-profile-name" class="font-extrabold"></bdi>
+        </div>
+        <button id="my-profile-edit-name" type="button" class="secondary-action profile-edit-name"
+                aria-controls="my-profile-name-editor" aria-expanded="false" onclick="UI.editMyProfileName(true)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m4 16-1 5 5-1L20 8l-4-4L4 16Zm10-10 4 4"/></svg>
+          <span data-i18n="profileEditName">عدّل</span>
+        </button>
+      </div>
+      <div id="my-profile-name-editor" hidden>
+        <label for="my-profile-nickname" class="block text-sm font-bold text-amber-300" data-i18n="profileNicknameLabel">اسمك في القعدة</label>
+        <div class="profile-name-row">
+          <input id="my-profile-nickname" type="text" required disabled maxlength="24" dir="auto"
+                 class="min-w-0 flex-1 bg-stone-950 border border-amber-700/60 rounded-xl px-3 py-2 text-base font-bold text-amber-100" />
+          <button type="button" class="secondary-action" onclick="UI.editMyProfileName(false)" data-i18n="cancelBtn">إلغاء</button>
+        </div>
+      </div>
+      <p id="my-profile-avatar-label" class="text-sm font-bold text-amber-300" data-i18n="profileAvatarLabel">الأفاتار</p>
       <div id="profile-avatar-picker" class="grid grid-cols-4 gap-2" role="group" aria-labelledby="my-profile-avatar-label"></div>
       <p id="my-profile-status" class="text-sm text-sky-200" role="status"></p>
       <button id="my-profile-save" type="submit" class="primary-action" data-i18n="saveChangesBtn">حفظ التعديلات</button>
@@ -2675,7 +2687,6 @@
       }
 
       function renderAccount(applyProfile = false) {
-        cafeId(account ? 'profile-account-actions' : 'guest-account-actions').append(cafeId('club-account-actions'));
         cafeLoadProfile();
         const signedIn = Boolean(account);
         document.getElementById('account-title').textContent = signedIn ? account.nickname : tr('حساب اللاعب', 'Player Account');
@@ -2798,10 +2809,8 @@
       function openMyProfile() {
         const dialog = document.getElementById('my-profile-dialog');
         if (!account || dialog.open) return;
-        document.getElementById('my-profile-username').textContent = account.username;
-        cafeWalletRequest().then(()=>cafeId('profile-coins').textContent=tr('رصيدك · '+cafeWalletState.coins+' عملة','Balance · '+cafeWalletState.coins+' coins')).catch(()=>cafeId('profile-coins').textContent=tr('تعذر تحميل الرصيد','Could not load balance'));
-        const input = document.getElementById('my-profile-nickname');
-        input.value = account.nickname;
+        cafeId('my-profile-name').textContent = account.nickname;
+        editMyProfileName(false, false);
         document.getElementById('my-profile-status').textContent = '';
         const recovery = document.getElementById('profile-recovery-settings');
         recovery.open = false;
@@ -2811,8 +2820,19 @@
         profileAvatarDraft = account.avatar;
         renderAvatarPicker('profile-avatar-picker', profileAvatarDraft, 'selectProfileAvatar');
         dialog.showModal();
-        loadClubStats();
-        input.select();
+      }
+
+      function editMyProfileName(editing, focus = true) {
+        if (!account || accountBusy) return;
+        const input = cafeId('my-profile-nickname');
+        const edit = cafeId('my-profile-edit-name');
+        cafeId('my-profile-name-row').hidden = editing;
+        cafeId('my-profile-name-editor').hidden = !editing;
+        edit.setAttribute('aria-expanded', String(editing));
+        input.disabled = !editing;
+        input.value = account.nickname;
+        if (focus) (editing ? input : edit).focus();
+        if (editing) input.select();
       }
 
       function selectProfileAvatar(charId) {
@@ -2824,7 +2844,8 @@
       async function submitMyProfile(event) {
         event.preventDefault();
         if (!account || accountBusy) return;
-        const nickname = document.getElementById('my-profile-nickname').value.trim();
+        const input = cafeId('my-profile-nickname');
+        const nickname = input.disabled ? account.nickname : input.value.trim();
         const status = document.getElementById('my-profile-status');
         if (!nickname) {
           status.textContent = 'اكتب اسمك في القعدة.';
@@ -4905,14 +4926,6 @@
         answerClubInvite,
         followClubFriend,
         openClubAccount, showOnlineHome,
-        async logoutProfile() {
-          await logoutAccount();
-          if (!account) {
-            cafeId('my-profile-dialog').close();
-            openClubAccount();
-          }
-        },
-        showClubStats,
         findPublicRoom,
         acceptPublicRoom,
         createPublicRoom,
@@ -4933,7 +4946,7 @@
         openForgotPassword,
         submitRecoveryEmail,
         submitAccountRecovery,
-        openMyProfile,
+        openMyProfile, editMyProfileName,
         selectProfileAvatar,
         submitMyProfile,
         logoutAccount,

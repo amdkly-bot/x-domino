@@ -564,3 +564,29 @@ test('a watcher can take an away seat only after three rounds with actual automa
   assert.deepEqual(data.engineState.scores, live.engine.scores);
   assert.equal((await members[seat](path)).status, 403);
 });
+
+test('nickname stays read-only until editing and cancel restores the saved name', () => {
+  const html = readFileSync(new URL('../worker/game.html', import.meta.url), 'utf8');
+  const logic = html.slice(html.indexOf('function editMyProfileName('), html.indexOf('function selectProfileAvatar('));
+  const nodes = new Map();
+  const context = vm.createContext({
+    account: { nickname: 'علي' }, accountBusy: false,
+    cafeId(id) {
+      if (!nodes.has(id)) nodes.set(id, { focus() {}, select() {}, setAttribute() {} });
+      return nodes.get(id);
+    }
+  });
+  vm.runInContext(logic, context);
+  context.editMyProfileName(false, false);
+  const input = nodes.get('my-profile-nickname');
+  assert.equal(input.disabled, true);
+  assert.equal(nodes.get('my-profile-name-editor').hidden, true);
+  context.editMyProfileName(true);
+  assert.equal(input.disabled, false);
+  assert.equal(nodes.get('my-profile-name-row').hidden, true);
+  input.value = 'غير محفوظ';
+  context.editMyProfileName(false);
+  assert.equal(input.value, 'علي');
+  assert.equal(input.disabled, true);
+  assert.equal(nodes.get('my-profile-name-row').hidden, false);
+});
