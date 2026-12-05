@@ -1,0 +1,235 @@
+const encoder = new TextEncoder();
+const sessionOwner = '__Host-domino_session';
+const sessionSeconds = 90 * 24 * 60 * 60;
+const defaultAvatar = 'moallem';
+const avatars = new Set([defaultAvatar, 'osta', 'afandi', 'am_said', 'nawal', 'mansour', 'gaber', 'fouad']);
+const attemptsWindow = 15 * 60 * 1000;
+
+function hex(bytes) {
+  return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function randomHex(length) {
+  return hex(crypto.getRandomValues(new Uint8Array(length)));
+}
+
+async function hashToken(token) {
+  return hex(await crypto.subtle.digest('SHA-256', encoder.encode(token)));
+}
+
+async function signWithPepper(value, pepper) {
+  check(typeof pepper === 'string' && pepper.length >= 32, 503, 'تسجيل الحسابات غير متاح مؤقتًا.');
+  const key = await crypto.subtle.importKey('raw', encoder.encode(pepper), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return crypto.subtle.sign('HMAC', key, encoder.encode(value));
+}
+
+async function hashPassword(password, salt, pepper) {
+  const prehash = await signWithPepper('password:' + password, pepper);
+  const key = await crypto.subtle.importKey('raw', prehash, 'PBKDF2', false, ['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({
+    name: 'PBKDF2', salt: encoder.encode(salt), iterations: 100000, hash: 'SHA-512'
+  }, key, 256));
+}
+
+function equalHashes(got, expected) {
+  let difference = got.length ^ expected.length;
+  for (let i = 0; i < got.length; i++) difference |= got.charCodeAt(i) ^ expected.charCodeAt(i);
+  return difference === 0;
+}
+
+function sessionToken(request) {
+  const prefix = sessionOwner + '=';
+  const token = request.headers.get('Cookie')?.split(/;\s*/).find(part => part.startsWith(prefix))?.slice(prefix.length);
+  return /^[a-f0-9]{64}$/.test(token || '') ? token : null;
+}
+
+function sessionCookie(token, maxAge = sessionSeconds) {
+  return `${sessionOwner}=${token}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
+}
+
+async function authenticatedAccount(request, db) {
+  const token = sessionToken(request);
+  if (!token) return null;
+  return await db.prepare(`
+    SELECT a.id, a.username, a.nickname, a.avatar
+    FROM account_sessions s JOIN accounts a ON a.id = s.account_id
+    WHERE s.secret_hash = ? AND s.expires_at > ?
+  `).bind(await hashToken(token), Date.now()).first();
+}
+
+async function accountStats(db, account) {
+  if (!account) return null;
+  const stats = await db.prepare(`
+    SELECT COUNT(*) AS matches, COALESCE(SUM(place = 1), 0) AS wins,
+      COALESCE(SUM(level_points), 0) AS levelPoints,
+      (SELECT email FROM account_recovery_addresses WHERE account_id = ?) AS recoveryEmail
+    FROM match_results WHERE account_id = ?
+  `).bind(account.id, account.id).first();
+  return { username: account.username, nickname: account.nickname, avatar: account.avatar, ...stats, level: 1 + stats.wins };
+}
+
+async function accountHistory(db, account) {
+  const [totals, recent] = await Promise.all([
+    db.prepare(`
+      WITH ordered AS (
+        SELECT d.mode, d.ranked, r.place = 1 AS won, r.level_points = 0 AS balaa,
+          SUM(r.place <> 1) OVER (
+            PARTITION BY d.mode ORDER BY r.finished_at, r.match_id ROWS UNBOUNDED PRECEDING
+          ) AS streak
+        FROM match_details d JOIN match_results r USING(account_id, match_id)
+        WHERE d.account_id = ?
+      ), runs AS (
+        SELECT mode, COUNT(*) AS matches, SUM(won) AS wins, SUM(ranked) AS ranked, SUM(ranked * won) AS rankedWins, SUM(balaa) AS balaa
+        FROM ordered GROUP BY mode, streak
+      )
+      SELECT mode, SUM(matches) AS matches, SUM(wins) AS wins, SUM(ranked) AS ranked,
+        SUM(rankedWins) AS rankedWins, SUM(balaa) AS balaa, MAX(wins) AS longestStreak
+      FROM runs GROUP BY mode
+    `).bind(account.id).all(),
+    db.prepare(`
+      WITH recent AS (
+        SELECT d.mode, d.ranked, d.score, d.target_limit AS targetLimit, r.place,
+          r.level_points AS levelPoints, r.finished_at AS finishedAt,
+          ROW_NUMBER() OVER (PARTITION BY d.mode ORDER BY r.finished_at DESC, r.match_id DESC) AS position
+        FROM match_details d JOIN match_results r USING(account_id, match_id)
+        WHERE d.account_id = ?
+      )
+      SELECT mode, ranked, score, targetLimit, place, levelPoints, finishedAt
+      FROM recent WHERE position <= 10 ORDER BY mode, position
+    `).bind(account.id).all()
+  ]);
+  return { totals: totals.results, recent: recent.results };
+}
+
+const accountAttemptSql = `
+    INSERT INTO account_attempts(bucket, window_start, attempts) VALUES (?, ?, 1)
+    ON CONFLICT (bucket) DO UPDATE SET attempts = CASE
+      WHEN window_start = excluded.window_start THEN attempts + 1 ELSE 1 END,
+      window_start = excluded.window_start
+    RETURNING attempts
+  `;
+
+async function throttleAccount(db, request, email, pepper) {
+  const start = Math.floor(Date.now() / attemptsWindow) * attemptsWindow;
+  const address = request.headers.get('CF-Connecting-IP') || 'unknown';
+  const addressKey = hex(await signWithPepper('rate:' + address, pepper));
+  const emailKey = hex(await signWithPepper('login:' + email, pepper));
+  const [byUser, byAddress] = await db.batch([
+    db.prepare(accountAttemptSql).bind('login:' + emailKey, start),
+    db.prepare(accountAttemptSql).bind('address:' + addressKey, start)
+  ]);
+  check(byUser.results[0].attempts <= 12 && byAddress.results[0].attempts <= 40, 429,
+    'محاولات كتير. استنى شوية وجرب تاني.');
+}
+
+function sameSiteJSON(request) {
+  const origin = request.headers.get('Origin');
+  check(!origin || origin === new URL(request.url).origin, 403, 'افتح اللعبة من رابطها.');
+  check(request.headers.get('Content-Type')?.split(';')[0] === 'application/json', 415, 'الطلب غير صالح.');
+}
+
+async function readBody(request) {
+  sameSiteJSON(request);
+  check(Number(request.headers.get('Content-Length') || 0) <= 4096, 413, 'الطلب طويل زيادة.');
+  const reader = request.body?.getReader();
+  check(reader, 400, 'الطلب غير صالح.');
+  const decoder = new TextDecoder();
+  let data = '';
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > 4096) {
+      await reader.cancel();
+      throw new RequestError(413, 'الطلب طويل زيادة.');
+    }
+    data += decoder.decode(value, { stream: true });
+  }
+  const body = JSON.parse(data + decoder.decode());
+  check(body && typeof body === 'object' && !Array.isArray(body), 400, 'الطلب غير صالح.');
+  return body;
+}
+
+function readUsername(value) {
+  const username = typeof value === 'string' ? value.trim().normalize('NFKC').toLowerCase() : '';
+  check(/^[\p{L}\p{M}\p{N}_.-]{3,24}$/u.test(username), 400, 'اسم المستخدم من ٣ لـ٢٤ حرف أو رقم، من غير مسافات.');
+  return username;
+}
+
+function readPassword(value) {
+  const password = typeof value === 'string' ? value : '';
+  check(Array.from(password).length >= 4 && password.length <= 128, 400, 'كلمة المرور لازم تكون ٤ خانات أو أكتر، بحد أقصى ١٢٨.');
+  return password;
+}
+
+async function handleAccount(request, env, context) {
+  const db = env.DB;
+  if (request.method === 'GET') {
+    const account = await authenticatedAccount(request, db);
+    if (new URL(request.url).searchParams.get('history') === '1') {
+      check(account, 401, 'سجّل دخولك عشان تشوف نتائجك.');
+      return json({ history: await accountHistory(db, account) });
+    }
+    return json({ account: await accountStats(db, account), recoveryAvailable: Boolean(recoveryMailSettings(env)) });
+  }
+  check(request.method === 'POST', 405, 'الطلب غير صالح.');
+  const body = await readBody(request);
+  if (recoveryActions.has(body.action)) return handleRecovery(request, env, body, context);
+  if (body.action === 'registerStart') return startEmailRegistration(request, env, body, context);
+
+  if (body.action === 'logout') {
+    const token = sessionToken(request);
+    if (token) await db.prepare('DELETE FROM account_sessions WHERE secret_hash = ?').bind(await hashToken(token)).run();
+    return json({ account: null }, 200, { 'Set-Cookie': sessionCookie('', 0) });
+  }
+
+  if (body.action === 'profile') {
+    const account = await authenticatedAccount(request, db);
+    check(account, 401, 'سجّل دخولك عشان تحفظ ملفك.');
+    const nickname = typeof body.nickname === 'string' ? body.nickname.trim().slice(0, 24) : '';
+    check(nickname && avatars.has(body.avatar), 400, 'اختار اسم القعدة والأفاتار.');
+    await db.prepare('UPDATE accounts SET nickname = ?, avatar = ? WHERE id = ?').bind(nickname, body.avatar, account.id).run();
+    return json({ account: await accountStats(db, { ...account, nickname, avatar: body.avatar }) });
+  }
+
+  check(['register', 'registerFinish', 'login'].includes(body.action), 400, 'الطلب غير صالح.');
+  const password = readPassword(body.password);
+
+  let account;
+  if (body.action === 'register') {
+    account = await registerAccount(request, env, body, password);
+  } else if (body.action === 'registerFinish') {
+    account = await finishEmailRegistration(env, body, password);
+    await db.batch([
+      db.prepare('DELETE FROM account_sessions WHERE secret_hash IN (SELECT secret_hash FROM account_sessions WHERE expires_at <= ? LIMIT 50)').bind(Date.now()),
+      db.prepare('DELETE FROM account_attempts WHERE bucket IN (SELECT bucket FROM account_attempts WHERE window_start < ? LIMIT 50)').bind(Date.now() - attemptsWindow)
+    ]);
+  } else {
+    const email = readAccountEmail(body.email);
+    await throttleAccount(db, request, email, env.DOMINO_PASSWORD_PEPPER);
+    account = await db.prepare(`
+      SELECT a.id, a.username, a.nickname, a.avatar, a.password_salt, a.password_hash
+      FROM accounts a JOIN account_recovery_addresses e ON e.account_id = a.id WHERE e.email = ?
+    `).bind(email).first();
+    const hash = await hashPassword(password, account?.password_salt || '00000000000000000000000000000000', env.DOMINO_PASSWORD_PEPPER);
+    const matches = equalHashes(hash, account?.password_hash || '0'.repeat(64));
+    check(account && matches, 401, 'الإيميل أو كلمة المرور غلط.');
+  }
+
+  const token = randomHex(32);
+  const tokenHash = await hashToken(token);
+  const previous = sessionToken(request);
+  const changes = [
+    db.prepare(`
+      INSERT INTO account_sessions(secret_hash, account_id, expires_at)
+      SELECT ?, id, ? FROM accounts WHERE id = ? AND password_hash = ? AND password_salt = ?
+    `).bind(tokenHash, Date.now() + sessionSeconds * 1000, account.id, account.password_hash, account.password_salt)
+  ];
+  if (previous) changes.push(db.prepare(`
+    DELETE FROM account_sessions WHERE secret_hash = ? AND EXISTS (SELECT 1 FROM account_sessions WHERE secret_hash = ?)
+  `).bind(await hashToken(previous), tokenHash));
+  const [created] = await db.batch(changes);
+  check(created.meta.changes, 401, 'كلمة السر اتغيّرت. سجّل دخولك تاني.');
+  return json({ account: await accountStats(db, account) }, 200, { 'Set-Cookie': sessionCookie(token) });
+}

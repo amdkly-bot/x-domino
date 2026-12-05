@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-labelledby="title">
+  <title id="title">دي جي</title>
+  <defs>
+    <linearGradient id="skin" x2=".85" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#da995f"/><stop offset=".52" stop-color="#b5744e"/><stop offset="1" stop-color="#804b3a"/>
+    </linearGradient>
+    <linearGradient id="cloth" x2=".8" y2="1"><stop stop-color="#7390b4"/><stop offset="1" stop-color="#344f78"/></linearGradient>
+    <linearGradient id="hair" x2=".5" y2="1"><stop stop-color="#584141"/><stop offset=".47" stop-color="#302425"/><stop offset="1" stop-color="#1c191f"/></linearGradient>
+    <radialGradient id="glow" cx=".28" cy=".18" r=".86"><stop stop-color="#96c0d4"/><stop offset=".69" stop-color="#59749d"/><stop offset="1" stop-color="#414363"/></radialGradient>
+    <linearGradient id="rim" x1=".2" y1="0" x2=".72" y2="1"><stop stop-color="#fff2c5"/><stop offset=".24" stop-color="#d79e51"/><stop offset=".5" stop-color="#8b6039"/><stop offset=".76" stop-color="#edbd6b"/><stop offset="1" stop-color="#705031"/></linearGradient>
+    <linearGradient id="lacquer" x2=".84" y2="1"><stop stop-color="#ff7953"/><stop offset=".46" stop-color="#c83b35"/><stop offset="1" stop-color="#702637"/></linearGradient>
+    <clipPath id="disc"><circle cx="96" cy="96" r="88"/></clipPath>
+    
+    <linearGradient id="phones" x2=".9" y2="1"><stop stop-color="#9beee0"/><stop offset=".35" stop-color="#4fa9aa"/><stop offset="1" stop-color="#285468"/></linearGradient>
+  </defs>
+  <circle cx="96" cy="96" r="94" fill="#251e22"/>
+  <circle cx="96" cy="96" r="92.5" fill="url(#rim)"/>
+  <g clip-path="url(#disc)">
+    <circle cx="96" cy="96" r="88" fill="url(#glow)"/>
+    <circle cx="96" cy="96" r="76" fill="none" stroke="#fff5c9" stroke-width=".8" opacity=".22"/>
+    <path fill="#fff1b7" opacity=".26" d="m29 82 1.6-5 1.6 5 5 1.6-5 1.6-1.6 5-1.6-5-5-1.6Zm117-38 1-3.5 1 3.5 3.5 1-3.5 1-1 3.5-1-3.5-3.5-1Z"/>
+    <g stroke-linejoin="round" stroke-linecap="round">
+      
+      <!-- Bomber jacket, ribbed collar -->
+      <path d="M8 193q8-34 28-46 16-9 46-12l21-6q40 9 55 19 19 16 28 45" fill="url(#cloth)" stroke="#334361" stroke-width="2.7"/>
+      <path d="m64 142 15-7 29-5 22 12-18 51H78Z" fill="#294047"/>
+      <path d="M78 119h31l1 15 8 7q-9 13-23 14-13-2-20-10l7-9Z" fill="url(#skin)" stroke="#814839" stroke-width="2"/>
+      <path d="m74 135-13 8 16 27 8-10-11-18Zm42-4 15 9-10 28-12-9 9-18Z" fill="#385978" stroke="#2c465d" stroke-width="1.8"/>
+      <path d="m65 149 8 14m-42 10q8-11 17-15m86-13 11 6" stroke="#a4b8c7" fill="none" stroke-width="2.2"/>
+      <!-- Curls and chin-turned face -->
+      <path d="M50 85q-6-24 3-42 8-16 29-22 20-8 44 2 21 8 25 32 4 16-2 30l-9 12-78 5Z" fill="url(#hair)" stroke="#30292c" stroke-width="3"/>
+      <path d="M54 77q2-19 18-27 22-12 42-6 20 8 23 27l-1 9q12-2 13 8 0 11-11 15-4 24-22 33-14 8-30 1-20-9-29-27-4-9-3-17-10-4-9-12 1-7 9-4Z" fill="url(#skin)" stroke="#764536" stroke-width="2.3"/>
+      <path d="M134 87q6-7 10-2m-93 0q4 1 5 5" fill="none" stroke="#965b45" stroke-width="2.3"/>
+      <path d="M53 74q-4-13 0-22 2-5 7-7-2-10 6-14 7-5 16-2 4-9 12-9 10-2 17 5 13-3 22 5 6 6 4 11 11 6 11 16 1 11-10 20l-6-13-8-6-6-13q-6 6-13 3-9 8-20 5-7 6-17 3-5 14-15 18Z" fill="url(#hair)" stroke="#33272b" stroke-width="2.2"/>
+      <path d="M60 49q3-14 18-14m3-4q9-7 19-1m0 10q9 2 15-5m6 2q12 2 14 10" fill="none" stroke="#76544b" stroke-width="2.3"/>
+      <!-- Strong brows, sideways gaze -->
+      <path d="M61 76q11-8 23-3m16-1q12-8 24-3" fill="none" stroke="#47322e" stroke-width="4.3"/>
+      <path d="M62 85q9-9 21-.5-10 7-18 3Zm38-3q12-10 23-.5-11 8-21 4Z" fill="#fff1da" stroke="#744e3e" stroke-width="1.8"/>
+      <circle cx="70.5" cy="84.8" r="3.6" fill="#392e2b"/><circle cx="109" cy="82.5" r="4" fill="#392e2b"/>
+      <g fill="#fff7d9"><circle cx="71.2" cy="83.4" r="1"/><circle cx="110" cy="81" r="1.1"/></g>
+      <path d="M89 84q-1 8-5 14-2 4 4 5 5 2 10-1" fill="none" stroke="#965b44" stroke-width="2.2"/>
+      <!-- Sculpted beard -->
+      <path d="M54 91q3 11 14 16 7 1 13 0 8-4 13 0 5-5 15-4 18 2 29-16l-1 15q-1 21-20 35-12 8-25 6-20-5-31-22-8-11-8-22Z" fill="url(#hair)" stroke="#423030" stroke-width="2"/>
+      <path d="M78 114q12-7 20-3 6-3 14-2-4 9-15 12-11 2-19-7Z" fill="#be7d60"/>
+      <path d="M85 114q10 0 20-3" stroke="#774839" stroke-width="1.7"/>
+      <path d="m62 114 4 6m5 4 3 4m44-11 4-4m-13 16 4-3m11-3 3-4" fill="none" stroke="#76564c" stroke-width="1.7"/>
+      <!-- Over-ear headphones with mint enamel and metal bail -->
+      <path d="M41 79q-2-34 14-51 14-17 39-19 27-2 46 17 15 15 16 42" fill="none" stroke="#233640" stroke-width="9"/>
+      <path d="M41 72q0-29 15-45 17-16 38-17 25-1 42 15" fill="none" stroke="#78b9c0" stroke-width="2.7"/>
+      <path d="m42 64-4 15m115-19 3 16" fill="none" stroke="#c3dde3" stroke-width="3.5"/>
+      <rect x="32" y="74" width="17" height="32" rx="8" transform="rotate(-4 40 90)" fill="url(#phones)" stroke="#253d49" stroke-width="2.8"/>
+      <rect x="143" y="68" width="19" height="35" rx="9" transform="rotate(8 152 85)" fill="url(#phones)" stroke="#253d49" stroke-width="2.8"/>
+      <path d="m38 80 .4 17m112-22-2 16" stroke="#bef1e0" fill="none" stroke-width="2"/>
+      <path d="M152 104q1 16-12 27t-14 24" stroke="#314253" fill="none" stroke-width="2.1"/>
+
+      <!-- A hand settling the headphones over his ear. -->
+      <path d="m133 164 3-22 10-23 11 2 2 19-9 28Z" fill="url(#cloth)" stroke="#30455c" stroke-width="2"/>
+      <path d="m144 121-3-15 3-17q1-4 4-2l-.4 12 4-17q2-4 4-1l-1 16 4-14q3-3 4 1l-2 16 3-8q3-2 3 2l-3 16-7 14q-7 4-13-3Z" fill="url(#skin)" stroke="#85543d" stroke-width="1.8"/>
+      <path d="m140 125 4-6 14 5-1 8Z" fill="#7c9fb8" stroke="#36485a" stroke-width="1.6"/>
+      <path d="m138 139 6-7m0 14 4-6" fill="none" stroke="#acc8cf" stroke-width="1.8"/>
+    </g>
+  </g>
+  <circle cx="96" cy="96" r="88.3" fill="none" stroke="#472e26" stroke-width="1.6"/>
+  <path d="M23 49A87 87 0 0 1 94 8" fill="none" stroke="#fff8cd" stroke-width="1.5" stroke-linecap="round" opacity=".8"/>
+</svg>

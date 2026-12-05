@@ -1,0 +1,1059 @@
+/* ==========================================================================
+   X DOMINO — 2.5D Commercial-Grade Visual & Responsive Stylesheet
+   Loaded after game.html <style> and club-home.css as the final authority.
+   ========================================================================== */
+
+html, body {
+  font-family: 'Cairo', system-ui, sans-serif;
+}
+
+/* ---------- 1. Room Atmosphere & Themes (Cafe / Navy) ---------- */
+
+html body.cafe-room,
+html[data-cafe-theme="cafe"] body.cafe-room {
+  background:
+    radial-gradient(ellipse 92% 78% at 50% 46%, rgba(44, 22, 9, 0.14) 0%, rgba(16, 8, 3, 0.72) 78%, rgba(8, 4, 2, 0.92) 100%),
+    #201208 var(--cafe-art) center / cover no-repeat;
+}
+
+html[data-cafe-theme="navy"] body.cafe-room {
+  background:
+    radial-gradient(ellipse 92% 78% at 50% 46%, rgba(10, 28, 48, 0.16) 0%, rgba(5, 13, 25, 0.76) 78%, rgba(3, 8, 16, 0.94) 100%),
+    #0a1526 var(--navy-art) center / cover no-repeat;
+}
+
+body.at-table {
+  --hud-bg: rgba(24, 15, 9, 0.72);
+  --hud-border: rgba(214, 162, 84, 0.34);
+  --hud-btn-bg: linear-gradient(180deg, rgba(84, 58, 36, 0.92), rgba(38, 25, 16, 0.96));
+  --hud-btn-border: rgba(218, 174, 102, 0.52);
+  --hud-btn-text: #ffefc8;
+  --seat-panel: linear-gradient(155deg, rgba(48, 33, 22, 0.84), rgba(20, 14, 10, 0.9));
+  --seat-rim: rgba(204, 154, 84, 0.56);
+  --turn-light: #ffe28a;
+  --turn-ring: #ffcf56;
+  --turn-shadow: rgba(245, 178, 48, 0.65);
+  --felt-light: var(--felt-center);
+  --felt-middle: var(--felt-mid);
+  --felt-dark: var(--felt-edge);
+}
+
+html[data-cafe-theme="navy"] body.at-table {
+  --hud-bg: rgba(9, 18, 32, 0.76);
+  --hud-border: rgba(96, 206, 230, 0.32);
+  --hud-btn-bg: linear-gradient(180deg, rgba(35, 56, 80, 0.92), rgba(14, 24, 40, 0.96));
+  --hud-btn-border: rgba(104, 212, 232, 0.48);
+  --hud-btn-text: #daf7fc;
+  --seat-panel: linear-gradient(155deg, rgba(24, 42, 66, 0.84), rgba(10, 19, 34, 0.92));
+  --seat-rim: rgba(98, 186, 210, 0.54);
+  --turn-light: #9df9ff;
+  --turn-ring: #42ecff;
+  --turn-shadow: rgba(56, 224, 255, 0.68);
+}
+
+/* ---------- 2. Viewport Shell, HUD Header & Footer Dock ---------- */
+
+#cafe-surfaces { display: contents; }
+#cafe-swap { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
+
+body.at-table #app {
+  height: 100%;
+  container-type: size;
+}
+
+body.at-table #app > header {
+  background: var(--hud-bg);
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
+  backdrop-filter: blur(12px) saturate(130%);
+  border-bottom: 1px solid var(--hud-border);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.38);
+  padding-top: max(4px, env(safe-area-inset-top));
+  padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+}
+
+body.at-table #app > footer {
+  background: linear-gradient(180deg, rgba(16, 10, 6, 0.56), rgba(12, 8, 5, 0.92));
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
+  backdrop-filter: blur(12px) saturate(130%);
+  border-top: 1px solid var(--hud-border);
+  box-shadow: 0 -6px 22px rgba(0, 0, 0, 0.45);
+  padding-bottom: max(5px, env(safe-area-inset-bottom));
+  padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+}
+
+html[data-cafe-theme="navy"] body.at-table #app > footer {
+  background: linear-gradient(180deg, rgba(8, 16, 30, 0.62), rgba(6, 12, 22, 0.94));
+}
+
+.at-table header button,
+.at-table #hand-order-btn {
+  border-color: var(--hud-btn-border);
+  background: var(--hud-btn-bg);
+  color: var(--hud-btn-text);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 204, 0.24), 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.at-table header button:hover,
+.at-table #hand-order-btn:hover {
+  filter: brightness(1.09);
+}
+
+#app header :is(#btn-menu, #btn-table-exit) {
+  min-height: 36px;
+  padding-inline: 10px;
+  font-size: 0.84rem;
+}
+
+#app header .table-exit,
+.table-exit {
+  background: linear-gradient(180deg, #c6283d, #8d1927);
+  color: #fff;
+  border: 1px solid #f8858d;
+  border-radius: 9px;
+  padding: 5px 10px;
+  font-weight: 900;
+  box-shadow: inset 0 1px 0 rgba(255, 220, 220, 0.32), 0 2px 6px rgba(0, 0, 0, 0.38);
+}
+
+body.at-table #turn-banner {
+  flex: 0 1 auto;
+  min-width: min(11em, 36vw);
+  max-width: 44vw;
+  font-size: 13px;
+  background: rgba(18, 12, 8, 0.72);
+  border-color: var(--hud-border);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.55);
+}
+
+body.at-table #turn-banner.local-turn-banner {
+  background: linear-gradient(135deg, rgba(110, 68, 12, 0.92), rgba(56, 34, 6, 0.92));
+  border-color: #fde68a;
+  color: #fff7cf;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.45), inset 0 1px 0 rgba(255, 250, 220, 0.3);
+}
+
+html[data-cafe-theme="navy"] body.at-table :is(#turn-banner, #hand-order-btn) {
+  background: rgba(12, 23, 39, 0.85);
+  border-color: rgba(94, 196, 224, 0.45);
+  color: #dcf7fc;
+}
+
+html[data-cafe-theme="navy"] body.at-table #turn-banner.local-turn-banner {
+  background: linear-gradient(135deg, rgba(18, 72, 92, 0.94), rgba(14, 34, 58, 0.96));
+  border-color: #7bf4ff;
+  color: #ebfeff;
+  box-shadow: 0 0 12px rgba(56, 224, 255, 0.42), 0 0 18px rgba(229, 80, 250, 0.18);
+}
+
+body.at-table #turn-status-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+body.at-table .compact-seat-badge .score-name {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+body.at-table .compact-seat-badge .truncate {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  max-width: 100%;
+}
+
+body.at-table :is(#seat-left, #seat-right) .truncate {
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: keep-all;
+  line-height: 1.15;
+}
+
+body.at-table #app > header button:focus-visible,
+body.at-table #hand-order-btn:focus-visible {
+  outline: 2px solid var(--turn-light);
+  outline-offset: -2px;
+}
+
+body.at-table #app > header button:active {
+  box-shadow: inset 0 2px 4px rgba(8, 6, 5, 0.65);
+}
+
+/* ---------- 3. Arena & 2.5D Beveled Table / Overhead Spotlight Felt ---------- */
+
+.at-table #arena {
+  min-height: 0;
+  padding: 4px 6px;
+}
+
+.at-table #arena > div[dir="ltr"] {
+  min-height: 0;
+}
+
+/* Fixed, shallow 2.5D table frame: interactive tile/target layers remain flat for exact hitboxes. */
+body.at-table #wooden-table {
+  --rim-light: #d9ac6d;
+  --rim-metal: #f4cf86;
+  --rim-edge: #2a1409;
+  --rim-front-top: #744425;
+  --rim-front-mid: #4a2814;
+  --rim-front-deep: #241107;
+  position: relative;
+  isolation: isolate;
+  max-width: none;
+  border: 1.5px solid var(--rim-light);
+  border-radius: 10% 10% 13% 13% / 14% 14% 21% 21%;
+  background-color: #5c331c;
+  background-image:
+    linear-gradient(168deg, rgba(255, 226, 168, 0.36) 0%, rgba(255, 220, 150, 0.04) 26%, rgba(16, 7, 3, 0.45) 82%, rgba(255, 206, 120, 0.24) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='224' height='36' viewBox='0 0 224 36'%3E%3Cg fill='none' stroke='%232e170d' stroke-opacity='.66'%3E%3Cpath d='M0 6C48 6 55 1 96 4S164 9 224 6M0 15C38 15 74 7 115 13S183 17 224 15M0 28C51 28 66 19 112 24S181 30 224 28'/%3E%3C/g%3E%3Cpath d='M0 18C45 18 77 10 112 16S181 20 224 18' fill='none' stroke='%23d89b66' stroke-opacity='.52'/%3E%3C/svg%3E");
+  box-shadow:
+    inset 0 1.5px 0 var(--rim-metal),
+    inset 0 -3px 0 var(--rim-edge),
+    inset 0 0 0 3px rgba(42, 20, 9, 0.7),
+    0 3px 0 var(--rim-front-top),
+    0 6px 0 var(--rim-front-mid),
+    0 9px 0 var(--rim-front-deep),
+    0 18px 34px rgba(6, 3, 1, 0.8),
+    0 30px 60px rgba(0, 0, 0, 0.62);
+}
+
+body.at-table #wooden-table::before {
+  content: "";
+  position: absolute;
+  inset: 2px 3px 3px;
+  z-index: 1;
+  border-radius: inherit;
+  border: 1px solid rgba(255, 224, 158, 0.48);
+  border-bottom-color: rgba(255, 198, 108, 0.18);
+  pointer-events: none;
+}
+
+body.at-table #felt-board {
+  position: relative;
+  border-radius: 8.5% 8.5% 11% 11% / 12.5% 12.5% 18% 18%;
+  border: 1.5px solid #201007;
+  background:
+    radial-gradient(ellipse 68% 60% at 50% 42%, rgba(255, 248, 210, 0.14) 0%, rgba(255, 248, 210, 0.03) 48%, transparent 74%),
+    radial-gradient(ellipse 92% 88% at 50% 46%, var(--felt-light) 0%, var(--felt-middle) 58%, var(--felt-dark) 100%);
+  box-shadow:
+    inset 0 4px 10px rgba(0, 0, 0, 0.72),
+    inset 0 1px 2px rgba(0, 0, 0, 0.85),
+    inset 0 0 36px rgba(2, 16, 12, 0.58),
+    0 0 0 1.5px rgba(235, 181, 112, 0.45);
+}
+
+/* Woven baize felt micro-texture + delicate inner pinstripe */
+body.at-table #felt-board::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 6px transparent, inset 0 0 0 7px rgba(247, 214, 148, 0.12);
+  background-image:
+    repeating-linear-gradient(28deg, rgba(244, 255, 236, 0.032) 0 1px, transparent 1px 3.5px),
+    repeating-linear-gradient(118deg, rgba(3, 18, 14, 0.05) 0 1px, transparent 1px 3.5px),
+    radial-gradient(rgba(255, 255, 255, 0.03) 0.7px, transparent 0.9px);
+  background-size: auto, auto, 9px 9px;
+  opacity: 0.92;
+  pointer-events: none;
+}
+
+/* Default cafe green table felt calibration */
+html:not([data-cafe-theme="navy"]):is([data-table-color="green"], :not([data-table-color])) body.at-table #felt-board {
+  --felt-light: #2b8364;
+  --felt-middle: #195e48;
+  --felt-dark: #09352a;
+}
+
+/* Navy Theme Table & Rim Override */
+html[data-cafe-theme="navy"] body.at-table #wooden-table {
+  --rim-light: #7de1f2;
+  --rim-metal: #b5f8ff;
+  --rim-edge: #05111d;
+  --rim-front-top: #26485e;
+  --rim-front-mid: #13283a;
+  --rim-front-deep: #07111c;
+  background:
+    linear-gradient(164deg, rgba(164, 240, 255, 0.22) 0%, rgba(25, 48, 72, 0.25) 32%, rgba(12, 22, 38, 0.85) 75%, rgba(229, 80, 250, 0.18) 100%),
+    linear-gradient(172deg, #4b6978, #193044 28%, #101e33 74%, #2e4a5e);
+  box-shadow:
+    inset 0 1.5px 0 var(--rim-metal),
+    inset 0 -3px 0 var(--rim-edge),
+    inset 0 0 0 3px rgba(7, 20, 32, 0.76),
+    0 3px 0 var(--rim-front-top),
+    0 6px 0 var(--rim-front-mid),
+    0 9px 0 var(--rim-front-deep),
+    0 0 22px rgba(45, 224, 255, 0.22),
+    0 0 38px rgba(229, 80, 250, 0.14),
+    0 20px 42px rgba(3, 8, 16, 0.84);
+}
+
+html[data-cafe-theme="navy"] body.at-table #wooden-table::before {
+  border-color: rgba(128, 238, 255, 0.5);
+  border-bottom-color: rgba(229, 80, 250, 0.24);
+}
+
+html[data-cafe-theme="navy"] body.at-table #felt-board {
+  border-color: #071421;
+  box-shadow:
+    inset 0 4px 12px rgba(0, 0, 0, 0.76),
+    inset 0 1px 2px rgba(0, 0, 0, 0.9),
+    inset 0 0 38px rgba(3, 14, 24, 0.65),
+    0 0 0 1.5px rgba(96, 220, 236, 0.45);
+}
+
+html[data-cafe-theme="navy"]:is([data-table-color="green"], :not([data-table-color])) body.at-table #felt-board {
+  --felt-light: #158276;
+  --felt-middle: #0d5652;
+  --felt-dark: #062b30;
+}
+
+html[data-cafe-theme="navy"] body.at-table #felt-board::after {
+  box-shadow: inset 0 0 0 6px transparent, inset 0 0 0 7px rgba(120, 234, 248, 0.14);
+}
+
+.at-table #board-tiles-layer,
+.at-table #board-targets-layer {
+  inset: 4% 3%;
+}
+
+#board-targets-layer { pointer-events: none; }
+#board-targets-layer .board-drop-target { pointer-events: auto; }
+
+/* ---------- 4. Tactile 2.5D Carved Domino Tiles ---------- */
+
+:root, [data-tile-color="ivory"] {
+  --tile-edge-3d: #baa479;
+  --tile-edge-dark: #7d6945;
+}
+[data-tile-color="ice"] {
+  --tile-edge-3d: #8eb6cc;
+  --tile-edge-dark: #547a91;
+}
+[data-tile-color="sand"] {
+  --tile-edge-3d: #bd9050;
+  --tile-edge-dark: #7d5929;
+}
+[data-tile-color="graphite"] {
+  --tile-edge-3d: #17202d;
+  --tile-edge-dark: #0b1018;
+}
+
+html[data-cafe-skin="noir"] {
+  --tile-top: #3e4b5b;
+  --tile-mid: #161f2b;
+  --tile-bottom: #080d14;
+  --tile-border: #7f8ea3;
+  --tile-edge-3d: #0d131c;
+  --tile-edge-dark: #03060a;
+  --tile-divider: #728297;
+  --tile-highlight: rgba(218, 235, 255, 0.34);
+  --tile-shade: rgba(0, 0, 0, 0.65);
+  --pip-neutral: #f8fafc;
+  --pip-four: #6ee7b7;
+  --pip-five: #93c5fd;
+  --pip-six: #fda4af;
+}
+
+html[data-cafe-skin="gold"] {
+  --tile-top: #fff5bf;
+  --tile-mid: #ebc466;
+  --tile-bottom: #b98532;
+  --tile-border: #ffe28c;
+  --tile-edge-3d: #96661c;
+  --tile-edge-dark: #5a3909;
+  --tile-divider: #7c5216;
+  --tile-highlight: rgba(255, 253, 232, 0.85);
+  --tile-shade: rgba(112, 69, 10, 0.45);
+  --pip-neutral: #271808;
+  --pip-four: #065f46;
+  --pip-five: #1e3a8a;
+  --pip-six: #991b1b;
+}
+
+body.at-table :is(#board-tiles-layer, #player-hand-container, .move-flight, .drag-floating-ghost) .domino-tile,
+.club-display-tile .domino-tile,
+.shop-tile-preview .domino-tile,
+.club-result-tiles .domino-tile {
+  --tile-bevel:
+    inset 0 1.5px 0 var(--tile-highlight),
+    inset 1px 0 0 rgba(255, 255, 255, 0.25),
+    inset -1px -2px 2px var(--tile-shade);
+  background:
+    linear-gradient(152deg, rgba(255, 255, 255, 0.24) 0%, transparent 40%, rgba(0, 0, 0, 0.08) 100%),
+    linear-gradient(160deg, var(--tile-top) 0%, var(--tile-mid) 60%, var(--tile-bottom) 100%);
+  border: 1px solid var(--tile-border);
+  border-radius: 6px;
+  box-shadow:
+    var(--tile-bevel),
+    0 2.5px 0 var(--tile-edge-3d),
+    0 3.5px 0 var(--tile-edge-dark),
+    1px 5px 7px rgba(4, 10, 7, 0.56);
+  position: relative;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+body.at-table #player-hand-container .domino-tile,
+.club-display-tile .domino-tile {
+  box-shadow:
+    var(--tile-bevel),
+    0 3.5px 0 var(--tile-edge-3d),
+    0 5px 0 var(--tile-edge-dark),
+    0 8px 14px rgba(4, 8, 6, 0.56);
+}
+
+/* Engraved Center Divider & Brass Spinner Pin */
+body.at-table .domino-divider,
+.club-display-tile .domino-divider,
+.shop-tile-preview .domino-divider {
+  position: relative;
+  background: var(--tile-divider);
+  box-shadow: 0 1px 0 var(--tile-highlight), inset 0 1px 1px rgba(0, 0, 0, 0.35);
+}
+
+body.at-table :is(#board-tiles-layer, #player-hand-container) .domino-divider::after,
+.club-display-tile .domino-divider::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 35% 35%, #fff5cc, #c4923f 70%, #5c3e12);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.35);
+}
+
+/* Engraved / Recessed Pip Layers */
+.domino-tile svg circle.pip-lip-light {
+  fill: rgba(255, 255, 255, 0.52);
+}
+
+html[data-cafe-skin="noir"] .domino-tile svg circle.pip-lip-light,
+html[data-tile-color="graphite"]:not([data-cafe-skin="gold"]) .domino-tile svg circle.pip-lip-light,
+.shop-tile-preview[data-cafe-skin="noir"] .domino-tile svg circle.pip-lip-light {
+  fill: rgba(255, 255, 255, 0.16);
+}
+
+.domino-tile svg circle.pip-core {
+  stroke: rgba(12, 8, 4, 0.24);
+  stroke-width: 1;
+}
+
+.domino-tile svg circle.pip-bore-shade {
+  fill: none;
+  stroke: rgba(0, 0, 0, 0.34);
+  stroke-width: 1.4;
+}
+
+/* Playable, Selected, Dragged & Last-Played Tile States */
+body.at-table #player-hand-container .domino-tile.playable {
+  border-color: #fbbf24;
+  box-shadow:
+    var(--tile-bevel),
+    0 3.5px 0 var(--tile-edge-3d),
+    0 5px 0 var(--tile-edge-dark),
+    0 0 0 1.5px rgba(253, 224, 71, 0.8),
+    0 6px 14px rgba(245, 158, 11, 0.42);
+  cursor: pointer;
+}
+
+body.at-table #player-hand-container .domino-tile.playable:hover {
+  transform: translateY(-5px);
+}
+
+body.at-table #player-hand-container .domino-tile.selected {
+  transform: translateY(-8px) scale(1.04);
+  border-color: #6ee7b7;
+  box-shadow:
+    var(--tile-bevel),
+    0 4px 0 var(--tile-edge-3d),
+    0 6px 0 var(--tile-edge-dark),
+    0 0 0 2.5px #34d399,
+    0 12px 22px rgba(0, 0, 0, 0.68),
+    0 0 16px rgba(52, 211, 153, 0.55);
+  z-index: 30;
+}
+
+body.at-table #board-tiles-layer .domino-tile.last-played {
+  border-color: #fde68a;
+  box-shadow:
+    var(--tile-bevel),
+    0 2.5px 0 var(--tile-edge-3d),
+    0 3.5px 0 var(--tile-edge-dark),
+    0 0 0 2px rgba(251, 191, 36, 0.9),
+    0 0 14px rgba(251, 191, 36, 0.58);
+}
+
+.board-flight-hidden .tile-just-placed {
+  animation: none;
+}
+
+@keyframes tileLandPop {
+  0% { transform: scale(0.9); filter: brightness(1.16); }
+  58% { transform: scale(1.05); filter: brightness(1.08); }
+  100% { transform: scale(1); filter: none; }
+}
+
+@keyframes playableBreath {
+  0%, 100% {
+    box-shadow:
+      var(--tile-bevel),
+      0 3.5px 0 var(--tile-edge-3d),
+      0 5px 0 var(--tile-edge-dark),
+      0 0 0 1.5px rgba(253, 224, 71, 0.72),
+      0 6px 12px rgba(245, 158, 11, 0.34);
+  }
+  50% {
+    box-shadow:
+      var(--tile-bevel),
+      0 3.5px 0 var(--tile-edge-3d),
+      0 5px 0 var(--tile-edge-dark),
+      0 0 0 2px rgba(253, 224, 71, 0.96),
+      0 8px 18px rgba(245, 158, 11, 0.56);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body.at-table #player-hand-container .domino-tile.playable:not(.selected) {
+    animation: playableBreath 2.2s ease-in-out infinite;
+  }
+  body.at-table #board-tiles-layer .tile-just-placed {
+    animation: tileLandPop 0.26s cubic-bezier(0.22, 1.28, 0.36, 1) both;
+  }
+}
+
+body.at-table .drag-floating-ghost {
+  filter: drop-shadow(0 16px 22px rgba(0, 0, 0, 0.68));
+  transition: none;
+  will-change: transform;
+}
+
+/* ---------- 5. Crisp Octagonal Portraits & Glassmorphic Seat Badges ---------- */
+
+.cafe-portrait-frame {
+  display: inline-block;
+  position: relative;
+  z-index: 1;
+  flex: none;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  clip-path: polygon(28% 0%, 72% 0%, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0% 72%, 0% 28%);
+}
+
+.cafe-portrait-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  object-position: center 47%;
+  transform: scale(1.16);
+  border-radius: 0;
+}
+
+.club-seat-avatar {
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.65));
+}
+
+.char-pick-btn .cafe-portrait-frame,
+#lobby-seats-list .cafe-portrait-frame,
+#cafe-dialog .cafe-options .cafe-portrait-frame,
+#cafe-rematch .cafe-options .cafe-portrait-frame {
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
+}
+
+body.at-table .compact-seat-badge {
+  background: var(--seat-panel);
+  -webkit-backdrop-filter: blur(12px) saturate(135%);
+  backdrop-filter: blur(12px) saturate(135%);
+  border: 1.5px solid var(--seat-rim);
+  border-radius: 14px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 216, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    0 6px 16px rgba(4, 3, 2, 0.56);
+  font-variant-numeric: tabular-nums;
+}
+
+body.at-table .compact-seat-badge .seat-points {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.36);
+  border: 1px solid rgba(251, 191, 36, 0.28);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+body.at-table .compact-seat-badge .mini-tile-back {
+  box-shadow: 0 1px 0 rgba(120, 72, 20, 0.85), 0 2px 3px rgba(0, 0, 0, 0.45);
+}
+
+@keyframes seatTurnHalo {
+  0%, 100% {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 248, 215, 0.36),
+      0 0 0 1.5px var(--turn-light),
+      0 0 14px var(--turn-shadow),
+      0 8px 18px rgba(0, 0, 0, 0.55);
+  }
+  50% {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 248, 215, 0.5),
+      0 0 0 2.5px var(--turn-light),
+      0 0 24px var(--turn-shadow),
+      0 8px 22px rgba(0, 0, 0, 0.65);
+  }
+}
+
+body.at-table #app .compact-seat-badge.active-turn {
+  border-color: var(--turn-light);
+  background: linear-gradient(150deg, rgba(108, 68, 16, 0.88), rgba(34, 21, 8, 0.94));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 248, 215, 0.36),
+    0 0 0 1.5px var(--turn-light),
+    0 0 16px var(--turn-shadow),
+    0 8px 18px rgba(0, 0, 0, 0.58);
+}
+
+html[data-cafe-theme="navy"] body.at-table #app .compact-seat-badge.active-turn {
+  background: linear-gradient(150deg, rgba(20, 62, 86, 0.88), rgba(10, 22, 40, 0.95));
+  box-shadow:
+    inset 0 1px 0 rgba(180, 250, 255, 0.34),
+    0 0 0 1.5px #88f7ff,
+    0 0 16px rgba(56, 224, 255, 0.62),
+    0 0 24px rgba(229, 80, 250, 0.28);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body.at-table #app .compact-seat-badge.active-turn {
+    animation: seatTurnHalo 1.8s ease-in-out infinite;
+  }
+}
+
+body.at-table .active-turn .club-seat-avatar {
+  filter: drop-shadow(0 0 8px var(--turn-shadow)) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.7));
+}
+
+html[data-cafe-theme="navy"] body.at-table .active-turn .club-seat-avatar {
+  --turn-ring: #6bf4ff;
+  filter: drop-shadow(-2px 0 8px #33e4ff) drop-shadow(2px 0 9px #e550fa);
+}
+
+html[data-cafe-theme="navy"] body.at-table .club-seat-avatar[data-countdown]::after {
+  background: linear-gradient(180deg, #9af8ff, #38bdf8);
+  border-color: rgba(224, 252, 255, 0.8);
+  color: #061826;
+}
+
+body.at-table :is(#seat-left, #seat-right) > .truncate {
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: keep-all;
+  line-height: 1.15;
+}
+
+/* ---------- 6. Non-Blocking Reactions, Speech Bubbles & Throwables ---------- */
+
+body.at-table #arena #moment-clip {
+  inset-inline: auto;
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 124px;
+  max-width: min(28vw, var(--clip-rail, 124px));
+  box-sizing: border-box;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 65;
+}
+
+@media (orientation: landscape) {
+  #moment-clip :is(video, .reaction-face) {
+    max-height: min(22dvh, 108px);
+  }
+}
+
+.cafe-flight,
+.cafe-spark,
+.cafe-bubble {
+  position: fixed;
+  pointer-events: none;
+  z-index: 80;
+}
+
+.cafe-flight {
+  font-size: 27px;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.58));
+  will-change: transform, opacity;
+}
+
+.cafe-spark {
+  width: 5px;
+  height: 5px;
+  background: radial-gradient(circle, #fff8cc, #fbbf24);
+  border-radius: 50%;
+  box-shadow: 0 0 6px #fbbf24;
+}
+
+.cafe-throw-art {
+  display: inline-flex;
+  width: 1.3em;
+  height: 1.3em;
+  vertical-align: middle;
+}
+
+.cafe-throw-art svg {
+  width: 100%;
+  height: 100%;
+}
+
+.cafe-emoji-impact {
+  position: absolute;
+  z-index: 20;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  font-size: 16px;
+  line-height: 1;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.78));
+  pointer-events: none;
+}
+
+.cafe-emoji-impact.receiver {
+  font-size: 34px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cafe-emoji-impact.receiver {
+    animation: impactPop 0.34s cubic-bezier(0.22, 1.35, 0.36, 1) both;
+  }
+  @keyframes impactPop {
+    0% { transform: translate(-50%, -50%) scale(0.45); opacity: 0.4; }
+    100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  }
+}
+
+.cafe-bubble {
+  z-index: 72;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 150px;
+  max-inline-size: 17ch;
+  padding: 5px 10px;
+  border: 1px solid #c79a52;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fff8e2, #f7e4b2);
+  color: #21150c;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  animation: cafe-speech 4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cafe-bubble::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  inset-inline-start: 40%;
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  background: #fff6da;
+  border-left: 1px solid #c79a52;
+  border-top: 1px solid #c79a52;
+}
+
+.cafe-bubble:is([data-side="top"], [data-side="bottom"])::before {
+  left: -5px;
+  top: 9px;
+  transform: rotate(-45deg);
+}
+
+html[data-cafe-theme="navy"] .cafe-bubble {
+  border-color: #67d4e6;
+  background: linear-gradient(180deg, #eefcff, #cceff7);
+  color: #081a28;
+}
+
+html[data-cafe-theme="navy"] .cafe-bubble::before {
+  background: #eefcff;
+  border-left-color: #67d4e6;
+  border-top-color: #67d4e6;
+}
+
+@keyframes cafe-speech {
+  0% { opacity: 0; transform: translateY(4px) scale(0.94); }
+  7%, 88% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-3px) scale(0.98); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cafe-bubble { animation: none; }
+}
+
+/* ---------- 7. Hand Strip, Touch & Responsive Mobile Layout ---------- */
+
+.at-table #app > footer:has(#player-hand-strip:not(.hidden)) {
+  display: grid;
+  direction: ltr;
+  grid-template-columns: minmax(112px, 25%) minmax(0, 1fr);
+  align-items: center;
+  padding: 3px max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  gap: 6px;
+}
+
+.at-table #app > footer > div:first-child {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.at-table #player-hand-strip {
+  grid-column: 2;
+  grid-row: 1;
+  max-width: none;
+}
+
+.at-table #player-hand-container {
+  min-height: 0;
+  padding: 5px 6px;
+}
+
+.at-table #player-hand-container > div:first-child { margin-left: auto; }
+.at-table #player-hand-container > div:last-child { margin-right: auto; }
+
+.at-table #local-seat-badge .compact-seat-badge {
+  max-width: 100%;
+  padding: 4px 8px;
+}
+
+.at-table #local-seat-badge .compact-seat-badge > span:last-child {
+  display: none;
+}
+
+.at-table #player-hand-container [data-tile-id] {
+  touch-action: pan-x;
+}
+
+.at-table #player-hand-container[data-reorder="true"] [data-tile-id] {
+  touch-action: none;
+}
+
+/* Mobile Landscape: maximize board area (~75-80% viewport height) */
+@container (max-height: 520px) {
+  #app > header {
+    padding-block: 1px;
+    gap: 3px;
+    min-height: 0;
+  }
+  #app > header > div:first-child {
+    min-width: 0;
+    overflow: auto;
+    scrollbar-width: none;
+  }
+  #app > header #badge-phase { display: none; }
+  #app > header #turn-banner {
+    padding-block: 1px;
+    font-size: 11px;
+  }
+  #app > header button {
+    padding-block: 2px;
+    font-size: 11px;
+  }
+  #app header :is(#btn-menu, #btn-table-exit) {
+    min-height: 26px;
+    padding-block: 1px;
+    font-size: 11px;
+  }
+  body.at-table #arena {
+    padding-block: 1px;
+  }
+  #arena #seat-top {
+    position: relative;
+    top: auto;
+    left: auto;
+    transform: none;
+    padding-block: 1px;
+    padding-inline: 8px;
+    margin-bottom: 2px;
+    gap: 6px;
+    max-width: 100%;
+  }
+  #arena #seat-top .cafe-portrait-frame,
+  #arena #seat-top .club-seat-avatar svg {
+    width: 24px !important;
+    height: 24px !important;
+  }
+  #arena #seat-top .seat-points {
+    font-size: 11px;
+    padding: 0 5px;
+  }
+  #local-seat-badge .compact-seat-badge {
+    padding: 2px 6px;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  #local-seat-badge .cafe-portrait-frame,
+  #local-seat-badge .club-seat-avatar svg {
+    width: 28px !important;
+    height: 28px !important;
+  }
+  #local-seat-badge .seat-turn-label {
+    display: none;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  body.at-table #app > header,
+  body.at-table #app > footer {
+    padding-block: 1px;
+  }
+  body.at-table #player-hand-container {
+    min-height: 44px;
+    padding-block: 2px;
+  }
+  body.at-table #wooden-table {
+    padding: 4px 7px;
+  }
+}
+
+@container (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .at-table #app > footer:has(#player-hand-strip:not(.hidden)) {
+    grid-template-columns: minmax(170px, 26%) minmax(0, 1fr);
+    padding-block: 1px;
+  }
+  .at-table #app > footer > div:first-child {
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding-inline: 0;
+  }
+  #app header :is(#btn-menu, #btn-table-exit) {
+    min-height: 26px;
+    padding-block: 1px;
+  }
+}
+
+/* Mobile Portrait: balanced centered table, clean non-overlapping seats, effortless drag */
+@media (orientation: portrait) {
+  .at-table #app > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 3px;
+    padding-block: max(4px, env(safe-area-inset-top)) 4px;
+  }
+  .at-table #app > header #turn-banner {
+    order: 2;
+    flex: 1 1 100%;
+    max-width: none;
+    min-width: 0;
+    justify-content: center;
+    padding-block: 2px;
+  }
+  .at-table #app > header > div:last-child {
+    order: 1;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .at-table #arena {
+    padding-inline: 3px;
+  }
+  .at-table #seat-left,
+  .at-table #seat-right {
+    width: 60px;
+    padding-inline: 3px;
+  }
+  .at-table #app > footer:has(#player-hand-strip:not(.hidden)) {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding-top: 4px;
+  }
+  .at-table #app > footer > div:first-child {
+    justify-content: space-between;
+  }
+  .at-table #player-hand-container {
+    min-height: 80px;
+    padding-top: 12px;
+    padding-bottom: 5px;
+  }
+}
+
+/* ---------- 8. Modals, Shop, Chat Drawer, Result Modal & Club Home ---------- */
+
+.cafe-options { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+.cafe-options button { display: grid; justify-items: center; border: 1px solid #aa8147; border-radius: 12px; padding: 6px 10px; background: #302116; color: #fff0c8; }
+.cafe-options button[aria-pressed="true"] { border-color: #ffda75; background: #50381c; }
+
+#cafe-dialog { overflow-y: auto; overscroll-behavior: contain; }
+#cafe-dialog h3, .cafe-coins { color: #f5d68e; font-weight: 800; }
+#cafe-dialog .cafe-options button[data-sample] { flex: 1 1 115px; min-width: 0; align-content: start; font-weight: 700; }
+.cafe-options [data-sample]::before { content: ""; display: block; width: 60px; height: 24px; border-radius: 50%; border: 3px double #be9967; background: radial-gradient(ellipse, #238362, #0b4639); margin: 2px auto 5px; }
+.cafe-options [data-sample="navy"]::before { border-color: #88e4ec; background: radial-gradient(ellipse, #107063, #132232); }
+#cafe-dialog .cafe-options button:has(.shop-tile-preview)::before { display: none; }
+
+.shop-tile-preview { display: block; margin: 1px auto 5px; }
+.shop-tile-preview[data-cafe-skin="ivory"] { --tile-top: #fffdf7; --tile-mid: #f8f1e0; --tile-bottom: #ebe1c8; --tile-edge-3d: #baa479; --tile-edge-dark: #7d6945; }
+.shop-tile-preview[data-cafe-skin="noir"] { --tile-top: #455261; --tile-mid: #18222e; --tile-bottom: #080c12; --tile-border: #7f8ea3; --tile-edge-3d: #0d131c; --tile-edge-dark: #03060a; }
+.shop-tile-preview[data-cafe-skin="gold"] { --tile-top: #fff3b0; --tile-mid: #e8c86f; --tile-bottom: #bc8d3e; --tile-border: #ffe28c; --tile-edge-3d: #96661c; --tile-edge-dark: #5a3909; }
+#cafe-dialog .shop-tile-preview[data-cafe-skin="noir"] .domino-tile { --pip-neutral: #f8fafc; --pip-five: #93c5fd; }
+#cafe-dialog .shop-tile-preview:not([data-cafe-skin="noir"]) .domino-tile { --pip-neutral: #292622; --pip-five: #214295; }
+
+#cafe-dialog.social-popover { box-sizing: border-box; width: min(330px, 88vw); max-height: 86dvh; overflow: auto; padding: 10px 12px; }
+#cafe-dialog.social-popover .cafe-options { gap: 4px; margin: 4px 0 7px; }
+#cafe-dialog.social-popover .cafe-options button { font-size: 12px; padding: 4px 7px; min-height: 32px; }
+body #cafe-dialog.social-popover[data-position="right"] { margin-right: clamp(8px, 7vw, 90px); }
+body #cafe-dialog.social-popover[data-position="left"] { margin-left: clamp(8px, 7vw, 90px); }
+body #cafe-dialog.social-popover[data-position="top"] { margin-top: 8px; }
+
+/* Mobile overlays use the visible viewport even while the soft keyboard is open. */
+#chat-drawer { top: calc(var(--visible-top, 0px) + max(4px, env(safe-area-inset-top))); bottom: auto; left: max(4px, env(safe-area-inset-left)); width: min(330px, calc(100vw - 12px)); max-height: calc(var(--visible-height, 100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 8px); }
+#chat-drawer > div:first-child, #chat-drawer > form { flex: none; padding-block: 2px; }
+#chat-close { min-height: 44px; min-width: 64px; touch-action: manipulation; }
+#chat-messages-list { min-height: 0; flex: 1 1 11rem; overscroll-behavior: contain; }
+#input-chat-msg { min-width: 0; font-size: 16px; }
+
+#result-modal:not(.hidden) { top: var(--visible-top, 0px); height: var(--visible-height, 100dvh); bottom: auto; display: flex; flex-direction: column; justify-content: flex-start; gap: 4px; padding: max(4px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); }
+#result-tabs { position: relative; inset: auto; transform: none; flex: none; max-width: 100%; }
+#result-card { margin: 0; min-height: 0; max-height: 100%; flex: 0 1 auto; }
+.result-scroll { overflow: auto; min-height: 0; overscroll-behavior: contain; }
+#result-players-list { overflow: visible; }
+#result-card > div:last-child { padding-block: 3px; flex: none; }
+#btn-result-action, #btn-next-from-board { min-height: 44px; flex: none; touch-action: manipulation; }
+#result-board-bar { position: relative; inset: auto; transform: none; margin-top: auto; max-width: 100%; }
+
+[data-played-by] { touch-action: manipulation; }
+.played-by-bubble { position: absolute; z-index: 40; inset: 0 auto auto 100%; padding: 2px 6px; border-radius: 10px; background: #fff2da; color: #34221d; white-space: nowrap; font-size: 11px; font-weight: 800; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); pointer-events: none; }
+#legacy-table-badges, .result-exit[hidden] { display: none; }
+.club-stat-grid :is(.score-drain, .score-crown) { display: inline-block; min-width: 24px; min-height: 20px; padding: 0; }
+
+#club-home .club-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 520px; }
+#club-home .club-actions .club-primary { grid-column: auto; }
+#setup-modal[data-mode="account"] .club-account-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 350px) {
+  #club-home .club-actions { grid-template-columns: 1fr; }
+}
+
+#club-home #club-online-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#club-home .club-actions[hidden], #club-online-back[hidden] { display: none; }
+#club-online-back { margin-top: 12px; }
+#profile-account-actions .club-account-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 10px; }
+
+#table-exit-dialog .exit-choices { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+#table-exit-dialog .table-exit { background: #a51f32; color: white; padding: 8px 14px; border-radius: 10px; }

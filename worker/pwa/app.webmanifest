@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "إكس دومينو | X DOMINO",
+  "short_name": "إكس دومينو",
+  "description": "العب إكس دومينو في قعدة القهوة مع أصحابك أو ضد الكمبيوتر.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#140b05",
+  "theme_color": "#140b05",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "/app-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://unpkg.com/wrangler@latest/config-schema.json",
+  "name": "x-domino",
+  "main": "dist/server/index.js",
+  "compatibility_date": "2026-12-04",
+  "build": {
+    "command": "node build.mjs"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "x-domino-db",
+      "migrations_dir": "drizzle"
+    }
+  ],
+  "triggers": {
+    "crons": ["*/15 * * * *"]
+  },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.05
+    }
+  }
+  // Runtime secrets (configure via `npx wrangler secret put <NAME>` or Cloudflare Dashboard):
+  // - DOMINO_PASSWORD_PEPPER (required >= 32-char secret for account auth & rate-limit HMAC)
+  // - DOMINO_RECOVERY_ORIGIN, DOMINO_RECOVERY_FROM, DOMINO_BREVO_API_KEY / DOMINO_RESEND_API_KEY (optional email recovery)
+}

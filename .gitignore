@@ -1,0 +1,20 @@
+# Dependencies & build output
+node_modules/
+dist/
+
+# Cloudflare Wrangler local state & secrets
+.wrangler/
+.dev.vars
+.dev.vars.*
+
+# Environment & secret files
+.env
+.env.*
+!.env.example
+
+# Local archives, shortcuts & OS metadata
+*.lnk
+X-Domino-source-*.zip
+*.log
+.DS_Store
+Thumbs.db

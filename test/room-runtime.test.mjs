@@ -1,0 +1,223 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import test from 'node:test';
+import vm from 'node:vm';
+import worker from '../dist/server/index.js';
+import { localDatabase } from '../scripts/local-database.mjs';
+
+const origin = 'https://domino.test';
+const rooms = '/api/rooms';
+const startTime = Date.UTC(2026, 10, 30, 12);
+
+function fixture(t) {
+  t.mock.timers.enable({ apis: ['Date'], now: startTime });
+  const { sqlite, env } = localDatabase();
+  t.after(() => sqlite.close());
+  function client() {
+    const key = randomUUID();
+    return async (path, action, fields = {}, headers = {}) => {
+      const response = await worker.fetch(new Request(origin + path, {
+        method: action ? 'POST' : 'GET',
+        headers: { 'X-Player-Key': key, 'Content-Type': 'application/json', ...headers },
+        body: action ? JSON.stringify({ action, ...fields }) : undefined
+      }), env);
+      const text = await response.text();
+      return { status: response.status, data: text ? JSON.parse(text) : null, size: Buffer.byteLength(text) };
+    };
+  }
+  return { sqlite, env, client };
+}
+
+async function playingRoom(client) {
+  const players = Array.from({ length: 4 }, client);
+  const { status, data } = await players[0](rooms, 'create', { spectators: true });
+  assert.equal(status, 201);
+  const path = rooms + '/' + data.roomCode;
+  for (const guest of players.slice(1)) assert.equal((await guest(path, 'join')).status, 200);
+  for (const seated of players) assert.equal((await seated(path, 'lobbyReady', { ready: true })).status, 200);
+  const { status: started, data: state } = await players[0](path, 'start', { gameRevision: 0 });
+  assert.equal(started, 200);
+  const shooter = players[state.engineState.currentTurn];
+  const shot = (await shooter(path)).data;
+  const dash = shot.engineState.hands[shot.mySeat].find(tile => tile.a === 6 && tile.b === 6);
+  assert.ok(dash);
+  return {
+    path, players, shooter, shot, dash, watchKey: state.spectatorKey,
+    other: players[(shot.mySeat + 1) % 4],
+    move: {
+      roomId: data.roomCode, roundNumber: shot.engineState.roundNumber,
+      turnVersion: shot.turnVersion, moveId: randomUUID(), tileId: dash.id, arm: 'center'
+    }
+  };
+}
+
+function since(path, state) {
+  return path + `?since=${state.revision}&turnVersion=${state.turnVersion}`;
+}
+
+test('two concurrent copies of the same move commit once, and other turns and arms are rejected', async t => {
+  const { client, sqlite } = fixture(t);
+  const { path, other, shooter, shot, move } = await playingRoom(client);
+  assert.equal((await shooter(path, 'play', { ...move, roomId: 'AAAAAAAA' })).data.code, 'MOVE_ENVELOPE');
+  assert.equal((await other(path, 'play', move)).data.code, 'OUT_OF_TURN');
+  assert.equal((await shooter(path, 'play', { ...move, turnVersion: move.turnVersion - 1 })).data.code, 'STALE_TURN');
+  assert.equal((await shooter(path, 'play', { ...move, arm: 'top' })).status, 409);
+  assert.equal((await shooter(path, 'play', { ...move, tileId: 'not-a-tile' })).status, 409);
+
+  const double = await Promise.all([shooter(path, 'play', move), shooter(path, 'play', move)]);
+  assert.deepEqual(double.map(result => result.status).sort(), [200, 409]);
+  assert.equal(double.find(result => result.status === 409).data.code, 'DUPLICATE_MOVE');
+  const settled = (await shooter(path)).data;
+  assert.equal(settled.turnVersion, shot.turnVersion + 1);
+  assert.equal(settled.engineState.board.center.tile.id, move.tileId);
+  assert.equal(settled.engineState.hands[shot.mySeat].length, shot.engineState.hands[shot.mySeat].length - 1);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM room_moves').get().count, 1);
+});
+
+test('turn deadline runs the bot and a reconnect keeps the same identity, score and post-move hand', async t => {
+  const { client } = fixture(t);
+  const { path, players, shooter, shot, other, move } = await playingRoom(client);
+  for (let tick = 0; tick < 3; tick++) {
+    t.mock.timers.tick(5000);
+    for (const seated of players) assert.equal((await seated(path)).data.turnVersion, shot.turnVersion);
+  }
+  t.mock.timers.tick(5000);
+  const late = await shooter(path, 'play', move);
+  assert.equal(late.status, 409);
+  assert.equal(late.data.code, 'STALE_TURN');
+  const onTable = (await other(path)).data;
+  assert.equal(onTable.seats[shot.mySeat].botControlled, true);
+  assert.equal(onTable.turnVersion, shot.turnVersion + 1);
+  assert.equal(onTable.engineState.board.center.tile.id, move.tileId);
+  const privateState = (await shooter(path)).data;
+  assert.equal((await client()(path + '?resume=1')).status, 403);
+  const restored = (await shooter(path + '?resume=1')).data;
+  assert.equal(restored.mySeat, shot.mySeat);
+  assert.equal(restored.seats[shot.mySeat].uid, shot.seats[shot.mySeat].uid);
+  assert.equal(restored.seats[shot.mySeat].botControlled, false);
+  assert.deepEqual(restored.engineState.hands, privateState.engineState.hands);
+  assert.deepEqual(restored.engineState.scores, privateState.engineState.scores);
+});
+
+test('a player missing the heartbeat gets an immediate bot move at 15 seconds', async t => {
+  const { client } = fixture(t);
+  const { path, shooter, shot, other, players } = await playingRoom(client);
+  t.mock.timers.tick(10000);
+  for (const seated of players.filter(player => player !== shooter)) {
+    assert.equal((await seated(path)).data.turnVersion, shot.turnVersion);
+  }
+  t.mock.timers.tick(5000);
+  const current = (await other(path)).data;
+  assert.equal(current.seats[shot.mySeat].botControlled, true);
+  assert.equal(current.engineState.board.center.tile.a, 6);
+  assert.equal(current.turnVersion, shot.turnVersion + 1);
+  assert.equal((await shooter(path + '?resume=1')).data.mySeat, shot.mySeat);
+});
+
+test('finished and idle rooms expire at the configured thresholds and clean up receipts and presence', async t => {
+  const { client, sqlite, env } = fixture(t);
+  const lobby = await client()(rooms, 'create');
+  const { path, shot, shooter, other, move, dash } = await playingRoom(client);
+  const roomId = shot.roomCode;
+  const row = sqlite.prepare('SELECT payload FROM rooms WHERE code = ?').get(roomId);
+  const seeded = JSON.parse(row.payload);
+  // Exercise expiry after a definite finish, independent of the shuffled hands and target.
+  const trailingSeat = (shot.mySeat + 1) % 4;
+  seeded.engine.scores = [0, 0, 0, 0];
+  seeded.engine.scores[trailingSeat] = seeded.engine.targetLimit - 1;
+  seeded.engine.hands[shot.mySeat] = [dash];
+  sqlite.prepare('UPDATE rooms SET payload = ? WHERE code = ?').run(JSON.stringify(seeded), roomId);
+  const finished = await shooter(path, 'play', move);
+  assert.equal(finished.status, 200);
+  assert.equal(finished.data.engineState.matchOver, true);
+  const expiry = id => sqlite.prepare('SELECT expires_at FROM rooms WHERE code = ?').get(id)?.expires_at;
+  assert.equal(expiry(roomId), startTime + 10 * 60000);
+  assert.equal(expiry(lobby.data.roomCode), startTime + 15 * 60000);
+  sqlite.prepare(`
+    INSERT INTO rooms VALUES ('OLDLOBBY', 1, ?, json_object('status', 'LOBBY'))
+  `).run(startTime + 24 * 60 * 60000);
+  t.mock.timers.tick(10 * 60000 - 1);
+  assert.equal((await other(path)).status, 200);
+  assert.equal(expiry(roomId), startTime + 10 * 60000);
+  const account = randomUUID();
+  sqlite.prepare('INSERT INTO accounts(id, username, nickname, avatar, password_salt, password_hash) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(account, 'presence-fixture', 'Presence', 'moallem', '', '');
+  sqlite.prepare('INSERT INTO club_presence(account_id, seen_at, room_code, playing) VALUES (?, ?, ?, 1)').run(account, Date.now(), roomId);
+  t.mock.timers.tick(1);
+  await worker.scheduled({}, env);
+  assert.equal(expiry(roomId), undefined);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM room_moves').get().count, 0);
+  assert.deepEqual({ ...sqlite.prepare('SELECT room_code, playing FROM club_presence WHERE account_id = ?').get(account) },
+    { room_code: null, playing: 0 });
+  assert.equal((await other(path)).status, 404);
+  t.mock.timers.tick(5 * 60000);
+  await worker.scheduled({}, env);
+  assert.equal(expiry(lobby.data.roomCode), undefined);
+  assert.equal(expiry('OLDLOBBY'), undefined);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM club_presence').get().count, 0);
+});
+
+async function scriptAsset(env) {
+  const page = await worker.fetch(new Request(origin + '/'), env);
+  const html = await page.text();
+  const match = html.match(/<script type="module" src="([^"]+)"><\/script>/);
+  assert.ok(match);
+  const asset = await worker.fetch(new Request(origin + match[1]), env);
+  return { html, page, script: await asset.text(), asset };
+}
+
+test('small move deltas reconstruct the board and carry only recipient-authorized hands', async t => {
+  const { client, env } = fixture(t);
+  const { path, shooter, other, shot, move, watchKey } = await playingRoom(client);
+  const spectate = client();
+  const headers = { 'X-Spectator-Key': watchKey };
+  const viewerBefore = (await spectate(path, null, {}, headers)).data;
+  const otherBefore = (await other(path)).data;
+  const sent = await shooter(since(path, shot), 'play', move);
+  const peer = await other(since(path, otherBefore));
+  const viewer = await spectate(since(path, viewerBefore), null, {}, headers);
+  const { script } = await scriptAsset(env);
+  const code = script.slice(script.indexOf('function mergeRoomDelta('), script.indexOf('function applyRoom('));
+  const merge = vm.runInNewContext(code + '\nmergeRoomDelta', { structuredClone });
+  for (const [before, message] of [[shot, sent], [otherBefore, peer], [viewerBefore, viewer]]) {
+    assert.equal(message.status, 200);
+    assert.ok(message.size < 2048, `delta length: ${message.size}`);
+    assert.equal(message.data.baseRevision, before.revision);
+    assert.equal(message.data.turnVersion, shot.turnVersion + 1);
+    assert.equal(message.data.arm, 'center');
+    assert.equal(message.data.tile.id, move.tileId);
+    assert.equal(Object.hasOwn(message.data, 'engineState'), false);
+    assert.equal(merge(before, message.data).engineState.board.center.tile.id, move.tileId);
+  }
+  assert.deepEqual(merge(otherBefore, peer.data).engineState.hands[shot.mySeat], Array(6).fill(null));
+  assert.deepEqual(merge(viewerBefore, viewer.data).engineState.hands, [[], [], [], []]);
+  const ahead = await other(path + '?since=' + peer.data.revision + '&turnVersion=0');
+  assert.ok(ahead.data.engineState);
+  assert.equal((await other(since(path, ahead.data))).status, 204);
+});
+
+test('entry point revalidates and versioned assets are immutable and stay out of the initial HTML', async t => {
+  const { env } = fixture(t);
+  const { html, page, script, asset } = await scriptAsset(env);
+  assert.equal(page.headers.get('Cache-Control'), 'no-cache');
+  assert.doesNotMatch(html, /data:video\/mp4/);
+  assert.equal(asset.headers.get('Cache-Control'), 'public, max-age=31536000, immutable');
+  const repeat = await worker.fetch(new Request(origin + '/index.html', {
+    headers: { 'If-None-Match': page.headers.get('ETag') }
+  }), env);
+  assert.equal(repeat.status, 304);
+  for (const path of [
+    html.match(/href="(\/assets\/game\.[a-f\d]+\.css)"/)[1],
+    html.match(/href="(\/assets\/app-icon-192\.[a-f\d]+\.png)"/)[1]
+  ]) {
+    const response = await worker.fetch(new Request(origin + path), env);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('Cache-Control'), 'public, max-age=31536000, immutable');
+  }
+  const video = script.match(/\/assets\/gift\.[a-f\d]+\.mp4/)[0];
+  const partial = await worker.fetch(new Request(origin + video, { headers: { Range: 'bytes=0-31' } }), env);
+  assert.equal(partial.status, 206);
+  assert.equal((await partial.arrayBuffer()).byteLength, 32);
+  const bundled = await worker.fetch(new Request('https://appassets.androidplatform.net/'));
+  assert.match(await bundled.text(), /data:video\/mp4;base64,/);
+});

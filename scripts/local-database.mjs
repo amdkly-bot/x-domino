@@ -1,0 +1,37 @@
+import { DatabaseSync } from 'node:sqlite';
+import { readFileSync, readdirSync } from 'node:fs';
+
+export function localDatabase() {
+  const sqlite = new DatabaseSync(':memory:');
+  const migrations = new URL('../drizzle/', import.meta.url);
+  for (const name of readdirSync(migrations).filter(name => name.endsWith('.sql')).sort()) {
+    sqlite.exec(readFileSync(new URL(name, migrations), 'utf8'));
+  }
+  const DB = {
+    prepare(query) {
+      const statement = sqlite.prepare(query);
+      return {
+        bind(...args) {
+          return {
+            first: () => statement.get(...args),
+            all: () => ({ results: statement.all(...args) }),
+            run: () => ({ meta: statement.run(...args) }),
+            execute() { return statement.columns().length ? this.all() : this.run(); }
+          };
+        }
+      };
+    },
+    async batch(statements) {
+      sqlite.exec('BEGIN');
+      try {
+        const results = statements.map(statement => statement.execute());
+        sqlite.exec('COMMIT');
+        return results;
+      } catch (error) {
+        sqlite.exec('ROLLBACK');
+        throw error;
+      }
+    }
+  };
+  return { sqlite, env: { DB, DOMINO_PASSWORD_PEPPER: 'x-domino-local-preview-only-no-production-secrets' } };
+}

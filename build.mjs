@@ -1,0 +1,104 @@
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import vm from 'node:vm';
+import { roomReactions } from './worker/reactions.mjs';
+const pwaAssets = {};
+const hash = bytes => createHash('sha256').update(bytes).digest('hex').slice(0, 20);
+
+function hashedAsset(name, type, source) {
+  const bytes = Buffer.from(source);
+  const dot = name.lastIndexOf('.');
+  const path = '/assets/' + name.slice(0, dot) + '.' + hash(bytes) + name.slice(dot);
+  pwaAssets[path] = { type, content: bytes.toString('base64'), immutable: true };
+  return path;
+}
+
+const template = await readFile(new URL('./worker/game.html', import.meta.url), 'utf8');
+const utilities = await readFile(new URL('./worker/utilities.css', import.meta.url), 'utf8');
+const client = await readFile(new URL('./worker/club-ui.js', import.meta.url), 'utf8');
+const clubHome = await readFile(new URL('./worker/club-home.js', import.meta.url), 'utf8');
+const recoveryUI = await readFile(new URL('./worker/recovery-ui.js', import.meta.url), 'utf8');
+const clubStyles = await readFile(new URL('./worker/club-home.css', import.meta.url), 'utf8');
+const install = await readFile(new URL('./worker/pwa/install-ui.js', import.meta.url), 'utf8');
+const momentClips = Object.fromEntries(await Promise.all(Object.keys(roomReactions.clip).map(async name => {
+  const clip = await readFile(new URL('./worker/media/' + name + '.mp4', import.meta.url));
+  return [name, hashedAsset(name + '.mp4', 'video/mp4', clip)];
+})));
+const faceNames = [...new Set(Object.values(roomReactions.meme).map(item => item.face))];
+const memeArtwork = Object.fromEntries(await Promise.all(faceNames.map(async name => {
+  const image = await readFile(new URL('./worker/media/memes/' + name + '.jpg', import.meta.url));
+  return [name, hashedAsset(name + '.jpg', 'image/jpeg', image)];
+})));
+const cafeSource = file => readFile(new URL('./worker/' + file, import.meta.url), 'utf8');
+const cafeArt = {};
+for (const name of ['cafe', 'navy', 'captain', 'beats', 'afandi', 'uncle', 'layla', 'sailor', 'saidi', 'bald']) {
+  const bytes = await readFile(new URL('./worker/media/cafe/' + name + '.jpg', import.meta.url));
+  cafeArt[name] = hashedAsset(name + '.jpg', 'image/jpeg', bytes);
+}
+const cafeCatalog = await cafeSource('cafe-catalog.js');
+const cafeView = await cafeSource('table-view.js');
+const audio = await cafeSource('audio-manager.js');
+const economy = await cafeSource('economy.mjs');
+const tableStyles = await cafeSource('table-view.css');
+// The native build omits the installer so the APK never contains a copy of itself.
+let androidLink = '';
+if (!new URL(import.meta.url).searchParams.has('native')) {
+  try {
+    const apk = await readFile(new URL('./release/X-Domino-0.10-test.apk', import.meta.url));
+    const path = hashedAsset('X-Domino-0.10-test.apk', 'application/vnd.android.package-archive', apk);
+    androidLink = '<a class="club-button" href="' + path + '" download="X-Domino-0.10-test.apk">تحميل تطبيق أندرويد 0.10 (APK)</a>';
+  } catch (err) {
+    if (err?.code !== 'ENOENT') throw err;
+  }
+}
+const assembled = template
+  .replace('<!-- ANDROID_PACKAGE_LINK -->', androidLink)
+  .replace('// CAFE_AUDIO', () => audio)
+  .replace('// CAFE_VIEW', () => cafeCatalog + '\nconst cafeArt = ' + JSON.stringify(cafeArt) + ';\n' + cafeView)
+  .replace('    // CLUB_UI', () => client)
+  .replace('    // CLUB_HOME', () => clubHome)
+  .replace('    // RECOVERY_UI', () => recoveryUI)
+  .replace('/* GAME_MOMENT_CLIPS */ {}', () => JSON.stringify(momentClips))
+  .replace('/* GAME_REACTIONS */ {}', () => JSON.stringify(roomReactions))
+  .replace('/* GAME_MEME_ARTWORK */ {}', () => JSON.stringify(memeArtwork))
+  .replace('<!-- PWA_INSTALL_SCRIPT -->', () => `<script>${install}</script>`);
+const moduleScript = /<script type="module">([\s\S]+)<\/script>/;
+const code = assembled.match(moduleScript)[1];
+const rules = code.slice(code.indexOf('    class XDominoEngine'), code.indexOf('    const XDominoTestSuite'));
+if (!rules.includes('const XDominoAI')) throw new Error('Missing domino rules');
+new vm.Script(code);
+new vm.Script(install);
+
+const accounts = await readFile(new URL('./worker/accounts.mjs', import.meta.url), 'utf8');
+const recovery = await readFile(new URL('./worker/recovery.mjs', import.meta.url), 'utf8');
+const social = await readFile(new URL('./worker/social.mjs', import.meta.url), 'utf8');
+const server = await readFile(new URL('./worker/rooms.mjs', import.meta.url), 'utf8');
+const roomSync = await readFile(new URL('./worker/room-sync.mjs', import.meta.url), 'utf8');
+const assetTypes = {
+  'app.webmanifest': 'application/manifest+json; charset=utf-8',
+  'sw.js': 'text/javascript; charset=utf-8',
+  'app-offline.html': 'text/html; charset=utf-8',
+  'app-icon-180.png': 'image/png',
+  'app-icon-192.png': 'image/png',
+  'app-icon-512.png': 'image/png',
+};
+const icons = {};
+for (const [name, type] of Object.entries(assetTypes)) {
+  const bytes = await readFile(new URL('./worker/pwa/' + name, import.meta.url));
+  pwaAssets['/' + name] = { type, content: bytes.toString('base64') };
+  if (type === 'image/png') icons['/' + name] = hashedAsset(name, type, bytes);
+}
+const manifest = JSON.parse(Buffer.from(pwaAssets['/app.webmanifest'].content, 'base64'));
+for (const icon of manifest.icons) icon.src = icons[icon.src] ?? icon.src;
+pwaAssets['/app.webmanifest'].content = Buffer.from(JSON.stringify(manifest)).toString('base64');
+
+const script = hashedAsset('game.js', 'text/javascript; charset=utf-8', code);
+const styles = hashedAsset('game.css', 'text/css; charset=utf-8', utilities + '\n' + clubStyles + '\n' + tableStyles);
+const offlineBundle = { script, styles, icons, media: [...Object.values(cafeArt), ...Object.values(momentClips), ...Object.values(memeArtwork)] };
+let html = assembled.replace(moduleScript, `<script type="module" src="${script}"></script>`)
+  .replace('<!-- GAME_UTILITIES -->', `<link rel="stylesheet" href="${styles}">`)
+  .replace('<!-- CLUB_STYLES -->', '');
+for (const [original, versioned] of Object.entries(icons)) html = html.replaceAll(`"${original}"`, `"${versioned}"`);
+
+await mkdir(new URL('./dist/server', import.meta.url), { recursive: true });
+await writeFile(new URL('./dist/server/index.js', import.meta.url), `const gameHTML = ${JSON.stringify(html)};\nconst gameEtag = ${JSON.stringify('"' + hash(html) + '"')};\nconst offlineBundle = ${JSON.stringify(offlineBundle)};\nconst pwaAssets = ${JSON.stringify(pwaAssets)};\nconst roomReactions = ${JSON.stringify(roomReactions)};\n${rules}\n${accounts}\n${recovery}\n${social}\n${roomSync}\n${cafeCatalog}\n${economy}\n${server}`);

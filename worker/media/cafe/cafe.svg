@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="title">
+  <title id="title">قهوة مصرية قديمة مضاءة بالفوانيس النحاسية</title>
+  <defs>
+    <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#251918"/><stop offset=".35" stop-color="#70402e"/><stop offset=".7" stop-color="#784931"/><stop offset="1" stop-color="#312425"/></linearGradient>
+    <linearGradient id="ceiling" x2="0" y2="1"><stop stop-color="#21191c"/><stop offset="1" stop-color="#66422e"/></linearGradient>
+    <linearGradient id="night" x2="0" y2="1"><stop stop-color="#172b38"/><stop offset=".49" stop-color="#344657"/><stop offset=".9" stop-color="#876957"/><stop offset="1" stop-color="#b98155"/></linearGradient>
+    <linearGradient id="wood" x2=".85" y2="1"><stop stop-color="#b68551"/><stop offset=".23" stop-color="#774c37"/><stop offset=".55" stop-color="#492e2a"/><stop offset=".78" stop-color="#704732"/><stop offset="1" stop-color="#392927"/></linearGradient>
+    <linearGradient id="gold" x1=".05" y1=".16" x2=".92" y2=".88"><stop stop-color="#70452d"/><stop offset=".2" stop-color="#ebb16b"/><stop offset=".37" stop-color="#a87848"/><stop offset=".58" stop-color="#ffda8b"/><stop offset=".83" stop-color="#b57b45"/><stop offset="1" stop-color="#624232"/></linearGradient>
+    <linearGradient id="floor" x1=".43" y1=".02" x2=".62" y2="1"><stop stop-color="#72523c"/><stop offset=".6" stop-color="#472e2a"/><stop offset="1" stop-color="#261e21"/></linearGradient>
+    <linearGradient id="glass" x1="0" y1=".2" x2="1" y2=".65"><stop stop-color="#9f582e"/><stop offset=".25" stop-color="#f0b456"/><stop offset=".5" stop-color="#fff1ac"/><stop offset=".75" stop-color="#fac16a"/><stop offset="1" stop-color="#a55936"/></linearGradient>
+    <radialGradient id="halo"><stop stop-color="#ffd578" stop-opacity=".65"/><stop offset=".28" stop-color="#ffb95a" stop-opacity=".32"/><stop offset=".65" stop-color="#d67a38" stop-opacity=".11"/><stop offset="1" stop-color="#e79051" stop-opacity="0"/></radialGradient>
+    <radialGradient id="vignette" cx=".51" cy=".45" r=".73"><stop offset=".46" stop-color="#261d25" stop-opacity="0"/><stop offset="1" stop-color="#140f18" stop-opacity=".55"/></radialGradient>
+    <pattern id="lattice" width="24" height="24" patternUnits="userSpaceOnUse"><path d="m0 0 24 24M24 0 0 24" stroke="#563a2d" stroke-width="4"/><circle cx="12" cy="12" r="2.8" fill="#aa7950"/></pattern>
+    <pattern id="inlay" width="46" height="29" patternUnits="userSpaceOnUse"><path d="M0 14.5 12 2l11 12.5L35 2l11 12.5-11 12-12-12-11 12Z" fill="none" stroke="#b7834e" stroke-width="1.4"/><path d="m9 14 3-3 3 3-3 3zm23 0 3-3 3 3-3 3Z" fill="#dfa86a"/></pattern>
+    <pattern id="panels" width="112" height="160" patternUnits="userSpaceOnUse"><path d="M2 0h108v160H2z" fill="#55372f" stroke="#352727" stroke-width="4"/><path d="M13 14h85v130H13zm6 6v117h71" fill="none" stroke="#966846" stroke-width="2.2"/><path d="M27 31q27 7 56 0v89q-30-5-56 0Z" fill="none" stroke="#745039" stroke-width="2"/></pattern>
+    <path id="archShape" d="M0 324V119Q0 61 59 39q28-12 61-37 32 25 61 37 59 22 59 80v205Z"/>
+    <clipPath id="windowClip"><use xlink:href="#archShape"/></clipPath>
+    <g id="skyline" fill="#283538">
+      <path d="M0 270v-40h19v-16h29v41h9v-66h9v-4q1-13 10-17 10 5 11 17v4h8v59h14v-35h9v-11h31v38h16v-72h4v-7h-2v-5h3v-16h1q2-14 5-17 3 4 4 17h2v16h3v5h-2v7h4v78h8v-32h17v-20h12v39h16v71H0Z"/>
+      <g fill="#e0ab73"><path d="M28 229h3v5h-3zm8 3h3v5h-3zm34-30h3v7h-3zm8 0h3v7h-3zm42 17h3v6h-3zm10 0h3v6h-3zm44-41h3v10h-3z"/></g>
+    </g>
+    <g id="window">
+      <use xlink:href="#archShape" transform="translate(0 4)" fill="#211e1e" stroke="#342628" stroke-width="33"/>
+      <use xlink:href="#archShape" fill="url(#night)" stroke="url(#wood)" stroke-width="24"/>
+      <g clip-path="url(#windowClip)">
+        <circle cx="177" cy="79" r="14" fill="#e6bc81" opacity=".78"/>
+        <g fill="#f5d39a" opacity=".62"><circle cx="37" cy="85" r="1.4"/><circle cx="85" cy="48" r="1"/><circle cx="121" cy="65" r="1.3"/><circle cx="141" cy="93" r="1"/></g>
+        <use xlink:href="#skyline"/>
+        <path d="M-10 228q106-40 261-2v100H-10Z" fill="#24282c" opacity=".67"/>
+        <path d="M0 275h240v50H0Z" fill="#352a27"/><path d="M0 269h240v8H0Z" fill="#8c5e3f"/>
+        <path d="M0 285h240m-212 0v41m35-41v41m36-41v41m43-41v41m37-41v41m37-41v41" fill="none" stroke="#8a6145" stroke-width="3"/>
+        <path d="M0 127q56-4 120-64 65 61 120 64V0H0Z" fill="#382d2c"/>
+        <path d="M0 120q60-16 120-65 62 53 120 65V0H0Z" fill="url(#lattice)"/>
+        <path d="M0 129q58-9 120-63 62 55 120 63M120 64v256" fill="none" stroke="url(#wood)" stroke-width="7"/>
+        <path d="m142 122 37-32 5 1-42 41Zm1 14 50-41-12 18-38 32Z" fill="#e3cc9d" opacity=".08"/>
+      </g>
+      <use xlink:href="#archShape" fill="none" stroke="#d19b64" stroke-width="2"/>
+      <path d="M-20 323h280v11H-20Z" fill="url(#wood)" stroke="#49322d" stroke-width="2"/>
+    </g>
+    <g id="chair" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m14 184 4-82-8-58Q0 5 33 2q28-2 35 32l13 61 16 81m-47 7-3-47m37-31 20 55" stroke="#32241f" stroke-width="11"/>
+      <path d="m14 184 4-82-8-58Q0 5 33 2q28-2 35 32l13 61 16 81m-47 7-3-47m37-31 20 55" stroke="url(#wood)" stroke-width="7"/>
+      <path d="M20 47Q9 13 33 12q23 0 27 27l9 35-42 6Z" fill="#70503a" stroke="#ac7a4c" stroke-width="3"/>
+      <path d="m25 48 31-19m-30 30 33-20m-31 30 33-19m-35-8 26 24m-20-32 30 26" stroke="#9e764b" stroke-width="2.2"/>
+      <path d="m15 98 65-7 22 15-65 15-22-11Z" fill="#765038" stroke="#412c27" stroke-width="3"/>
+      <path d="m18 100 61-7 18 12-60 12Z" fill="#ad814f"/><path d="m26 102 52-6m-46 12 53-8" stroke="#d0a570" stroke-width="1.5"/>
+      <path d="m16 148 31 9 43-12" stroke="#60422f" stroke-width="5"/>
+    </g>
+    <g id="lantern">
+      <circle cy="65" r="135" fill="url(#halo)"/>
+      <path d="M0 2q-7-7 0-14 7 7 0 14Zm-6 4h12l5 7 11 5 9 8-6 6h-50l-6-6 9-8 11-5Z" fill="url(#gold)" stroke="#5f422e" stroke-width="1.7"/>
+      <path d="m-26 33 9 56 17 12 17-12 9-56Z" fill="url(#glass)" stroke="#745234" stroke-width="2"/>
+      <path d="m-26 33 9 56 17 9 17-9 9-56m-38 1 5 57m18-56-5 58M0 34v62" fill="none" stroke="url(#gold)" stroke-width="3.5"/>
+      <path d="m-24 43 12 9 12-9 12 9 12-9m-45 22 10 8 11-8 10 8 11-8" fill="none" stroke="#ca8e47" stroke-width="1.6"/>
+      <path d="m-20 87 20 8 20-8-4 9-11 8-5 9-5-9-11-8Z" fill="url(#gold)" stroke="#66482f" stroke-width="1.7"/>
+      <path d="M0 113v7m-17-98 29-3m-35 12h46" fill="none" stroke="#f1c988" stroke-width="2"/>
+    </g>
+  </defs>
+  <path fill="url(#wall)" d="M0 0h1600v900H0z"/>
+  <!-- Timber ceiling with recessed Egyptian geometric frieze -->
+  <path d="M0 0h1600v146q-754-60-1600 2Z" fill="url(#ceiling)"/>
+  <g stroke="#302321" stroke-width="11"><path d="m0 27 630 65M269 0l418 90M743 0l37 87m548-87L889 90m711-74L974 92"/></g>
+  <g stroke="#a2734b" opacity=".57" stroke-width="2"><path d="m0 20 630 65M281 0l411 85M751 0l34 81m551-81L907 80m693-68L990 82"/></g>
+  <path d="M0 113q812-78 1600-1v47q-814-74-1600 3Z" fill="#44322d"/><path d="M0 113q812-78 1600-1M0 158q812-78 1600-2" fill="none" stroke="url(#gold)" stroke-width="5"/>
+  <path d="M0 127q812-78 1600-1v17q-814-73-1600 3Z" fill="url(#inlay)" opacity=".73"/>
+  <!-- Back wall, honeyed around the sconces -->
+  <ellipse cx="173" cy="272" rx="313" ry="270" fill="url(#halo)"/>
+  <ellipse cx="1370" cy="235" rx="310" ry="264" fill="url(#halo)"/>
+  <g><use xlink:href="#window" transform="translate(113 204) scale(.86 1)"/><use xlink:href="#window" transform="translate(412 178) scale(.94 1.06)"/><use xlink:href="#window" transform="translate(710 155) scale(1.05 1.13)"/><use xlink:href="#window" transform="translate(1022 181) scale(.93 1.04)"/><use xlink:href="#window" transform="translate(1314 201) scale(.83 1)"/></g>
+  <path d="M0 545q800-45 1600 0v143H0Z" fill="url(#panels)"/>
+  <path d="M0 537q800-47 1600 0v11q-800-41-1600 2Z" fill="url(#wood)" stroke="#4c372d" stroke-width="2.4"/>
+  <path d="M0 553q795-44 1600-1" fill="none" stroke="#b58755" stroke-width="2.4"/>
+  <!-- Tiled floor in perspective -->
+  <path d="M0 680q811-81 1600 0v220H0Z" fill="url(#floor)"/>
+  <g stroke="#251f22" fill="none" opacity=".49" stroke-width="3"><path d="M0 721q798-69 1600 0M0 789q792-55 1600 0M0 876q790-33 1600 0M93 900l451-252m-141 252 232-266m78 266 41-269m301 269-168-265m517 265-403-260m599 179-494-175M0 785l443-126"/></g>
+  <!-- Bentwood chairs and distant bench -->
+  <path d="M528 569q246-17 513-4v43q-264-11-513 7Z" fill="#714538" stroke="#543529" stroke-width="6"/>
+  <path d="M526 618q244-20 520-6m-473 13-7 36m429-42 13 38" fill="none" stroke="url(#wood)" stroke-width="10"/>
+  <g opacity=".8"><use xlink:href="#chair" transform="translate(379 511) rotate(5) scale(.72)"/><use xlink:href="#chair" transform="translate(1205 502) scale(-.76 .76)"/></g>
+  <use xlink:href="#chair" transform="translate(73 516) rotate(-8) scale(1.19)"/>
+  <use xlink:href="#chair" transform="translate(1517 509) rotate(3) scale(-1.26 1.26)"/>
+  <use xlink:href="#chair" transform="translate(-27 609) rotate(-7) scale(1.35)"/>
+  <use xlink:href="#chair" transform="translate(1635 610) rotate(8) scale(-1.36 1.36)"/>
+  <!-- Hanging brass fanous lamps, balanced around the play area -->
+  <g fill="none" stroke-linecap="round"><path d="M140 0v128m413-128v84m519-84v72m344-72v121" stroke="#332825" stroke-width="5"/><path d="M141 0v126m413-126v82m519-82v70m344-70v120" stroke="#a58150" stroke-width="1.5" stroke-dasharray="4 3"/></g>
+  <use xlink:href="#lantern" transform="translate(140 140) scale(1.26)"/>
+  <use xlink:href="#lantern" transform="translate(553 92) scale(.68)"/>
+  <use xlink:href="#lantern" transform="translate(1072 80) scale(.65)"/>
+  <use xlink:href="#lantern" transform="translate(1416 135) scale(1.29)"/>
+  <path fill="url(#vignette)" d="M0 0h1600v900H0z"/>
+</svg>

@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-labelledby="title">
+  <title id="title">عم سعيد</title>
+  <defs>
+    <linearGradient id="skin" x2=".85" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#ffd397"/><stop offset=".52" stop-color="#dc965f"/><stop offset="1" stop-color="#9b5b48"/>
+    </linearGradient>
+    <linearGradient id="cloth" x2=".8" y2="1"><stop stop-color="#d6aa74"/><stop offset="1" stop-color="#895c4f"/></linearGradient>
+    <linearGradient id="hair" x2=".5" y2="1"><stop stop-color="#584141"/><stop offset=".47" stop-color="#302425"/><stop offset="1" stop-color="#1c191f"/></linearGradient>
+    <radialGradient id="glow" cx=".28" cy=".18" r=".86"><stop stop-color="#efc681"/><stop offset=".69" stop-color="#b48350"/><stop offset="1" stop-color="#6a4b4d"/></radialGradient>
+    <linearGradient id="rim" x1=".2" y1="0" x2=".72" y2="1"><stop stop-color="#fff2c5"/><stop offset=".24" stop-color="#d79e51"/><stop offset=".5" stop-color="#8b6039"/><stop offset=".76" stop-color="#edbd6b"/><stop offset="1" stop-color="#705031"/></linearGradient>
+    <linearGradient id="lacquer" x2=".84" y2="1"><stop stop-color="#ff7953"/><stop offset=".46" stop-color="#c83b35"/><stop offset="1" stop-color="#702637"/></linearGradient>
+    <clipPath id="disc"><circle cx="96" cy="96" r="88"/></clipPath>
+    
+    <linearGradient id="silver" x2=".75" y2="1"><stop stop-color="#faf1da"/><stop offset=".44" stop-color="#d1bd9b"/><stop offset="1" stop-color="#8b7667"/></linearGradient>
+  </defs>
+  <circle cx="96" cy="96" r="94" fill="#251e22"/>
+  <circle cx="96" cy="96" r="92.5" fill="url(#rim)"/>
+  <g clip-path="url(#disc)">
+    <circle cx="96" cy="96" r="88" fill="url(#glow)"/>
+    <circle cx="96" cy="96" r="76" fill="none" stroke="#fff5c9" stroke-width=".8" opacity=".22"/>
+    <path fill="#fff1b7" opacity=".26" d="m29 82 1.6-5 1.6 5 5 1.6-5 1.6-1.6 5-1.6-5-5-1.6Zm117-38 1-3.5 1 3.5 3.5 1-3.5 1-1 3.5-1-3.5-3.5-1Z"/>
+    <g stroke-linejoin="round" stroke-linecap="round">
+      
+      <!-- Broad embroidered waistcoat, striped shirt and rolled collar -->
+      <path d="M10 192q9-34 30-47 16-8 47-11l34 0q23 5 42 20 14 13 21 38" fill="url(#cloth)" stroke="#69473e" stroke-width="2.8"/>
+      <path d="M48 146q11-8 29-11l36 0 21 8-13 49H62Z" fill="#eee1bd" stroke="#976f51" stroke-width="2"/>
+      <path d="m79 144 8 48m15-49-2 49m13-45-5 43" stroke="#c6b49b" fill="none" stroke-width="1.2"/>
+      <path d="M75 135q20 13 40-3l3 9-15 16-8-8-8 8-13-14Z" fill="#f7eaca" stroke="#917158" stroke-width="1.7"/>
+      <path d="m56 141 12-5q1 22 17 56H59Zm77-2 11 5-15 48h-16q15-31 20-53Z" fill="#635453" stroke="#4b4041" stroke-width="2"/>
+      <path d="m61 143 9 34m67-34-13 38" stroke="#c89562" stroke-width="2.1"/>
+      <!-- Round face with expressive jowls -->
+      <path d="M43 84q-1-21 10-33 14-16 43-16 27-1 45 17 13 13 12 33 8-2 11 6 4 13-9 17-2 16-13 26-11 10-31 13-29 4-49-11-13-8-18-26-12 0-14-10-2-11 8-13Z" fill="url(#skin)" stroke="#8e543e" stroke-width="2.7"/>
+      <path d="M35 93q6-4 9 6m111 1q1-9 6-8" fill="none" stroke="#aa6b4c" stroke-width="2.6"/>
+      <path d="M43 86q-6-17 3-28l12-7 5 5q-11 11-7 20l-5-2 0 13-4-2-1 9Zm95-32q14 4 17 18l-2 18-4-7-4 4-2-13-4 2q4-9-4-17Z" fill="url(#silver)" stroke="#817161" stroke-width="1.7"/>
+      <!-- Fez with gold button and tassel -->
+      <path d="m56 58 9-29q2-7 16-10 23-5 43 1 9 3 11 8l8 27q-42-8-87 8Z" fill="url(#lacquer)" stroke="#78382f" stroke-width="2.7"/>
+      <path d="M70 30q23-12 52-5m-54 12-3 9" fill="none" stroke="#ffa567" stroke-width="2.5"/>
+      <path d="M56 56q39-12 86-4l3 7q-50-7-90 6Z" fill="#892d37" stroke="#682c32" stroke-width="1.5"/>
+      <path d="M97 21q-9-5-19-1-6 4-19 1-8-2-12 4-4 6-3 16" fill="none" stroke="#382d31" stroke-width="2.8"/>
+      <path d="m41 35 5 .2 2 21-11-1Z" fill="#383038" stroke="#2f292c" stroke-width="1.5"/><circle cx="97" cy="21" r="2.7" fill="#edc872"/>
+      <!-- Laugh lines, brows, amber eyes -->
+      <path d="M57 80q7-13 24-9l4 4-8-1-6 2-9 6Zm47-10q10-10 27-3l5 6q-14-3-27 2Z" fill="url(#silver)" stroke="#746052" stroke-width="1.7"/>
+      <path d="M59 89q13-10 25 0-11 6-23 3Zm49-6q10-10 23-1-9 9-20 6Z" fill="#fff3d8" stroke="#72503f" stroke-width="1.8"/>
+      <circle cx="75" cy="88" r="3.8" fill="#433731"/><circle cx="122" cy="83" r="4.1" fill="#433731"/><g fill="#fff6db"><circle cx="76" cy="87" r="1.1"/><circle cx="123" cy="81.9" r="1.1"/></g>
+      <path d="M62 96q8 3 17 1m34-5q10 3 16-3m-73-2-4-2m81-5 4-3" fill="none" stroke="#ad7656" stroke-width="1.7"/>
+      <path d="M89 83q-1 8-6 14-4 7 7 9 8 3 14-3 3-4-2-7" fill="url(#skin)" stroke="#ac6c4f" stroke-width="2.2"/>
+      <!-- Sweeping moustache, lifted corners and half-smile -->
+      <path d="M56 105q6 8 19 0 12-9 20-2 7-9 19-4 14 6 22-4-3 17-21 19-12 2-19-4-11 11-25 8-12-2-15-13Z" fill="url(#silver)" stroke="#7c6858" stroke-width="2.1"/>
+      <path d="M64 109q9 4 23-5m17-1q14 5 23-.5" fill="none" stroke="#fff1d3" stroke-width="1.6"/>
+      <path d="M81 121q11 4 26 0-13 15-26 0Z" fill="#794b3e"/><path d="M86 122q9 1 15-1l-2 4h-9Z" fill="#fff0d4"/>
+      <path d="m62 122 6 5m55-8q7-5 8-10m-43 23q6 3 12 1" fill="none" stroke="#ad7758" stroke-width="1.8"/>
+
+      <!-- Relaxed hand and the little brass-rimmed coffee cup. -->
+      <path d="m32 171 12-12 15 2 6 11-12 8Z" fill="url(#cloth)" stroke="#795342" stroke-width="2"/>
+      <ellipse cx="65" cy="166" rx="17" ry="4" fill="#d6ae67" stroke="#79563d" stroke-width="1.7"/>
+      <path d="M74 151q9-3 8 4-1 6-10 6" fill="none" stroke="#f5d999" stroke-width="3"/>
+      <path d="m51 150 24-1-2 11q-2 6-10 6-9 0-11-7Z" fill="#f7e3b6" stroke="#826442" stroke-width="1.7"/>
+      <ellipse cx="63" cy="150" rx="11.2" ry="2.5" fill="#513328" stroke="#d7ae78" stroke-width="1.3"/>
+      <path d="m38 168 4-9 8-7q4-2 5 1l-3 6 6-2q4-1 4 2l-6 5-7 5Z" fill="url(#skin)" stroke="#a16a4b" stroke-width="1.8"/>
+    </g>
+  </g>
+  <circle cx="96" cy="96" r="88.3" fill="none" stroke="#472e26" stroke-width="1.6"/>
+  <path d="M23 49A87 87 0 0 1 94 8" fill="none" stroke="#fff8cd" stroke-width="1.5" stroke-linecap="round" opacity=".8"/>
+</svg>
