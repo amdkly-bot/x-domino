@@ -590,3 +590,34 @@ test('nickname stays read-only until editing and cancel restores the saved name'
   assert.equal(input.disabled, true);
   assert.equal(nodes.get('my-profile-name-row').hidden, false);
 });
+
+test('players in the lobby can move into open seats while occupied seats and started matches reject moves', async t => {
+  const { client } = fixture(t);
+  const host = client();
+  const guest = client();
+  const created = await host('rooms', { action: 'create', name: 'المضيف' });
+  assert.equal(created.status, 201);
+  const path = 'rooms/' + created.data.roomCode;
+  assert.equal((await guest(path, { action: 'join', name: 'الضيف' })).status, 200);
+
+  // Guest (at seat 1) cannot take host's occupied seat 0, but can move to open seat 3.
+  assert.equal((await guest(path, { action: 'lobbySeat', seat: 0 })).status, 409);
+  const movedGuest = await guest(path, { action: 'lobbySeat', seat: 3 });
+  assert.equal(movedGuest.status, 200);
+  assert.equal(movedGuest.data.mySeat, 3);
+  assert.equal(movedGuest.data.seats[1].isBot, true);
+  assert.equal(movedGuest.data.seats[3].name, 'الضيف');
+
+  // Host (at seat 0) marks ready, moves to open seat 2, keeps ready & host privileges, and starts match.
+  assert.equal((await host(path, { action: 'lobbyReady', ready: true })).status, 200);
+  assert.equal((await guest(path, { action: 'lobbyReady', ready: true })).status, 200);
+  const movedHost = await host(path, { action: 'lobbySeat', seat: 2 });
+  assert.equal(movedHost.status, 200);
+  assert.equal(movedHost.data.mySeat, 2);
+  assert.equal(movedHost.data.seats[2].lobbyReady, true);
+  assert.equal(movedHost.data.seats[0].isBot, true);
+
+  const started = await host(path, { action: 'start', gameRevision: 0 });
+  assert.equal(started.status, 200);
+  assert.equal((await guest(path, { action: 'lobbySeat', seat: 0 })).status, 409);
+});

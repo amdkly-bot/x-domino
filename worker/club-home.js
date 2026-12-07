@@ -103,6 +103,7 @@
         const home = document.getElementById('club-home');
         home.hidden = !visible;
         document.getElementById('app').inert = visible;
+        if (!visible) document.getElementById('club-hub-dialog')?.close();
         if (visible) {
           window.dispatchEvent(new Event('x-domino-home'));
           updateLobbyTopBalances();
@@ -111,14 +112,27 @@
       }
 
       function selectClubSection(section = 'home') {
-        const valid = ['home', 'rooms', 'leaderboard', 'challenges', 'profile'];
-        activeClubSection = valid.includes(section) ? section : 'home';
+        const hubDialog = document.getElementById('club-hub-dialog');
+        if (hubDialog && !hubDialog.dataset.backdropBound) {
+          hubDialog.dataset.backdropBound = '1';
+          hubDialog.addEventListener('click', event => {
+            if (event.target === hubDialog) hubDialog.close();
+          });
+        }
+        const valid = ['rooms', 'leaderboard', 'challenges', 'profile'];
+        if (!valid.includes(section)) {
+          activeClubSection = 'home';
+          if (hubDialog?.open) hubDialog.close();
+          return;
+        }
+        activeClubSection = section;
         for (const btn of document.querySelectorAll('[data-club-nav]')) {
           btn.setAttribute('aria-pressed', String(btn.dataset.clubNav === activeClubSection));
         }
         for (const panel of document.querySelectorAll('[data-club-panel]')) {
           panel.hidden = panel.dataset.clubPanel !== activeClubSection;
         }
+        if (hubDialog && !hubDialog.open) hubDialog.showModal();
         if (activeClubSection === 'profile') {
           renderPresenceControls();
           renderProfileHubPanel();
@@ -297,8 +311,8 @@
           list.innerHTML = `<div class="club-empty-box">
             <p>${tr('مفيش طاولات عامة مفتوحة حالياً — ابدأ أول طاولة عامة دلوقتي!', 'No open public tables right now — start the first public table!')}</p>
             <div class="flex flex-wrap justify-center gap-2 mt-3">
-              <button type="button" class="club-button club-primary" onclick="UI.openSetupModal('quick')">${tr('انضمام سريع / فتح طاولة', 'Quick Match / Host Table')}</button>
-              <button type="button" class="club-button club-outline" onclick="UI.openSetupModal('private')">${tr('إنشاء غرفة خاصة بكود', 'Create Private Room')}</button>
+              <button type="button" class="club-button club-primary" onclick="UI.closeClubDialog('club-hub-dialog'); UI.openSetupModal('quick')">${tr('انضمام سريع / فتح طاولة', 'Quick Match / Host Table')}</button>
+              <button type="button" class="club-button club-outline" onclick="UI.closeClubDialog('club-hub-dialog'); UI.openSetupModal('private')">${tr('إنشاء غرفة خاصة بكود', 'Create Private Room')}</button>
             </div>
           </div>`;
           return;
@@ -381,7 +395,7 @@
           const pct = Math.min(100, Math.round((item.progress / item.target) * 100));
           let actionHTML = '';
           if (!account) {
-            actionHTML = `<button type="button" class="secondary-action" onclick="UI.openClubAccount()">${tr('سجّل الدخول للحفظ', 'Sign in to track')}</button>`;
+            actionHTML = `<button type="button" class="secondary-action" onclick="UI.closeClubDialog('club-hub-dialog'); UI.openClubAccount()">${tr('سجّل الدخول للحفظ', 'Sign in to track')}</button>`;
           } else if (item.claimed) {
             actionHTML = `<span class="club-claimed-pill">✓ ${tr('تم الاستلام', 'Claimed')}</span>`;
           } else if (item.completed) {
@@ -447,8 +461,8 @@
               </div>
             </div>
             <div class="flex flex-wrap gap-2 mt-4">
-              <button type="button" class="club-button club-primary" onclick="UI.openClubAccount()">${tr('تسجيل الدخول / حساب جديد', 'Sign In / Create Account')}</button>
-              <button type="button" class="club-button club-outline" onclick="UI.cafeShop()">${tr('تخصيص الشخصية والطاولة', 'Customize Avatar & Table')}</button>
+              <button type="button" class="club-button club-primary" onclick="UI.closeClubDialog('club-hub-dialog'); UI.openClubAccount()">${tr('تسجيل الدخول / حساب جديد', 'Sign In / Create Account')}</button>
+              <button type="button" class="club-button club-outline" onclick="UI.closeClubDialog('club-hub-dialog'); UI.cafeShop()">${tr('تخصيص الشخصية والطاولة', 'Customize Avatar & Table')}</button>
             </div>
           </div>`;
           return;
@@ -480,15 +494,16 @@
             <div class="club-kpi-card"><span>${tr('مرات البلاعة', 'Balaa Losses')}</span><strong>🚰 ${total.balaa}</strong></div>
           </div>
           <div class="flex flex-wrap gap-2 mt-3">
-            <button type="button" class="secondary-action" onclick="UI.openFriends()">${tr('قائمة الأصدقاء', 'Friends Drawer')}</button>
-            <button type="button" class="secondary-action" onclick="UI.cafeShop()">${tr('المتجر والمقتنيات', 'Shop & Items')}</button>
-            <button type="button" class="secondary-action" onclick="UI.logoutAccount()">${t('logoutBtn')}</button>
+            <button type="button" class="secondary-action" onclick="UI.closeClubDialog('club-hub-dialog'); UI.openFriends()">${tr('قائمة الأصدقاء', 'Friends Drawer')}</button>
+            <button type="button" class="secondary-action" onclick="UI.closeClubDialog('club-hub-dialog'); UI.cafeShop()">${tr('المتجر والمقتنيات', 'Shop & Items')}</button>
+            <button type="button" class="secondary-action" onclick="UI.closeClubDialog('club-hub-dialog'); UI.logoutAccount()">${t('logoutBtn')}</button>
           </div>
         </div>`;
       }
 
       async function joinPublicLobbyRoom(code) {
         if (!/^[A-HJ-NP-Z2-9]{8}$/.test(code || '') || onlineBusy) return;
+        document.getElementById('club-hub-dialog')?.close();
         document.getElementById('input-join-code').value = code;
         await connectRoom(false);
       }
@@ -497,6 +512,7 @@
         event.preventDefault();
         const input = document.getElementById('club-quick-code');
         const code = (input?.value || '').trim().toUpperCase();
+        document.getElementById('club-hub-dialog')?.close();
         if (!/^[A-HJ-NP-Z2-9]{8}$/.test(code)) {
           openSetupModal('private');
           if (code) document.getElementById('input-join-code').value = code;

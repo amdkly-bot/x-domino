@@ -512,6 +512,17 @@ function applyAction(room, body, identity, now) {
     room.seats[seat].lobbyReady = body.ready === true;
     return;
   }
+  if (body.action === 'lobbySeat') {
+    check(room.status === 'LOBBY' && !room.solo, 409, 'العشرة بدأت.');
+    const target = body.seat;
+    check(Number.isInteger(target) && target >= 0 && target < room.seats.length, 400, 'المقعد غير متاح.');
+    if (target === seat) return;
+    check(room.seats[target]?.isBot, 409, 'المقعد ده اتاخد خلاص.');
+    const member = room.seats[seat];
+    room.seats[seat] = bot(seat);
+    room.seats[target] = { ...member, lastSeenAt: now };
+    return;
+  }
   if (body.action === 'admit' || body.action === 'deny') {
     check(room.hostUid === uid && !room.solo, 403, 'صاحب الغرفة هو اللي بيراجع الطلبات.');
     resolveJoinRequest(room, body, now);

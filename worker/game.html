@@ -552,12 +552,7 @@
     <main id="arena" class="flex-1 w-full relative flex flex-col items-center justify-center px-1.5 sm:px-3 py-1 min-h-0">
       <div id="game-join-requests" class="club-live-requests hidden" aria-label="طلبات دخول القعدة" data-i18n-aria="tableJoinRequests"></div>
 
-  <aside id="moment-clip" class="moment-clip" data-kind="clip" hidden role="button" tabindex="0" onclick="UI.dismissMomentClip()" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); UI.dismissMomentClip(); }" title="اضغط للإخفاء" data-i18n-title="momentDismissTitle">
-    <video id="moment-video" muted playsinline preload="none" disablepictureinpicture></video>
-    <div id="moment-meme"></div>
-    <p id="moment-sender" class="moment-sender" hidden></p>
-    <p id="moment-caption"></p>
-  </aside>
+
       <!-- Top Opponent Seat (Seat 2 in 4P) -->
       <div id="seat-top" class="hidden z-20 mb-1 shrink-0"></div>
 
@@ -647,6 +642,12 @@
     </footer>
   </div>
 
+  <aside id="moment-clip" class="moment-clip" data-kind="clip" hidden role="button" tabindex="0" onclick="UI.dismissMomentClip()" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); UI.dismissMomentClip(); }" title="اضغط للإخفاء" data-i18n-title="momentDismissTitle">
+    <video id="moment-video" muted playsinline preload="none" disablepictureinpicture></video>
+    <div id="moment-meme"></div>
+    <p id="moment-sender" class="moment-sender" hidden></p>
+    <p id="moment-caption"></p>
+  </aside>
   <div id="cafe-surfaces">
   <div id="cafe-swap" aria-hidden="true"></div>
   <dialog id="table-exit-dialog" class="club-dialog" dir="rtl" aria-labelledby="table-exit-title">
@@ -684,24 +685,11 @@
           </div>
         </div>
 
-        <div class="club-header-stats">
+        <div class="club-header-brand">
           <button type="button" id="club-top-coins-btn" class="club-stat-pill" onclick="UI.cafeShop()" title="فتح المتجر والمحفظة" data-i18n-title="shopBadgeTitle">
             <span aria-hidden="true">🪙</span>
             <strong id="club-top-coins">0</strong>
           </button>
-          <button type="button" id="club-top-level-btn" class="club-stat-pill" onclick="UI.selectClubSection('profile')">
-            <span aria-hidden="true">⭐</span>
-            <strong id="club-top-level" dir="ltr">lvl 1</strong>
-            <small id="club-top-points">0</small>
-          </button>
-          <button type="button" id="club-top-rooms-btn" class="club-stat-pill club-stat-live" onclick="UI.selectClubSection('rooms')">
-            <span class="club-live-pulse" aria-hidden="true"></span>
-            <strong id="club-top-rooms-count">0</strong>
-            <span data-i18n="roomsBadgeLabel">غرف نشطة</span>
-          </button>
-        </div>
-
-        <div class="club-header-brand">
           <div class="club-wordmark"><img src="/app-icon-192.png" alt="" width="38" height="38"> <bdi>X DOMINO</bdi></div>
           <button id="club-header-user" class="club-header-user" type="button" aria-haspopup="dialog" aria-expanded="false" onclick="UI.openFriends()" aria-label="الأصدقاء والحساب" data-i18n-aria="friendsAndAccount">
             <span id="club-header-avatar" class="club-header-avatar"></span>
@@ -711,177 +699,155 @@
         </div>
       </header>
 
-      <div class="club-hub-shell">
-        <div class="club-stage">
-          <!-- 1. Home / Play Lobby -->
-          <section id="club-panel-home" data-club-panel="home" class="club-hero">
-            <div class="club-lead">
-              <p class="club-kicker" data-i18n="clubKicker">قعدة القهوة المصرية الأصيلة</p>
-              <h1 id="club-title" data-i18n="clubTitle">إكس دومينو</h1>
-              <p class="club-description" data-i18n="clubDescription">أربع لاعبين على ترابيزة واحدة. أقل بونط يكسب العشرة.</p>
-              <div class="club-actions" id="club-entry-actions">
-                <button class="club-button club-primary" type="button" onclick="UI.showOnlineHome()" data-i18n="btnOnline">اللعب أونلاين</button>
-                <button class="club-button club-outline" type="button" onclick="UI.openSetupModal('offline')" data-i18n="btnOffline">لعب بدون نت</button>
-                <button id="club-account-button" class="club-button club-outline" type="button" onclick="UI.openClubAccount()" data-i18n="btnMyAccount">حسابي</button>
-                <button class="club-button club-outline" type="button" onclick="UI.cafeShop()" data-i18n="navShop">المتجر</button>
-              </div>
-              <div class="club-actions" id="club-online-actions" hidden>
-                <button class="club-button club-primary" type="button" onclick="UI.openSetupModal('quick')" data-i18n="btnQuickJoin">انضمام سريع</button>
-                <button class="club-button club-outline" type="button" onclick="UI.openSetupModal('private')" data-i18n="btnPrivateRoom">غرفة أصحاب</button>
-              </div>
-              <button id="club-online-back" class="secondary-action mt-2" type="button" onclick="UI.showOnlineHome(false)" data-i18n="btnBack" hidden>رجوع</button>
+      <section class="club-hero">
+        <div class="club-lead">
+          <p class="club-kicker" data-i18n="clubKicker">قعدة القهوة المصرية الأصيلة</p>
+          <h1 id="club-title" data-i18n="clubTitle">إكس دومينو</h1>
+          <p class="club-description" data-i18n="clubDescription">أربع لاعبين على ترابيزة واحدة. أقل بونط يكسب العشرة.</p>
+          <div class="club-actions" id="club-entry-actions">
+            <button class="club-button club-primary" type="button" onclick="UI.showOnlineHome()" data-i18n="btnOnline">اللعب أونلاين</button>
+            <button class="club-button club-outline" type="button" onclick="UI.openSetupModal('offline')" data-i18n="btnOffline">لعب بدون نت</button>
+            <button id="club-account-button" class="club-button club-outline" type="button" onclick="UI.openClubAccount()" data-i18n="btnMyAccount">حسابي</button>
+          </div>
+          <div class="club-actions" id="club-online-actions" hidden>
+            <button class="club-button club-primary" type="button" onclick="UI.openSetupModal('quick')" data-i18n="btnQuickJoin">انضمام سريع</button>
+            <button class="club-button club-outline" type="button" onclick="UI.openSetupModal('private')" data-i18n="btnPrivateRoom">غرفة أصحاب</button>
+          </div>
+          <button id="club-online-back" class="secondary-action mt-2" type="button" onclick="UI.showOnlineHome(false)" data-i18n="btnBack" hidden>رجوع</button>
 
-              <form class="club-quick-code-bar" onsubmit="UI.quickJoinByCode(event)">
-                <input id="club-quick-code" type="text" maxlength="8" dir="ltr" placeholder="كود الغرفة (8 حروف)..." data-i18n-placeholder="joinCodePlaceholder" aria-label="Room Code" />
-                <button type="submit" class="club-button club-outline" data-i18n="joinCodeBtn">دخول كود</button>
-              </form>
-
-              <div class="club-daily-preview">
-                <div class="club-daily-preview-head">
-                  <strong data-i18n="dailyPreviewTitle">تحديات اليوم</strong>
-                  <button type="button" class="club-link-btn" onclick="UI.selectClubSection('challenges')" data-i18n="viewAllBtn">عرض الكل</button>
-                </div>
-                <div id="club-daily-mini" class="club-daily-mini-list"></div>
-              </div>
-            </div>
-
-            <div class="club-hero-showcase">
-              <div class="club-scene" aria-hidden="true">
-                <div class="club-felt"></div>
-                <div id="club-scene-tiles" class="club-scene-tiles"></div>
-              </div>
-              <div class="club-mode-cards">
-                <button type="button" class="club-mode-card club-mode-card-gold" onclick="UI.findPublicRoom()">
-                  <span class="club-mode-icon" aria-hidden="true">⚡</span>
-                  <div>
-                    <strong data-i18n="btnQuickJoin">انضمام سريع</strong>
-                    <small data-i18n="quickMatchDesc">ادخل أقرب طاولة عامة جاهزة</small>
-                  </div>
-                </button>
-                <button type="button" class="club-mode-card" onclick="UI.openSetupModal('private')">
-                  <span class="club-mode-icon" aria-hidden="true">🔑</span>
-                  <div>
-                    <strong data-i18n="btnPrivateRoom">غرفة أصحاب</strong>
-                    <small data-i18n="privateRoomDesc">أنشئ كود خاص وادعُ أصحابك</small>
-                  </div>
-                </button>
-                <button type="button" class="club-mode-card" onclick="UI.openSetupModal('solo')">
-                  <span class="club-mode-icon" aria-hidden="true">🤖</span>
-                  <div>
-                    <strong data-i18n="soloMatchTitle">ضد الكمبيوتر</strong>
-                    <small data-i18n="soloMatchDesc">تدريب سريع في أي وقت</small>
-                  </div>
-                </button>
-              </div>
-            </div>
-          </section>
-
-          <!-- 2. Online Rooms Section -->
-          <section id="club-panel-rooms" data-club-panel="rooms" class="club-hub-panel" hidden>
-            <div class="club-panel-header">
-              <div>
-                <h2 data-i18n="onlineRoomsTitle">الغرف الأونلاين المتاحة</h2>
-                <p data-i18n="onlineRoomsSub">انضم مباشرة لأي طاولة عامة أو افتح طاولة جديدة بإعداداتك.</p>
-              </div>
-              <div class="club-panel-actions">
-                <button type="button" class="secondary-action" onclick="UI.refreshClubLobby(true)" data-i18n="refreshBtn">تحديث</button>
-                <button type="button" class="primary-action" onclick="UI.openSetupModal('quick')" data-i18n="createPublicBtn">+ فتح طاولة عامة</button>
-              </div>
-            </div>
-            <div id="club-rooms-list" class="club-rooms-grid"></div>
-          </section>
-
-          <!-- 3. Global Leaderboard Section -->
-          <section id="club-panel-leaderboard" data-club-panel="leaderboard" class="club-hub-panel" hidden>
-            <div class="club-panel-header">
-              <div>
-                <h2 data-i18n="leaderboardTitle">لوحة المتصدرين</h2>
-                <p data-i18n="leaderboardSub">مرتبة حسب نقاط المستوى الحقيقية والانتصارات المسجلة في القاعدة.</p>
-              </div>
-              <button type="button" class="secondary-action" onclick="UI.refreshClubLobby(true)" data-i18n="refreshBtn">تحديث</button>
-            </div>
-            <div id="club-leaderboard-list" class="club-leaderboard-table"></div>
-          </section>
-
-          <!-- 4. Daily Challenges Section -->
-          <section id="club-panel-challenges" data-club-panel="challenges" class="club-hub-panel" hidden>
-            <div class="club-panel-header">
-              <div>
-                <h2 data-i18n="challengesTitle">التحديات اليومية</h2>
-                <p data-i18n="challengesSub">أكمل التحديات في المباريات اليومية واستلم عملات القهوة مجاناً.</p>
-              </div>
-              <span id="club-challenges-day" class="club-day-pill" dir="ltr"></span>
-            </div>
-            <p id="club-challenges-status" class="text-sm text-sky-200 mb-2" role="status"></p>
-            <div id="club-challenges-list" class="club-challenges-grid"></div>
-          </section>
-
-          <!-- 5. Profile & Stats Section -->
-          <section id="club-panel-profile" data-club-panel="profile" class="club-hub-panel" hidden>
-            <div class="club-panel-header">
-              <div>
-                <h2 data-i18n="profileHubTitle">ملفي وإحصائياتي</h2>
-              </div>
-              <div class="club-panel-actions">
-                <button type="button" class="primary-action" onclick="UI.openClubAccount()" data-i18n="editProfileBtn">تعديل الحساب والأفاتار</button>
-              </div>
-            </div>
-            <div class="club-presence-bar">
-              <div>
-                <strong data-i18n="presenceLabel">حالة الظهور للأصدقاء</strong>
-                <p id="club-presence-desc" class="text-xs text-amber-100/75"></p>
-              </div>
-              <button type="button" id="club-presence-toggle-btn" class="club-presence-switch" aria-pressed="true" onclick="UI.togglePresenceMode()">
-                <span class="club-status-dot" aria-hidden="true"></span>
-                <span id="club-presence-toggle-label"><span data-i18n="onlineStatus">أونلاين</span></span>
-              </button>
-            </div>
-            <div id="club-hub-profile-card" class="club-hub-profile-body"></div>
-          </section>
+          <nav class="club-quick-dock" aria-label="Club Hub">
+            <button type="button" class="club-dock-chip" onclick="UI.selectClubSection('rooms')">
+              <span aria-hidden="true">🌐</span>
+              <span data-i18n="dockRooms">الغرف</span>
+              <span id="nav-rooms-badge" class="club-dock-badge" hidden>0</span>
+            </button>
+            <button type="button" class="club-dock-chip" onclick="UI.selectClubSection('leaderboard')">
+              <span aria-hidden="true">🏆</span>
+              <span data-i18n="dockLeaders">المتصدرين</span>
+            </button>
+            <button type="button" class="club-dock-chip" onclick="UI.selectClubSection('challenges')">
+              <span aria-hidden="true">🎯</span>
+              <span data-i18n="dockQuests">التحديات</span>
+              <span id="nav-challenges-badge" class="club-dock-badge" hidden>0</span>
+            </button>
+            <button type="button" class="club-dock-chip" onclick="UI.selectClubSection('profile')">
+              <span aria-hidden="true">📊</span>
+              <span data-i18n="dockStats">إحصائياتي</span>
+            </button>
+            <button type="button" class="club-dock-chip" onclick="UI.cafeShop()">
+              <span aria-hidden="true">🛒</span>
+              <span data-i18n="navShop">المتجر</span>
+            </button>
+          </nav>
         </div>
 
-        <!-- Right Navigation Rail -->
-        <nav class="club-nav-rail" aria-label="Club sections">
-          <button type="button" class="club-rail-btn" data-club-nav="home" aria-pressed="true" onclick="UI.selectClubSection('home')">
-            <span class="club-rail-icon" aria-hidden="true">🎲</span>
-            <span class="club-rail-label" data-i18n="navPlay">الرئيسية</span>
-          </button>
-          <button type="button" class="club-rail-btn" data-club-nav="rooms" aria-pressed="false" onclick="UI.selectClubSection('rooms')">
-            <span class="club-rail-icon" aria-hidden="true">🌐</span>
-            <span class="club-rail-label" data-i18n="navRooms">الغرف الأونلاين</span>
-            <span id="nav-rooms-badge" class="club-rail-badge" hidden>0</span>
-          </button>
-          <button type="button" class="club-rail-btn" data-club-nav="leaderboard" aria-pressed="false" onclick="UI.selectClubSection('leaderboard')">
-            <span class="club-rail-icon" aria-hidden="true">🏆</span>
-            <span class="club-rail-label" data-i18n="navLeaderboard">المتصدرين</span>
-          </button>
-          <button type="button" class="club-rail-btn" data-club-nav="challenges" aria-pressed="false" onclick="UI.selectClubSection('challenges')">
-            <span class="club-rail-icon" aria-hidden="true">🎯</span>
-            <span class="club-rail-label" data-i18n="navChallenges">التحديات اليومية</span>
-            <span id="nav-challenges-badge" class="club-rail-badge" hidden>0</span>
-          </button>
-          <button type="button" class="club-rail-btn" data-club-nav="profile" aria-pressed="false" onclick="UI.selectClubSection('profile')">
-            <span class="club-rail-icon" aria-hidden="true">👤</span>
-            <span class="club-rail-label" data-i18n="navProfile">ملفي وإحصائياتي</span>
-          </button>
-          <div class="club-rail-divider" aria-hidden="true"></div>
-          <button type="button" class="club-rail-btn" onclick="UI.openRules()">
-            <span class="club-rail-icon" aria-hidden="true">📖</span>
-            <span class="club-rail-label" data-i18n="rulesBtn">قواعد إكس</span>
-          </button>
-          <button type="button" class="club-rail-btn" onclick="UI.openTraining()">
-            <span class="club-rail-icon" aria-hidden="true">🎓</span>
-            <span class="club-rail-label" data-i18n="trainingBtn">جولة تدريب</span>
-          </button>
-        </nav>
-      </div>
+        <div class="club-scene" aria-hidden="true">
+          <div class="club-felt"></div>
+          <div id="club-scene-tiles" class="club-scene-tiles"></div>
+        </div>
+      </section>
 
       <footer class="club-footer">
         <span data-i18n="footerCredit">تصميم اللعبة — حماد &amp; علي</span>
-        <button hidden data-performance-button type="button" onclick="UI.openPerformanceReport()" data-i18n="perfBtn">قياس الأداء</button>
+        <div class="club-footer-links">
+          <button type="button" onclick="UI.openRules()" data-i18n="rulesBtn">قواعد إكس</button>
+          <button type="button" onclick="UI.openTraining()" data-i18n="trainingBtn">جولة تدريب</button>
+          <button hidden data-performance-button type="button" onclick="UI.openPerformanceReport()" data-i18n="perfBtn">قياس الأداء</button>
+        </div>
       </footer>
     </div>
   </main>
+
+  <dialog id="club-hub-dialog" class="club-dialog club-hub-modal" dir="rtl" aria-label="نادي إكس دومينو">
+    <div class="club-hub-top">
+      <nav class="club-hub-tabs" aria-label="Club sections">
+        <button type="button" class="club-hub-tab" data-club-nav="rooms" aria-pressed="true" onclick="UI.selectClubSection('rooms')">
+          <span aria-hidden="true">🌐</span>
+          <span data-i18n="navRooms">الغرف الأونلاين</span>
+        </button>
+        <button type="button" class="club-hub-tab" data-club-nav="leaderboard" aria-pressed="false" onclick="UI.selectClubSection('leaderboard')">
+          <span aria-hidden="true">🏆</span>
+          <span data-i18n="navLeaderboard">المتصدرين</span>
+        </button>
+        <button type="button" class="club-hub-tab" data-club-nav="challenges" aria-pressed="false" onclick="UI.selectClubSection('challenges')">
+          <span aria-hidden="true">🎯</span>
+          <span data-i18n="navChallenges">التحديات اليومية</span>
+        </button>
+        <button type="button" class="club-hub-tab" data-club-nav="profile" aria-pressed="false" onclick="UI.selectClubSection('profile')">
+          <span aria-hidden="true">👤</span>
+          <span data-i18n="navProfile">ملفي وإحصائياتي</span>
+        </button>
+      </nav>
+      <button type="button" class="secondary-action shrink-0" onclick="UI.closeClubDialog('club-hub-dialog')" data-i18n="closeBtn">إغلاق</button>
+    </div>
+
+    <!-- Online Rooms Section -->
+    <section id="club-panel-rooms" data-club-panel="rooms" class="club-hub-panel">
+      <div class="club-panel-header">
+        <div>
+          <h2 data-i18n="onlineRoomsTitle">الغرف الأونلاين المتاحة</h2>
+          <p data-i18n="onlineRoomsSub">انضم مباشرة لأي طاولة عامة أو افتح طاولة جديدة بإعداداتك.</p>
+        </div>
+        <div class="club-panel-actions">
+          <button type="button" class="secondary-action" onclick="UI.refreshClubLobby(true)" data-i18n="refreshBtn">تحديث</button>
+          <button type="button" class="primary-action" onclick="UI.closeClubDialog('club-hub-dialog'); UI.openSetupModal('quick')" data-i18n="createPublicBtn">+ فتح طاولة عامة</button>
+        </div>
+      </div>
+      <form class="club-quick-code-bar" onsubmit="UI.quickJoinByCode(event)">
+        <input id="club-quick-code" type="text" maxlength="8" dir="ltr" placeholder="كود الغرفة (8 حروف)..." data-i18n-placeholder="joinCodePlaceholder" aria-label="Room Code" />
+        <button type="submit" class="club-button club-outline" data-i18n="joinCodeBtn">دخول كود</button>
+      </form>
+      <div id="club-rooms-list" class="club-rooms-grid"></div>
+    </section>
+
+    <!-- Global Leaderboard Section -->
+    <section id="club-panel-leaderboard" data-club-panel="leaderboard" class="club-hub-panel" hidden>
+      <div class="club-panel-header">
+        <div>
+          <h2 data-i18n="leaderboardTitle">لوحة المتصدرين</h2>
+          <p data-i18n="leaderboardSub">مرتبة حسب نقاط المستوى الحقيقية والانتصارات المسجلة في القاعدة.</p>
+        </div>
+        <button type="button" class="secondary-action" onclick="UI.refreshClubLobby(true)" data-i18n="refreshBtn">تحديث</button>
+      </div>
+      <div id="club-leaderboard-list" class="club-leaderboard-table"></div>
+    </section>
+
+    <!-- Daily Challenges Section -->
+    <section id="club-panel-challenges" data-club-panel="challenges" class="club-hub-panel" hidden>
+      <div class="club-panel-header">
+        <div>
+          <h2 data-i18n="challengesTitle">التحديات اليومية</h2>
+          <p data-i18n="challengesSub">أكمل التحديات في المباريات اليومية واستلم عملات القهوة مجاناً.</p>
+        </div>
+        <span id="club-challenges-day" class="club-day-pill" dir="ltr"></span>
+      </div>
+      <p id="club-challenges-status" class="text-sm text-sky-200 mb-2" role="status"></p>
+      <div id="club-challenges-list" class="club-challenges-grid"></div>
+    </section>
+
+    <!-- Profile & Stats Section -->
+    <section id="club-panel-profile" data-club-panel="profile" class="club-hub-panel" hidden>
+      <div class="club-panel-header">
+        <div>
+          <h2 data-i18n="profileHubTitle">ملفي وإحصائياتي</h2>
+        </div>
+        <div class="club-panel-actions">
+          <button type="button" class="primary-action" onclick="UI.closeClubDialog('club-hub-dialog'); UI.openClubAccount()" data-i18n="editProfileBtn">تعديل الحساب والأفاتار</button>
+        </div>
+      </div>
+      <div class="club-presence-bar">
+        <div>
+          <strong data-i18n="presenceLabel">حالة الظهور للأصدقاء</strong>
+          <p id="club-presence-desc" class="text-xs text-amber-100/75"></p>
+        </div>
+        <button type="button" id="club-presence-toggle-btn" class="club-presence-switch" aria-pressed="true" onclick="UI.togglePresenceMode()">
+          <span class="club-status-dot" aria-hidden="true"></span>
+          <span id="club-presence-toggle-label"><span data-i18n="onlineStatus">أونلاين</span></span>
+        </button>
+      </div>
+      <div id="club-hub-profile-card" class="club-hub-profile-body"></div>
+    </section>
+  </dialog>
 
   <div id="setup-modal" data-mode="private" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto">
     <div class="bg-stone-900 border-2 border-amber-600/70 rounded-3xl max-w-xl w-full p-4 sm:p-6 shadow-2xl text-amber-100 my-auto">
@@ -4585,9 +4551,18 @@
         listEl.innerHTML = data.seats.map((seat, idx) => {
           const char = CHARACTERS.find(c => c.id === seat.charId) || CHARACTERS[idx % CHARACTERS.length];
           const isMe = !data.spectator && idx === onlineState.mySeat;
-          const position = ['bottom', 'right', 'top', 'left'][(idx - data.mySeat + data.seats.length) % data.seats.length];
+          const position = ['bottom', 'right', 'top', 'left'][idx];
+          if (seat.isBot && !data.spectator) {
+            return `
+              <button type="button" class="club-lobby-seat club-lobby-seat-open" data-position="${position}" data-seat="${idx}" onclick="UI.chooseLobbySeat(${idx})" aria-label="${tr('انقل مكانك لهذا المقعد الفاضي', 'Move to this open seat')}">
+                <span class="club-empty-seat" aria-hidden="true">+</span>
+                <strong class="max-w-full truncate">${tr('مقعد فاضي', 'Open seat')}</strong>
+                <small>${tr('اضغط للجلوس هنا', 'Tap to sit here')}</small>
+              </button>
+            `;
+          }
           return `
-            <div class="club-lobby-seat" data-position="${position}" data-ready="${Boolean(seat.lobbyReady)}">
+            <div class="club-lobby-seat" data-position="${position}" data-seat="${idx}" data-mine="${isMe}" data-ready="${Boolean(seat.lobbyReady)}">
               ${seat.isBot ? '<span class="club-empty-seat" aria-hidden="true">+</span>' : renderAvatarSVG(char, 34, 'happy')}
               <strong class="max-w-full truncate">${seat.isBot ? tr('مقعد فاضي', 'Open seat') : playerDisplay(idx, seat.name)} ${isMe ? tr('(أنت)', '(You)') : ''}</strong>
               <small>${seat.isBot ? tr('ممكن يكمله بوت', 'Bot can fill this seat') : seat.away ? tr('غايب', 'Away') : seat.lobbyReady ? tr('جاهز ✓', 'Ready ✓') : tr('بيستعد', 'Getting ready')}</small>
@@ -4910,7 +4885,7 @@
       return {
         cafeShop, cafeSoundMenu, openPerformanceReport, dismissMomentClip: stopMomentClip,
         setSiteLanguage, toggleSiteLanguage, selectClubSection, refreshClubLobby, claimDailyChallenge,
-        joinPublicLobbyRoom, quickJoinByCode, togglePresenceMode,
+        joinPublicLobbyRoom, quickJoinByCode, togglePresenceMode, chooseLobbySeat,
         computeOrientedVisualTile,
         selectCharacter,
         toggleHandOrder,

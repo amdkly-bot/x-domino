@@ -58,7 +58,11 @@ try {
     Run $aapt @('dump', 'badging', $apk)
     $releaseDir = Join-Path $websiteSource 'release'
     New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
-    Copy-Item -Force $apk (Join-Path $releaseDir 'X-Domino-0.10-test.apk')
+    $manifestText = Get-Content -LiteralPath 'AndroidManifest.xml' -Raw
+    $verMatch = [regex]::Match($manifestText, 'versionName="([^"]+)"')
+    $verName = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { '0.11' }
+    Get-ChildItem -LiteralPath $releaseDir -Filter 'X-Domino-*.apk' -ErrorAction SilentlyContinue | Remove-Item -Force
+    Copy-Item -Force $apk (Join-Path $releaseDir "X-Domino-$verName.apk")
     Write-Output $apk
 } finally {
     Pop-Location

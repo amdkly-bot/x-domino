@@ -21,9 +21,10 @@ const siteI18n = await readFile(new URL('./worker/i18n.js', import.meta.url), 'u
 const recoveryUI = await readFile(new URL('./worker/recovery-ui.js', import.meta.url), 'utf8');
 const clubStyles = await readFile(new URL('./worker/club-home.css', import.meta.url), 'utf8');
 const install = await readFile(new URL('./worker/pwa/install-ui.js', import.meta.url), 'utf8');
-const momentClips = Object.fromEntries(await Promise.all(Object.keys(roomReactions.clip).map(async name => {
-  const clip = await readFile(new URL('./worker/media/' + name + '.mp4', import.meta.url));
-  return [name, hashedAsset(name + '.mp4', 'video/mp4', clip)];
+const momentClips = Object.fromEntries(await Promise.all(Object.entries(roomReactions.clip).map(async ([name, entry]) => {
+  const filename = entry.file ?? name + '.mp4';
+  const clip = await readFile(new URL('./worker/media/' + filename, import.meta.url));
+  return [name, hashedAsset(filename, 'video/mp4', clip)];
 })));
 const faceNames = [...new Set(Object.values(roomReactions.meme).map(item => item.face))];
 const memeArtwork = Object.fromEntries(await Promise.all(faceNames.map(async name => {
@@ -115,7 +116,10 @@ const assetTypes = {
 };
 const icons = {};
 for (const [name, type] of Object.entries(assetTypes)) {
-  const bytes = await readFile(new URL('./worker/pwa/' + name, import.meta.url));
+  let bytes = await readFile(new URL('./worker/pwa/' + name, import.meta.url));
+  if (name === 'sw.js') {
+    bytes = Buffer.from(bytes.toString('utf8').replace('/* REACTION_CLIP */ null', JSON.stringify(momentClips.laugh)));
+  }
   pwaAssets['/' + name] = { type, content: bytes.toString('base64') };
   if (type === 'image/png') icons['/' + name] = hashedAsset(name, type, bytes);
 }

@@ -1,10 +1,12 @@
-const offlineCache = 'x-domino-offline-v1';
+const reactionClip = /* REACTION_CLIP */ null;
+const offlineCache = 'x-domino-offline-v2-' + reactionClip;
 const offlinePage = '/app-offline.html';
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(offlineCache);
     await cache.add(new Request(offlinePage, { cache: 'reload' }));
+    if (reactionClip) await cache.add(reactionClip).catch(() => {});
     await self.skipWaiting();
   })());
 });
@@ -26,6 +28,10 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const { request } = event;
   const url = new URL(request.url);
+  if (request.method === 'GET' && url.origin === self.location.origin && url.pathname === reactionClip) {
+    event.respondWith(serveReactionClip(request));
+    return;
+  }
   if (request.method !== 'GET' || request.mode !== 'navigate' ||
       url.origin !== self.location.origin ||
       (url.pathname !== '/' && url.pathname !== '/index.html')) return;
@@ -35,3 +41,27 @@ self.addEventListener('fetch', event => {
     return cached || Response.error();
   }));
 });
+
+async function serveReactionClip(request) {
+  const cache = await caches.open(offlineCache);
+  const cached = await cache.match(reactionClip);
+  if (!cached) return fetch(request);
+  const range = request.headers.get('Range');
+  if (!range) return cached;
+  const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+  if (!match || (!match[1] && !match[2])) return fetch(request);
+
+  const bytes = await cached.arrayBuffer();
+  const start = match[1] ? Number(match[1]) : Math.max(0, bytes.byteLength - Number(match[2]));
+  const end = match[1] && match[2] ? Math.min(Number(match[2]), bytes.byteLength - 1) : bytes.byteLength - 1;
+  if (start > end) return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + bytes.byteLength } });
+  return new Response(bytes.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      'Content-Type': 'video/mp4',
+      'Content-Range': 'bytes ' + start + '-' + end + '/' + bytes.byteLength,
+      'Content-Length': String(end - start + 1),
+      'Accept-Ranges': 'bytes'
+    }
+  });
+}

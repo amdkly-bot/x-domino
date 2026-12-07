@@ -50,7 +50,7 @@
     style.textContent = `
       #install-app-btn, #club-install-btn, #badge-room, #club-home [onclick*="findPublicRoom"], #club-home [onclick*="'quick'"],
       #club-home [aria-label="الحساب والأصحاب"], #club-home [onclick*="openFriends"],
-      #club-home [onclick*="openClubAccount"], .club-invite-actions,
+      #club-home [onclick*="openClubAccount"], .club-quick-dock, #club-top-coins-btn, .club-invite-actions,
       #setup-modal [onclick*="openFriends"], #setup-account-panel,
       #setup-spectators, label:has(#setup-spectators), #setup-host-watch { display: none !important; }
       [data-android-mode="solo"] #club-home [onclick*="showOnlineHome"],

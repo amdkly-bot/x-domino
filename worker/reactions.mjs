@@ -14,6 +14,6 @@ export const roomReactions = {
     score: { caption: 'البونط زاد!', glyph: '📈' },
     react: { caption: 'ردّ الفعل', glyph: '🗯️' },
     look: { caption: 'النظرة', glyph: '👀' },
-    laugh: { caption: 'الضحكة', glyph: '😂' }
+    laugh: { caption: 'الضحكة', glyph: '😂', file: 'video_1.mp4' }
   }
 };

@@ -145,6 +145,12 @@
         return onlineAction('lobbyReady', { ready: !onlineState.roomData?.seats[onlineState.mySeat]?.lobbyReady });
       }
 
+      function chooseLobbySeat(seat) {
+        if (!onlineState.active || onlineState.watchKey || onlineState.roomData?.status !== 'LOBBY') return;
+        if (seat === onlineState.mySeat || !onlineState.roomData?.seats[seat]?.isBot) return;
+        return onlineAction('lobbySeat', { seat });
+      }
+
       function admitPlayer(requestId, accepted, kind) {
         const action = kind === 'watch' ? (accepted ? 'watchAdmit' : 'watchDeny') : (accepted ? 'admit' : 'deny');
         return onlineAction(action, { requestId });
@@ -713,12 +719,24 @@
         const panel = document.getElementById('moment-clip');
         panel.dataset.kind = 'clip';
         panel.hidden = false;
-        video.muted = true;
-        video.src = momentClips[kind];
         const finish = () => { if (momentSequence === sequence) stopMomentClip(); };
+        video.muted = true;
+        video.playsInline = true;
+        video.loop = false;
+        video.src = momentClips[kind];
         video.onended = finish;
-        video.play().catch(finish);
-        momentTimer = setTimeout(finish, 3500);
+        momentTimer = setTimeout(finish, 15000);
+        void (async () => {
+          try {
+            await video.play();
+            if (sequence !== momentSequence) return;
+            clearTimeout(momentTimer);
+            const duration = Number.isFinite(video.duration) ? video.duration : 10;
+            momentTimer = setTimeout(finish, duration * 1000 + 1000);
+          } catch {
+            finish();
+          }
+        })();
       }
 
       function reactionChoice(kind, key) {
