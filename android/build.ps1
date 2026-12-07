@@ -61,7 +61,6 @@ try {
     $manifestText = Get-Content -LiteralPath 'AndroidManifest.xml' -Raw
     $verMatch = [regex]::Match($manifestText, 'versionName="([^"]+)"')
     $verName = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { '0.11' }
-    Get-ChildItem -LiteralPath $releaseDir -Filter 'X-Domino-*.apk' -ErrorAction SilentlyContinue | Remove-Item -Force
     Copy-Item -Force $apk (Join-Path $releaseDir "X-Domino-$verName.apk")
     Write-Output $apk
 } finally {
