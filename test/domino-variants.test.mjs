@@ -11,6 +11,90 @@ const rules = html.slice(html.indexOf('    class XDominoEngine'), html.indexOf('
 const variants = readFileSync(new URL('../worker/standard-domino.js', import.meta.url), 'utf8');
 const createEngine = vm.runInNewContext(rules + variants + '\ncreateDominoEngine');
 
+test('Classic pairs share opposing pips and can win at the match limit', () => {
+  const engine = createEngine({variant:'classic', classicScoring:'pairs', numPlayers:4, targetLimit:101});
+  engine.startRound();
+  engine.scores = [89, 80, 89, 80];
+  engine.hands = [[], [{a:2,b:2}], [{a:6,b:6}], [{a:3,b:5}]];
+  engine.finishRound(0, 'DOMINO', true);
+  assert.deepEqual([...engine.scores], [101,80,101,80]);
+  assert.deepEqual([...engine.roundDeltas], [12,0,12,0]);
+  assert.equal(engine.matchOver, true);
+  assert.equal(engine.openingPriorityPlayer, 0);
+});
+
+test('Classic pairs score a blocked round by team, with no points on a tie', () => {
+  for (const [other, expected, opener] of [[6, [12,0,12,0], 2], [1, [0,0,0,0], null]]) {
+    const engine = createEngine({variant:'classic', classicScoring:'pairs', numPlayers:4});
+    engine.startRound();
+    engine.board.center = {tile:{a:0,b:0}, player:0};
+    engine.board.arms.left.openValue = engine.board.arms.right.openValue = 0;
+    engine.turnState = 'NORMAL';
+    engine.currentTurn = 0;
+    engine.consecutivePasses = 3;
+    engine.hands = [[{a:2,b:3}], [{a:1,b:1}], [{a:1,b:1}], [{a:4,b:other}]];
+    assert.equal(engine.drawOrPass(0).ok, true);
+    assert.deepEqual([...engine.scores], expected);
+    assert.equal(engine.openingPriorityPlayer, opener);
+  }
+});
+
+test('Classic room votes before every multiplayer match, breaks ties by creator and expires', async t => {
+  const {env, sqlite} = localDatabase();
+  t.after(() => sqlite.close());
+  const players = Array.from({length:3}, () => randomUUID());
+  const request = async (i, code, body) => {
+    const response = await worker.fetch(new Request('https://domino.test/api/rooms' + (code ? '/' + code : ''), {
+      method: body ? 'POST' : 'GET',
+      headers: {'X-Player-Key':players[i], 'Content-Type':'application/json'},
+      body: body && JSON.stringify(body)
+    }), env);
+    return {status:response.status, ...(await response.json())};
+  };
+  const {roomCode:code} = await request(0, '', {action:'create',variant:'classic'});
+  await request(1, code, {action:'join'});
+  for (const i of [0,1]) await request(i, code, {action:'lobbyReady',ready:true});
+  const first = await request(0, code, {action:'start',gameRevision:0});
+  assert.equal(first.engineState, null);
+  assert.equal(first.classicVote.total, 2);
+  assert.equal((await request(2, code, {action:'join'})).status, 409);
+  const cast = (i, poll, choice) => request(i, code, {action:'classicVote',voteId:poll.id,choice});
+  assert.equal((await cast(0, first.classicVote, 'pairs')).classicVote.choice, 'pairs');
+  assert.equal((await cast(0, first.classicVote, 'individual')).status, 409);
+  assert.equal((await request(1, code)).classicVote.choice, null);
+  const started = await cast(1, first.classicVote, 'individual');
+  assert.equal(started.engineState.classicScoring, 'pairs');
+  assert.equal(started.engineState.roundNumber, 1);
+  assert.equal(started.classicVote, null);
+  const edit = change => {
+    const {payload} = sqlite.prepare('SELECT payload FROM rooms WHERE code=?').get(code);
+    const room = JSON.parse(payload);
+    change(room);
+    sqlite.prepare('UPDATE rooms SET payload=? WHERE code=?').run(JSON.stringify(room),code);
+  };
+  edit(room => {
+    room.engine.matchOver = true;
+    room.engine.turnState = 'ROUND_OVER';
+    room.roundReadyAt = Date.now() - 1;
+  });
+  for (const i of [0,1]) await request(i, code, {action:'next',roundKey:started.roundKey});
+  const rematch = await request(0, code);
+  assert.notEqual(rematch.classicVote.id, first.classicVote.id);
+  assert.equal(rematch.engineState.matchOver, true);
+  assert.equal((await cast(0, first.classicVote, 'pairs')).status, 409);
+  edit(room => { room.classicVote.endsAt = Date.now() - 1; });
+  const timed = await request(0, code);
+  assert.equal(timed.classicVote, null);
+  assert.equal(timed.engineState.classicScoring, 'individual');
+  assert.equal(timed.engineState.matchOver, false);
+
+  const {roomCode:soloCode} = await request(2, '', {action:'create',variant:'classic'});
+  await request(2, soloCode, {action:'lobbyReady',ready:true});
+  const solo = await request(2, soloCode, {action:'start',gameRevision:0});
+  assert.equal(solo.classicVote, null);
+  assert.equal(solo.engineState.classicScoring, 'individual');
+});
+
 test('Classic and All Fives deal all 28 tiles across four hands', () => {
   for (const variant of ['classic', 'fives']) {
     const engine = createEngine({variant});

@@ -1078,6 +1078,17 @@
   </div>
 
   <!-- ==================== ONLINE CAFE CHAT DRAWER ==================== -->
+  <dialog id="classic-vote" aria-labelledby="classic-vote-title" class="m-auto w-[min(92vw,390px)] max-h-[90dvh] overflow-auto rounded-2xl border border-amber-500 bg-stone-900 p-4 text-amber-100 shadow-xl backdrop:bg-black/75" oncancel="event.preventDefault()">
+    <h2 id="classic-vote-title" class="font-black text-amber-300"></h2>
+    <p id="classic-vote-status" class="my-2 text-sm"></p>
+    <div class="flex flex-wrap gap-2">
+      <button id="classic-vote-individual" class="primary-action" type="button" onclick="UI.voteClassic('individual')"></button>
+      <button id="classic-vote-pairs" class="secondary-action" type="button" onclick="UI.voteClassic('pairs')"></button>
+    </div>
+    <p id="classic-vote-rules" class="mt-2 text-xs text-amber-200"></p>
+    <p id="classic-vote-feedback" role="status" class="my-2 text-sm"></p>
+    <button id="classic-vote-leave" type="button" class="rounded-lg bg-rose-900 px-3 py-1 text-sm" onclick="UI.leaveOnlineRoom()"></button>
+  </dialog>
   <div id="chat-drawer" class="hidden fixed bottom-24 left-3 z-[48] w-72 sm:w-80 bg-stone-950/95 border-2 border-sky-500/70 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
     <div class="px-3 py-2 bg-sky-950/90 border-b border-sky-800/60 flex items-center justify-between">
       <span class="text-xs font-black text-sky-200" data-i18n="chatTitle">💬 كلام القعدة</span>
@@ -2921,6 +2932,7 @@
       }
 
       function resetOnlineRoom() {
+        renderClassicVote(null);
         clearInterval(resultTicker);
         localResultDeadline=0;
         clearTimeout(pollTimer);
@@ -2988,6 +3000,10 @@
         onlineState.isHost = !data.spectator && data.seats[data.mySeat]?.uid === data.hostUid;
         onlineState.roomData = data;
         onlineState.resultClockOffset = data.serverNow-Date.now();
+        if (previous?.classicVote?.id !== data.classicVote?.id) {
+          document.getElementById('classic-vote-feedback').textContent = '';
+        }
+        renderClassicVote(data.classicVote);
         if (!data.spectator && (previous?.mySeat !== data.mySeat || !previous)) {
           localStorage.setItem(lastSeatStorage, JSON.stringify({
             roomId: data.roomCode, seatIndex: data.mySeat, playerId: data.seats[data.mySeat]?.uid
@@ -3697,7 +3713,7 @@
             el.className = `compact-seat-badge ${isTurn ? 'active-turn' : ''} px-2.5 py-1 flex items-center gap-2`;
             el.innerHTML = `
               ${countdownAvatar(char, 36, absIdx, isTurn)}
-              <span class="text-[11px] font-extrabold text-amber-100 truncate max-w-[95px]">${playerDisplay(absIdx, engine.playerNames[absIdx])}${isBot ? ' 🤖' : ''}</span>
+              <span class="text-[11px] font-extrabold text-amber-100 truncate max-w-[95px]">${classicTeamLabel(absIdx)}${playerDisplay(absIdx, engine.playerNames[absIdx])}${isBot ? ' 🤖' : ''}</span>
               ${turnLabel}
               <span class="seat-points font-black text-amber-300">${engine.scores[absIdx]}</span>
               <div class="flex items-center gap-0.5">${backsHTML}</div>
@@ -3706,7 +3722,7 @@
             el.className = `compact-seat-badge ${isTurn ? 'active-turn' : ''} px-1.5 py-1.5 flex flex-col items-center gap-0.5 w-[54px] sm:w-[68px]`;
             el.innerHTML = `
               ${countdownAvatar(char, 38, absIdx, isTurn)}
-              <span class="text-[10px] font-extrabold text-amber-100 truncate w-full text-center leading-tight">${playerDisplay(absIdx, engine.playerNames[absIdx])}${isBot ? ' 🤖' : ''}</span>
+              <span class="text-[10px] font-extrabold text-amber-100 truncate w-full text-center leading-tight">${classicTeamLabel(absIdx)}${playerDisplay(absIdx, engine.playerNames[absIdx])}${isBot ? ' 🤖' : ''}</span>
               ${turnLabel}
               <span class="seat-points text-[10px] font-black text-amber-300 leading-tight">${engine.scores[absIdx]}</span>
               <div class="flex flex-wrap justify-center gap-0.5 max-w-full mt-0.5">${backsHTML}</div>
@@ -3728,7 +3744,7 @@
         localEl.innerHTML = `
           <div class="compact-seat-badge ${myTurn ? 'active-turn' : ''} flex items-center gap-1.5 bg-stone-900/90 border ${myTurn ? 'border-amber-400 active-seat-ring' : 'border-amber-700/50'} rounded-xl px-2.5 py-0.5 shadow">
             ${countdownAvatar(myChar, 40, myAbsSeat, myTurn)}
-            <span class="max-w-[25vw] truncate text-xs font-black text-amber-200">${playerDisplay(myAbsSeat, engine.playerNames[myAbsSeat], false)}</span>
+            <span class="max-w-[25vw] truncate text-xs font-black text-amber-200">${classicTeamLabel(myAbsSeat)}${playerDisplay(myAbsSeat, engine.playerNames[myAbsSeat], false)}</span>
             ${myTurn ? '<span class="seat-turn-label">دورك</span>' : away ? '<span class="seat-turn-label">🤖 بدالك</span>' : ''}
             <span class="text-xs font-extrabold ${engine.scores[myAbsSeat] < 0 ? 'text-emerald-400' : 'text-amber-300'}">• ${engine.scores[myAbsSeat]} نقطة</span>
             <span class="text-[11px] text-amber-200/75">(${engine.hands[myAbsSeat].length} كروت)</span>
@@ -4390,6 +4406,10 @@
           badge.textContent = sum.finishType === 'BLOCK' ? tr('قفلة', 'Blocked') : tr('دومينو', 'Domino');
           const winner = engine.playerNames[sum.finisherSeat];
           title.textContent = winner ? tr(winner + ' كسب الجولة', winner + ' won the round') : tr('تعادل في الجولة', 'Round tied');
+          if (engine.usesPartners && winner) {
+            const partner = engine.playerNames[(sum.finisherSeat + 2) % 4];
+            title.textContent = tr(`${winner} و${partner} كسبوا الجولة`, `${winner} and ${partner} won the round`);
+          }
         } else if (sum.finishType === 'X') {
           badge.textContent = tr('⚡ إكس (-25 نقطة)', '⚡ X (-25 points)');
           badge.className = 'inline-block px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-400 text-stone-950 mb-0.5';
@@ -4432,7 +4452,8 @@
         if (rank) order.sort((a, b) => rank[a].place - rank[b].place);
         for (const p of order) {
           const isBalaa = sum.matchOver && sum.balaaSeat === p;
-          const isWinner = rank ? rank[p].place === 1 : sum.finisherSeat === p;
+          const isWinner = rank ? rank[p].place === 1 : sum.finisherSeat === p ||
+            (engine.usesPartners && sum.finisherSeat !== null && p === (sum.finisherSeat + 2) % 4);
           const delta = sum.roundDeltas[p];
           const tilesHTML = sum.hands[p].length > 0
             ? sum.hands[p].map(t => createTileHTML(t, { orientation: 'vertical', halfSize: 14 })).join('')
@@ -4444,7 +4465,7 @@
           row.dataset.balaa = String(isBalaa);
 
           row.innerHTML = `
-            <div class="min-w-0"><strong>${playerDisplay(p, engine.playerNames[p])}</strong><small data-result-seat="${p}" class="hidden block text-amber-200/75"></small></div>
+            <div class="min-w-0"><strong>${classicTeamLabel(p)}${playerDisplay(p, engine.playerNames[p])}</strong><small data-result-seat="${p}" class="hidden block text-amber-200/75"></small></div>
             <div class="club-result-tiles" dir="ltr" aria-label="الكروت المتبقية">${tilesHTML}</div>
             <bdi class="club-result-number" title="نقاط الجولة">${delta > 0 ? '+' + delta : delta}</bdi>
             <bdi class="club-result-number" title="الإجمالي">${sum.cumulativeScores[p]}</bdi>
@@ -4598,6 +4619,46 @@
         renderSpectatorHands();
         updateDecisionBar();
         updateStatusHeader();
+      }
+
+      function classicTeamLabel(seat) {
+        return engine.usesPartners ? `<span class="text-sky-200">${tr('ف', 'T')}${seat % 2 + 1} · </span>` : '';
+      }
+
+      let classicVoteClock;
+      function renderClassicVote(vote) {
+        clearInterval(classicVoteClock);
+        const dialog = document.getElementById('classic-vote');
+        if (!vote) {
+          if (dialog.open) dialog.close();
+          return;
+        }
+        const status = document.getElementById('classic-vote-status');
+        const buttons = ['individual', 'pairs'].map(choice => document.getElementById('classic-vote-' + choice));
+        document.getElementById('classic-vote-title').textContent = tr('نحسب العشرة إزاي؟', 'Choose match scoring');
+        document.getElementById('classic-vote-rules').textContent = tr('في الزوجي كل اتنين قدام بعض فريق. لو الأصوات اتعادلت، صوت منشئ الغرفة يرجّح الاختيار.', 'In pairs, opposite seats form a team. The room creator breaks a tied vote.');
+        document.getElementById('classic-vote-leave').textContent = tr('خروج', 'Leave');
+        buttons[0].textContent = tr('فردي · كل واحد لوحده', 'Individual · play alone');
+        buttons[1].textContent = tr('زوجي · كل اتنين فريق', 'Pairs · play as teams');
+        buttons.forEach(button => button.setAttribute('aria-pressed', String(button.id === 'classic-vote-' + vote.choice)));
+        const update = () => {
+          const seconds = Math.max(0, Math.ceil((vote.endsAt - Date.now() - onlineState.resultClockOffset) / 1000));
+          status.textContent = tr(`${vote.voted}/${vote.total} صوّتوا · ${seconds} ث`, `${vote.voted}/${vote.total} voted · ${seconds}s`);
+          buttons.forEach(button => { button.disabled = !seconds || !vote.canVote || Boolean(vote.choice); });
+        };
+        update();
+        classicVoteClock = setInterval(update, 250);
+        if (!dialog.open) dialog.showModal();
+      }
+
+      async function voteClassic(choice) {
+        const vote = onlineState.roomData?.classicVote;
+        if (!vote?.canVote || vote.choice || onlineBusy) return;
+        const feedback = document.getElementById('classic-vote-feedback');
+        feedback.textContent = '';
+        if (!await onlineAction('classicVote', { voteId: vote.id, choice }) && onlineState.roomData?.classicVote?.id === vote.id) {
+          feedback.textContent = tr('تعذّر تسجيل الصوت. جرّب تاني لو لسه فيه وقت.', 'Could not record your vote. Try again if there’s time.');
+        }
       }
 
       function renderLobby(data) {
@@ -5019,6 +5080,7 @@
         createOnlineRoom,
         joinOnlineRoom,
         hostStartOnlineMatch,
+        voteClassic,
         leaveOnlineRoom,
         openHotspot: () => window.AndroidGame?.startHotspot ? window.AndroidGame.startHotspot() : roomStatus('افتح وضع هوتسبوت من تطبيق أندرويد عشان تستضيف. للدخول اطلب رابط الغرفة من صاحب الهوتسبوت.'),
         exitTable() {

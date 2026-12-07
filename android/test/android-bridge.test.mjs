@@ -70,6 +70,15 @@ test('Android host processes a two-player room through the bundled engine and SQ
     assert.ok(engineState.hands[seat].every(Boolean));
     assert.ok(engineState.hands.every((hand, index) => index === seat || hand.every(tile => tile === null)));
   }
+  const { roomCode: classic } = await room(host, '', 'create', { variant:'classic' }, 201);
+  await room(guest, classic, 'join');
+  for (const key of [host, guest]) await room(key, classic, 'lobbyReady', {ready:true});
+  const poll = await room(host, classic, 'start', {gameRevision:0});
+  assert.equal(poll.classicVote.total, 2);
+  assert.equal(poll.engineState, null);
+  await room(host, classic, 'classicVote', {voteId:poll.classicVote.id, choice:'pairs'});
+  const started = await room(guest, classic, 'classicVote', {voteId:poll.classicVote.id, choice:'individual'});
+  assert.equal(started.engineState.classicScoring, 'pairs');
 });
 
 test('Android client sends room requests through the native transport and handles an unchanged room', async () => {

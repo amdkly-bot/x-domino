@@ -19,6 +19,7 @@ class StandardDominoEngine extends XDominoEngine {
   constructor(config) {
     super(config);
     this.variant = config.variant;
+    if (this.variant === 'classic') this.classicScoring = config.classicScoring === 'pairs' ? 'pairs' : 'individual';
     if (this.variant === 'fives') this.targetLimit = fivesMatchLimit;
   }
 
@@ -66,6 +67,10 @@ class StandardDominoEngine extends XDominoEngine {
 
   get usesFourArms() {
     return this.variant === 'fives' && this.targetLimit === fivesMatchLimit;
+  }
+
+  get usesPartners() {
+    return this.variant === 'classic' && this.classicScoring === 'pairs';
   }
 
   getAllowedArms(seat = this.currentTurn) {
@@ -170,9 +175,20 @@ class StandardDominoEngine extends XDominoEngine {
           return {ok: true};
         }
         const pips = this.hands.map(XDominoEngine.handPoints);
-        const best = Math.min(...pips);
-        const winners = pips.flatMap((points, index) => points === best ? [index] : []);
-        const winner = !this.usesFourArms && winners.length === 1 ? winners[0] : null;
+        let winner = null;
+        if (this.usesPartners) {
+          const even = pips[0] + pips[2];
+          const odd = pips[1] + pips[3];
+          if (even !== odd) {
+            const team = even < odd ? 0 : 1;
+            const partner = team + 2;
+            winner = pips[team] <= pips[partner] ? team : partner;
+          }
+        } else if (!this.usesFourArms) {
+          const best = Math.min(...pips);
+          const winners = pips.flatMap((points, index) => points === best ? [index] : []);
+          if (winners.length === 1) winner = winners[0];
+        }
         this.finishRound(winner, 'BLOCK', winner !== null);
       }
     }
@@ -196,7 +212,12 @@ class StandardDominoEngine extends XDominoEngine {
   }
 
   finishRound(winner, finishType, bonus) {
-    if (this.usesFourArms && finishType === 'DOMINO' && bonus) {
+    if (this.usesPartners && bonus && winner !== null) {
+      const opponent = (winner + 1) % 2;
+      const points = XDominoEngine.handPoints(this.hands[opponent]) + XDominoEngine.handPoints(this.hands[opponent + 2]);
+      this.award(winner, points);
+      this.award((winner + 2) % 4, points);
+    } else if (this.usesFourArms && finishType === 'DOMINO' && bonus) {
       this.hands.forEach((hand, seat) => {
         const penalty = Math.floor(XDominoEngine.handPoints(hand) / 5);
         if (seat !== winner && penalty) this.award(seat, -penalty);
@@ -210,7 +231,9 @@ class StandardDominoEngine extends XDominoEngine {
     if (this.variant === 'classic' || (this.usesFourArms && finishType === 'DOMINO')) this.openingPriorityPlayer = winner;
     const top = Math.max(...this.scores);
     const reachedLimit = top >= this.targetLimit && (!this.usesFourArms || finishType === 'DOMINO');
-    this.matchOver = reachedLimit && this.scores.filter(points => points === top).length === 1;
+    this.matchOver = reachedLimit && (this.usesPartners
+      ? this.scores[0] !== this.scores[1]
+      : this.scores.filter(points => points === top).length === 1);
     this.turnState = 'ROUND_OVER';
     this.roundSummary = {
       finishType, finisherSeat: winner, roundNumber: this.roundNumber, hands: this.hands,
