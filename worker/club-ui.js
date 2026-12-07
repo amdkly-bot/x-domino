@@ -689,6 +689,7 @@
         const panel = document.getElementById('moment-clip');
         if (panel.hidden) return;
         panel.hidden = true;
+        document.getElementById('moment-enable-audio').hidden = true;
         const video = document.getElementById('moment-video');
         if (video.hasAttribute('src')) {
           video.onended = null;
@@ -702,6 +703,20 @@
           senderEl.textContent = '';
           senderEl.hidden = true;
         }
+      }
+
+      function enableMomentAudio() {
+        const video = document.getElementById('moment-video');
+        const effects = CafeAudio.get('effects');
+        if (effects.muted || !effects.volume) return;
+        video.volume = effects.volume;
+        video.muted = false;
+        const sequence = momentSequence;
+        void video.play().then(() => {
+          if (sequence === momentSequence) document.getElementById('moment-enable-audio').hidden = true;
+        }).catch(() => {
+          if (sequence === momentSequence) video.muted = true;
+        });
       }
 
       function showMomentClip(kind, text, sender = '') {
@@ -720,7 +735,12 @@
         panel.dataset.kind = 'clip';
         panel.hidden = false;
         const finish = () => { if (momentSequence === sequence) stopMomentClip(); };
-        video.muted = true;
+        const effects = CafeAudio.get('effects');
+        const withAudio = kind === 'laugh' && !effects.muted && effects.volume > 0;
+        const soundButton = document.getElementById('moment-enable-audio');
+        soundButton.textContent = tr('تشغيل الصوت', 'Play sound');
+        video.volume = effects.volume;
+        video.muted = !withAudio;
         video.playsInline = true;
         video.loop = false;
         video.src = momentClips[kind];
@@ -728,7 +748,15 @@
         momentTimer = setTimeout(finish, 15000);
         void (async () => {
           try {
-            await video.play();
+            try {
+              await video.play();
+            } catch (error) {
+              if (sequence !== momentSequence) return;
+              if (!withAudio || error.name !== 'NotAllowedError') throw error;
+              video.muted = true;
+              await video.play();
+              if (sequence === momentSequence) soundButton.hidden = false;
+            }
             if (sequence !== momentSequence) return;
             clearTimeout(momentTimer);
             const duration = Number.isFinite(video.duration) ? video.duration : 10;

@@ -642,10 +642,11 @@
     </footer>
   </div>
 
-  <aside id="moment-clip" class="moment-clip" data-kind="clip" hidden role="button" tabindex="0" onclick="UI.dismissMomentClip()" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); UI.dismissMomentClip(); }" title="اضغط للإخفاء" data-i18n-title="momentDismissTitle">
+  <aside id="moment-clip" class="moment-clip" data-kind="clip" hidden tabindex="0" onclick="UI.dismissMomentClip()" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); UI.dismissMomentClip(); }" title="اضغط للإخفاء" data-i18n-title="momentDismissTitle">
     <video id="moment-video" muted playsinline preload="none" disablepictureinpicture></video>
     <div id="moment-meme"></div>
     <p id="moment-sender" class="moment-sender" hidden></p>
+    <button id="moment-enable-audio" type="button" class="secondary-action" hidden onclick="event.stopPropagation(); UI.enableMomentAudio()" onkeydown="event.stopPropagation()">تشغيل الصوت</button>
     <p id="moment-caption"></p>
   </aside>
   <div id="cafe-surfaces">
@@ -4884,6 +4885,7 @@
 
       return {
         cafeShop, cafeSoundMenu, openPerformanceReport, dismissMomentClip: stopMomentClip,
+        enableMomentAudio,
         setSiteLanguage, toggleSiteLanguage, selectClubSection, refreshClubLobby, claimDailyChallenge,
         joinPublicLobbyRoom, quickJoinByCode, togglePresenceMode, chooseLobbySeat,
         computeOrientedVisualTile,
