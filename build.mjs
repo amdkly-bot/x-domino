@@ -37,6 +37,7 @@ for (const name of ['cafe', 'navy', 'captain', 'beats', 'afandi', 'uncle', 'layl
   const bytes = await readFile(new URL('./worker/media/cafe/' + name + '.jpg', import.meta.url));
   cafeArt[name] = hashedAsset(name + '.jpg', 'image/jpeg', bytes);
 }
+cafeArt.interior = hashedAsset('cafe-interior.svg', 'image/svg+xml', await cafeSource('media/cafe/cafe.svg'));
 const cafeCatalog = await cafeSource('cafe-catalog.js');
 const cafeView = await cafeSource('table-view.js');
 const audio = await cafeSource('audio-manager.js');

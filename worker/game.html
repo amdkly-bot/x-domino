@@ -558,43 +558,17 @@
       <div id="seat-top" class="hidden z-20 mb-1 shrink-0"></div>
 
       <!-- Middle Row: Left Seat + Maximized Wooden Table + Right Seat -->
-      <div dir="ltr" class="flex-1 w-full flex items-center justify-center gap-1 sm:gap-2 min-h-0">
+      <div id="table-row" dir="ltr" class="flex-1 w-full flex items-center justify-center gap-1 sm:gap-2 min-h-0">
         <!-- Left Opponent Seat -->
         <div id="seat-left" dir="auto" class="hidden z-20 shrink-0"></div>
 
         <!-- Wooden Cafe Table -->
         <div id="wooden-table" class="wood-frame flex-1 h-full max-w-[1160px] rounded-[20px] sm:rounded-[28px] p-1.5 sm:p-2.5 relative flex items-center justify-center min-w-0">
 
-          <!-- Cafe Drink Prop: Tea Glass (Top-Right Rim) -->
-          <div style="right: 7%" class="pointer-events-none absolute top-0.5 z-20 opacity-85 hidden sm:flex flex-col items-center">
-            <div class="flex gap-1 mb-0.5">
-              <span class="steam-line w-0.5 h-2 bg-white/50 rounded-full"></span>
-              <span class="steam-line w-0.5 h-2.5 bg-white/40 rounded-full" style="animation-delay:0.7s"></span>
-            </div>
-            <div class="w-4 h-5 rounded-b-md border border-white/50 bg-gradient-to-b from-amber-200/20 via-amber-700/80 to-amber-950 relative overflow-hidden">
-              <div class="w-full h-1.5 bg-emerald-500/60 absolute bottom-0"></div>
-            </div>
-            <div class="w-6 h-1 rounded-full bg-stone-200/80 -mt-0.5"></div>
+          <div class="table-cabinet" aria-hidden="true">
+            <div class="table-cabinet-felt"></div>
           </div>
-
-          <!-- Cafe Drink Prop: Turkish Coffee Cup (Bottom-Left Rim) -->
-          <div style="left: 7%" class="pointer-events-none absolute bottom-0.5 z-20 opacity-85 hidden sm:flex flex-col items-center">
-            <div class="w-4 h-3.5 rounded-b-lg bg-amber-100 border border-amber-400 relative">
-              <div class="w-1.5 h-2 border-2 border-amber-100 rounded-r-full absolute -right-1.5 top-0.5"></div>
-            </div>
-            <div class="w-6 h-1 rounded-full bg-amber-300/90 -mt-0.5"></div>
-          </div>
-
-          <!-- Green Felt Play Area -->
-          <div id="felt-board" class="felt-surface w-full h-full rounded-[14px] sm:rounded-[20px]">
-            <!-- Subtle Watermark -->
-            <div class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.07]">
-              <div class="text-center">
-                <div class="text-2xl sm:text-4xl font-black tracking-widest text-white">X DOMINO</div>
-                <div class="text-xs sm:text-base font-bold text-amber-200"><span data-i18n="gameName">إكس دومينو</span></div>
-              </div>
-            </div>
-
+          <div id="felt-board" class="felt-surface w-full h-full">
             <!-- Played Tiles Layer -->
             <div id="board-tiles-layer" dir="ltr" class="absolute inset-0"></div>
 
@@ -4909,6 +4883,7 @@
         });
         cafeBindOrientation();
         document.documentElement.style.setProperty("--cafe-art", "url("+cafeArt.cafe+")");
+        document.documentElement.style.setProperty("--cafe-interior-art", "url("+cafeArt.interior+")");
         document.addEventListener('click', event => {
           const face = event.target.closest('[data-clock-seat]');
           if (!face || !engine) return;

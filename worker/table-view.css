@@ -22,6 +22,11 @@ html[data-cafe-theme="navy"] body.cafe-room {
     #0a1526 var(--navy-art) center / cover no-repeat;
 }
 
+html:not([data-cafe-theme="navy"]) body.cafe-room.at-table {
+  background: linear-gradient(180deg, #24100340, #14090880 53%, #0e0806f2),
+    #251307 var(--cafe-interior-art) center 36% / cover no-repeat;
+}
+
 body.at-table {
   --hud-bg: rgba(24, 15, 9, 0.72);
   --hud-border: rgba(214, 162, 84, 0.34);
@@ -63,8 +68,6 @@ body.at-table #app {
 
 body.at-table #app > header {
   background: var(--hud-bg);
-  -webkit-backdrop-filter: blur(12px) saturate(130%);
-  backdrop-filter: blur(12px) saturate(130%);
   border-bottom: 1px solid var(--hud-border);
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.38);
   padding-top: max(4px, env(safe-area-inset-top));
@@ -73,8 +76,6 @@ body.at-table #app > header {
 
 body.at-table #app > footer {
   background: linear-gradient(180deg, rgba(16, 10, 6, 0.56), rgba(12, 8, 5, 0.92));
-  -webkit-backdrop-filter: blur(12px) saturate(130%);
-  backdrop-filter: blur(12px) saturate(130%);
   border-top: 1px solid var(--hud-border);
   box-shadow: 0 -6px 22px rgba(0, 0, 0, 0.45);
   padding-bottom: max(5px, env(safe-area-inset-bottom));
@@ -198,83 +199,108 @@ body.at-table #app > header button:active {
   min-height: 0;
 }
 
-/* The cabinet, rim and baize are paint layers. The playfield keeps its original box. */
+/* The camera is painted around an untransformed, rectangular input plane. */
+body.at-table #arena {
+  --seat-gutter: clamp(50px, 8vw, 84px);
+  --cabinet-wing: var(--seat-gutter);
+  --cabinet-depth: clamp(24px, 7dvh, 65px);
+  --wood-grain: repeating-linear-gradient(176deg, #ffd29c0b 0 1px, transparent 2px 8px, #170a0824 9px 10px, transparent 11px 19px);
+  padding: 0 7px;
+}
+
+body.at-table #table-row {
+  display: grid;
+  grid-template-columns: var(--seat-gutter) minmax(0, 1fr) var(--seat-gutter);
+  align-items: stretch;
+  gap: 0;
+}
+
 body.at-table #wooden-table {
-  --table-taper: clamp(8px, 3.3vw, 42px);
-  --table-apron: clamp(18px, 4dvh, 34px);
-  --rim-light: #edbd78;
-  --rim-dark: #592a13;
-  --rim-front-top: #a36a39;
-  --rim-front-mid: #794823;
-  --rim-front-deep: #35190d;
-  position: relative;
+  --rim-light: #e6a66b;
+  --rim-dark: #71371f;
+  --rim-front-top: #a45c32;
+  --rim-front-mid: #6d321b;
+  --rim-front-deep: #33170f;
   isolation: isolate;
   max-width: none;
-  border: 1.5px solid transparent;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 8px 0 9px;
   background: none;
   box-shadow: none;
 }
 
-body.at-table #wooden-table::before,
-body.at-table #wooden-table::after,
-body.at-table #felt-board::after {
-  content: "";
+body.at-table #table-row > :is(#seat-left, #seat-right) {
+  position: relative;
+  z-index: 2;
+  width: min(94%, 68px);
+  justify-self: center;
+  align-self: start;
+  margin-top: clamp(36px, 16dvh, 145px);
+}
+
+.table-cabinet,
+.table-cabinet::before,
+.table-cabinet::after,
+.table-cabinet-felt {
   position: absolute;
   pointer-events: none;
 }
 
-body.at-table #wooden-table::before {
-  inset: 0 0 calc(var(--table-apron) * .63);
+.table-cabinet {
+  inset: 0 calc(-1 * var(--cabinet-wing)) 0;
   z-index: -1;
-  clip-path: polygon(
-    calc(var(--table-taper) + 12px) 0, calc(100% - var(--table-taper) - 12px) 0,
-    calc(100% - var(--table-taper)) 8px, 100% calc(100% - 10px),
-    calc(100% - 11px) 100%, 11px 100%, 0 calc(100% - 10px), var(--table-taper) 8px
-  );
-  background:
-    linear-gradient(180deg, var(--rim-light), var(--rim-dark) 17px, var(--rim-dark) calc(100% - 12px), var(--rim-light)),
-    var(--rim-dark);
 }
 
-/* Solid front apron with an inlay and chamfered lower corners. */
-body.at-table #wooden-table::after {
-  inset: auto 0 -2px;
-  height: var(--table-apron);
-  z-index: -2;
-  clip-path: polygon(0 0, 100% 0, calc(100% - 2px) 70%, calc(100% - 14px) 100%, 14px 100%, 2px 70%);
+.table-cabinet::before {
+  content: "";
+  inset: 0;
+  clip-path: polygon(
+    calc(var(--cabinet-wing) + 4px) 0, calc(100% - var(--cabinet-wing) - 4px) 0,
+    calc(100% - var(--cabinet-wing) + 3px) 2%, 100% 96%,
+    calc(100% - 8px) 100%, 8px 100%, 0 96%, calc(var(--cabinet-wing) - 3px) 2%
+  );
+  background: var(--wood-grain),
+    linear-gradient(177deg, var(--rim-light), var(--rim-dark) 9%, var(--rim-dark) 92%, var(--rim-front-top));
+}
+
+.table-cabinet-felt {
+  inset: 5px 0 8px;
+  clip-path: polygon(
+    calc(var(--cabinet-wing) + 13px) 0, calc(100% - var(--cabinet-wing) - 13px) 0,
+    calc(100% - 13px) 98%, calc(100% - 23px) 100%,
+    23px 100%, 13px 98%
+  );
   background:
-    linear-gradient(180deg, transparent 36%, var(--rim-light) 39%, transparent 47%, transparent 78%, var(--rim-front-deep) 84%),
-    repeating-linear-gradient(96deg, #ffdb9914 0 1px, transparent 2px 11px, #17070028 12px 14px, transparent 15px 32px),
-    linear-gradient(180deg, var(--rim-front-top), var(--rim-front-mid) 55%, var(--rim-front-deep));
+    repeating-linear-gradient(29deg, #d4efcf07 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at 50% 90%, var(--felt-light), var(--felt-middle) 58%, var(--felt-dark));
+  box-shadow: inset 0 0 24px #030b09b3;
+}
+
+.table-cabinet::after {
+  content: "";
+  inset: auto 0 calc(-1 * var(--cabinet-depth) + 2px);
+  height: var(--cabinet-depth);
+  clip-path: polygon(0 0, 100% 0, 98% 78%, 96% 100%, 4% 100%, 2% 78%);
+  background: var(--wood-grain),
+    linear-gradient(var(--rim-light) 0 2px, var(--rim-front-top) 3px 20%, var(--rim-front-mid) 25% 66%, var(--rim-front-deep) 94%);
 }
 
 body.at-table #felt-board {
-  position: relative;
   isolation: isolate;
-  border: 1.5px solid transparent;
+  overflow: visible;
+  border: 0;
   background: none;
   box-shadow: none;
 }
 
-body.at-table #felt-board::after {
-  inset: 0 0 calc(var(--table-apron) * .67);
-  z-index: -1;
-  clip-path: polygon(
-    calc(var(--table-taper) + 8px) 0, calc(100% - var(--table-taper) - 8px) 0,
-    calc(100% - var(--table-taper)) 5px, 100% calc(100% - 9px),
-    calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 9px), var(--table-taper) 5px
-  );
-  background:
-    repeating-linear-gradient(28deg, #f4ffec08 0 1px, transparent 1px 4px),
-    repeating-linear-gradient(118deg, #03120e0d 0 1px, transparent 1px 4px),
-    radial-gradient(ellipse at 47% 38%, var(--felt-light), var(--felt-middle) 59%, var(--felt-dark));
-  box-shadow: inset 0 0 20px #03100c9e, inset 0 -2px #080d079c;
-}
+body.at-table #felt-board::after { content: none; }
 
-html:not([data-cafe-theme="navy"]):is([data-table-color="green"], :not([data-table-color])) body.at-table #felt-board {
-  --felt-light: #2b8364;
-  --felt-middle: #195e48;
-  --felt-dark: #09352a;
+html:not([data-cafe-theme="navy"]):is([data-table-color="green"], :not([data-table-color])) body.at-table #wooden-table {
+  --felt-light: #456144;
+  --felt-middle: #253f30;
+  --felt-dark: #14251d;
 }
 
 html[data-cafe-theme="navy"] body.at-table #wooden-table {
@@ -285,22 +311,15 @@ html[data-cafe-theme="navy"] body.at-table #wooden-table {
   --rim-front-deep: #0a1926;
 }
 
-html[data-cafe-theme="navy"]:is([data-table-color="green"], :not([data-table-color])) body.at-table #felt-board {
+html[data-cafe-theme="navy"]:is([data-table-color="green"], :not([data-table-color])) body.at-table #wooden-table {
   --felt-light: #158276;
   --felt-middle: #0d5652;
   --felt-dark: #062b30;
 }
 
-@media (max-width: 570px), (max-height: 520px) {
-  body.at-table #wooden-table {
-    --table-taper: clamp(6px, 2.2vw, 17px);
-    --table-apron: 24px;
-  }
-}
-
 .at-table #board-tiles-layer,
 .at-table #board-targets-layer {
-  inset: 4% 3%;
+  inset: 2% 2.5%;
 }
 
 #board-targets-layer { pointer-events: none; }
@@ -521,7 +540,7 @@ body.at-table #board-tiles-layer .domino-tile.last-played {
 
 @media (prefers-reduced-motion: no-preference) {
   body.at-table #player-hand-container .domino-tile.playable:not(.selected) {
-    animation: playableBreath 2.2s ease-in-out infinite;
+    animation: none;
   }
   body.at-table #board-tiles-layer .tile-just-placed {
     animation: tileLandPop 0.26s cubic-bezier(0.22, 1.28, 0.36, 1) both;
@@ -571,8 +590,6 @@ body.at-table .drag-floating-ghost {
 
 body.at-table .compact-seat-badge {
   background: var(--seat-panel);
-  -webkit-backdrop-filter: blur(12px) saturate(135%);
-  backdrop-filter: blur(12px) saturate(135%);
   border: 1.5px solid var(--seat-rim);
   border-radius: 14px;
   box-shadow:
@@ -811,29 +828,60 @@ html[data-cafe-theme="navy"] .cafe-bubble::before {
 
 /* ---------- 7. Hand Strip, Touch & Responsive Mobile Layout ---------- */
 
-.at-table #app > footer:has(#player-hand-strip:not(.hidden)) {
-  display: grid;
-  direction: ltr;
-  grid-template-columns: minmax(112px, 25%) minmax(0, 1fr);
+body.at-table #app > footer:has(#player-hand-strip:not(.hidden)) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  padding: 3px max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
-  gap: 6px;
+  gap: 0;
+  padding: 0 max(7px, env(safe-area-inset-right)) max(2px, env(safe-area-inset-bottom)) max(7px, env(safe-area-inset-left));
+  border: 0;
+  background:
+    repeating-linear-gradient(175deg, #dab78613 0 1px, transparent 2px 7px, #120a0740 8px 10px, transparent 11px 17px),
+    linear-gradient(180deg, #88472b 0, #63321d 18%, #371d14 82%, #1c100c);
+  box-shadow: inset 0 2px #c18556, inset 0 5px #b173434d;
 }
 
-.at-table #app > footer > div:first-child {
-  flex-wrap: wrap;
+html[data-cafe-theme="navy"] body.at-table #app > footer:has(#player-hand-strip:not(.hidden)) {
+  background: linear-gradient(180deg, #315267, #152532 34%, #0b131e);
+  box-shadow: inset 0 2px #62b8cb;
+}
+
+body.at-table #app > footer:has(#player-hand-strip:not(.hidden)) > div:first-child {
+  order: 1;
   justify-content: center;
+  flex-wrap: nowrap;
+  gap: 7px;
+  padding: 1px 0;
 }
 
 .at-table #player-hand-strip {
-  grid-column: 2;
-  grid-row: 1;
-  max-width: none;
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 620px);
+  gap: 3px;
+}
+
+.at-table #player-hand-strip::before {
+  content: "";
+  position: absolute;
+  inset: 47% 25px 1px;
+  z-index: -1;
+  border: 1px solid #c48c57;
+  border-radius: 9px 9px 4px 4px;
+  background: linear-gradient(180deg, #c48b50 0 2px, #61351f 3px 62%, #bb7743 65%, #402218 94%);
+  box-shadow: 0 3px 4px #100703b3;
+  pointer-events: none;
+}
+
+html[data-cafe-theme="navy"] .at-table #player-hand-strip::before {
+  border-color: #5b94a5;
+  background: linear-gradient(180deg, #78b0ba 0 2px, #203c4a 3px 62%, #507689 65%, #182932 94%);
 }
 
 .at-table #player-hand-container {
   min-height: 0;
-  padding: 5px 6px;
+  padding: 4px 5px 7px;
 }
 
 .at-table #player-hand-container > div:first-child { margin-left: auto; }
@@ -929,25 +977,6 @@ html[data-cafe-theme="navy"] .cafe-bubble::before {
     min-height: 44px;
     padding-block: 2px;
   }
-  body.at-table #wooden-table {
-    padding: 4px 7px;
-  }
-}
-
-@container (max-height: 520px) and (min-aspect-ratio: 1/1) {
-  .at-table #app > footer:has(#player-hand-strip:not(.hidden)) {
-    grid-template-columns: minmax(170px, 26%) minmax(0, 1fr);
-    padding-block: 1px;
-  }
-  .at-table #app > footer > div:first-child {
-    flex-wrap: nowrap;
-    gap: 4px;
-    padding-inline: 0;
-  }
-  #app header :is(#btn-menu, #btn-table-exit) {
-    min-height: 26px;
-    padding-block: 1px;
-  }
 }
 
 /* Mobile Portrait: balanced centered table, clean non-overlapping seats, effortless drag */
@@ -981,20 +1010,8 @@ html[data-cafe-theme="navy"] .cafe-bubble::before {
     width: 60px;
     padding-inline: 3px;
   }
-  .at-table #app > footer:has(#player-hand-strip:not(.hidden)) {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    padding-top: 4px;
-  }
-  .at-table #app > footer > div:first-child {
-    justify-content: space-between;
-  }
-  .at-table #player-hand-container {
-    min-height: 80px;
-    padding-top: 12px;
-    padding-bottom: 5px;
-  }
+  body.at-table #arena { --seat-gutter: clamp(40px, 12vw, 60px); --cabinet-wing: clamp(18px, 7vw, 32px); --cabinet-depth: 22px; }
+  .at-table #player-hand-container { padding-block: 7px 9px; }
 }
 
 /* ---------- 8. Modals, Shop, Chat Drawer, Result Modal & Club Home ---------- */
@@ -1062,3 +1079,16 @@ body #cafe-dialog.social-popover[data-position="top"] { margin-top: 8px; }
 
 #table-exit-dialog .exit-choices { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 #table-exit-dialog .table-exit { background: #a51f32; color: white; padding: 8px 14px; border-radius: 10px; }
+
+
+body.at-table #table-row > :is(#seat-left, #seat-right).compact-seat-badge {
+  background: var(--seat-panel);
+  padding-block: 4px;
+}
+
+body.at-table .compact-seat-badge.active-turn {
+  box-shadow: 0 0 0 1px var(--turn-ring), 0 0 9px var(--turn-shadow);
+}
+
+body.at-table #local-seat-badge .compact-seat-badge { padding-block: 1px; }
+.at-table #player-hand-strip > button { height: clamp(26px, 8dvh, 44px); }
