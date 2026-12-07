@@ -530,7 +530,16 @@ function installBoardCredit() {
       const bubble=document.createElement('span');
       bubble.className='played-by-bubble';
       bubble.textContent=name;
-      tile.append(bubble);
+      // Anchor to the tile from the board's stacking context, above tile effects.
+      board.append(bubble);
+      const field = board.getBoundingClientRect();
+      const card = tile.getBoundingClientRect();
+      const gap = 6;
+      const left = card.left - field.left - board.clientLeft + (card.width - bubble.offsetWidth) / 2;
+      const above = card.top - field.top - board.clientTop - bubble.offsetHeight - gap;
+      const top = above >= gap ? above : card.bottom - field.top - board.clientTop + gap;
+      bubble.style.left = Math.max(gap, Math.min(left, board.clientWidth - bubble.offsetWidth - gap)) + 'px';
+      bubble.style.top = Math.max(gap, Math.min(top, board.clientHeight - bubble.offsetHeight - gap)) + 'px';
       tip=bubble;
       setTimeout(()=>bubble.remove(),2200);
     },500);
