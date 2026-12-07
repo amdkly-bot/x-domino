@@ -167,6 +167,9 @@ async function scriptAsset(env) {
 }
 
 test('small move deltas reconstruct the board and carry only recipient-authorized hands', async t => {
+  // Use a deal with a playable next seat so this test isolates the opening move delta.
+  let seed = 345678;
+  t.mock.method(Math, 'random', () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296));
   const { client, env } = fixture(t);
   const { path, shooter, other, shot, move, watchKey } = await playingRoom(client);
   const spectate = client();

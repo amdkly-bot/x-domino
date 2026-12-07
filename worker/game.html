@@ -576,6 +576,7 @@
             <div id="board-targets-layer" dir="ltr" class="absolute inset-0"></div>
 
             <p id="move-caption" role="status" class="hidden pointer-events-none absolute left-1/2 top-9 z-30 -translate-x-1/2 whitespace-nowrap rounded-full border border-amber-400/80 bg-stone-950/95 px-2.5 py-1 text-xs font-bold text-amber-100"></p>
+            <p id="move-points-callout" hidden role="status"></p>
             <!-- Action Toast / Floating Event Banner -->
             <div id="board-toast" class="pointer-events-none opacity-0 transition-opacity duration-200 absolute top-2 left-1/2 -translate-x-1/2 z-30 bg-stone-950/95 border border-amber-400/70 text-amber-200 px-3.5 py-1 rounded-full text-xs font-bold shadow-xl whitespace-nowrap">
             </div>
@@ -909,11 +910,12 @@
         <div data-setup="quick private solo settings" class="grid grid-cols-2 gap-2.5">
           <div class="bg-stone-950/80 border border-amber-800/50 rounded-2xl p-2.5">
             <p id="limit-setting-label" class="text-sm font-bold text-amber-300 mb-1" data-i18n="limitSettingLabel">حد نهاية المباراة</p>
-            <div class="grid grid-cols-3 gap-1.5" role="group" aria-labelledby="limit-setting-label">
+            <div id="match-limit-options" class="grid grid-cols-3 gap-1.5" role="group" aria-labelledby="limit-setting-label">
               <button type="button" data-limit="all" aria-pressed="true" onclick="UI.selectSetting('targetLimit', 'all')" data-i18n="allOption" class="setting-control py-1.5 rounded-xl text-xs font-extrabold">الكل</button>
               <button type="button" data-limit="101" aria-pressed="false" onclick="UI.selectSetting('targetLimit', 101)" class="setting-control py-1.5 rounded-xl text-xs font-extrabold">101</button>
               <button type="button" data-limit="151" aria-pressed="false" onclick="UI.selectSetting('targetLimit', 151)" class="setting-control py-1.5 rounded-xl text-xs font-extrabold">151</button>
             </div>
+            <p id="fives-match-limit" hidden class="text-sm font-bold text-amber-100">51</p>
           </div>
 
           <div class="rounded-2xl border border-amber-800/50 bg-stone-950/80 p-2.5">
@@ -923,6 +925,8 @@
               <button type="button" data-seconds="15" aria-pressed="false" onclick="UI.selectSetting('turnSeconds', 15)" data-i18n="sec15" class="setting-control py-1.5 rounded-xl text-xs font-extrabold">١٥ ث</button>
               <button type="button" data-seconds="20" aria-pressed="false" onclick="UI.selectSetting('turnSeconds', 20)" data-i18n="sec20" class="setting-control py-1.5 rounded-xl text-xs font-extrabold">٢٠ ث</button>
               <button type="button" data-seconds="25" aria-pressed="false" onclick="UI.selectSetting('turnSeconds', 25)" data-i18n="sec25" class="setting-control py-1.5 rounded-xl text-xs font-extrabold">٢٥ ث</button>
+              <button type="button" data-seconds="30" aria-pressed="false" onclick="UI.selectSetting('turnSeconds', 30)" data-i18n="sec30" class="hidden setting-control py-1.5 rounded-xl text-xs font-extrabold">٣٠ ث</button>
+              <button type="button" data-seconds="40" aria-pressed="false" onclick="UI.selectSetting('turnSeconds', 40)" data-i18n="sec40" class="hidden setting-control py-1.5 rounded-xl text-xs font-extrabold">٤٠ ث</button>
             </div>
           </div>
         </div>
@@ -2139,6 +2143,7 @@
     const defaultTurnSeconds = 20;
     const matchLimits = [101, 151];
     const matchDurations = [15, 20, 25];
+    const fivesDurations = [20, 30, 40];
 
     function resolveMatchSetting(value, options, fallback) {
       if (value === 'all') return options[Math.floor(Math.random() * options.length)];
@@ -2148,7 +2153,12 @@
     const botDelayMs = 2000;
 
     function matchTurnSeconds(value) {
-      return [10, 15, 20, 25].includes(value) ? value : defaultTurnSeconds;
+      return [10, 15, 20, 25, 30, 40].includes(value) ? value : defaultTurnSeconds;
+    }
+
+    function resolveRoomTurnSeconds(value, variant) {
+      if (variant === 'fives') return fivesDurations.includes(value) ? value : defaultTurnSeconds;
+      return resolveMatchSetting(value, matchDurations, defaultTurnSeconds);
     }
 
     function finishWithX(hand, tileId) {
@@ -3153,7 +3163,7 @@
             charId: config.selectedCharId,
             variant: selectedVariant || 'x',
             targetLimit: config.targetLimit,
-            turnSeconds: config.turnSeconds,
+            turnSeconds: configuredTurnSeconds(selectedVariant),
             ...roomOptions()
           });
           if (data.pending) beginJoinWait(code);
@@ -3571,7 +3581,7 @@
         if (boardPreview?.key !== tileKey) {
           const tiles = document.createDocumentFragment();
           const standard = engine.variant === 'classic' || engine.variant === 'fives';
-          const visualArms = standard ? {left: engine.board.arms.left, right: engine.board.arms.right}
+          const visualArms = standard ? (engine.usesFourArms ? engine.board.arms : {left: engine.board.arms.left, right: engine.board.arms.right})
             : Object.fromEntries(Object.entries(engine.board.arms).map(([dir,value]) => [cafeArm(dir,viewer),value]));
           const horizontalCenter = standard && center.tile.a !== center.tile.b;
           const layout = layoutBoard(visualArms, boardW, boardH, preferredSize, horizontalCenter);
@@ -4187,8 +4197,12 @@
         }
 
         const activeName = engine.playerNames[engine.currentTurn];
-        if (engine.turnState === 'OPENING' && engine.variant) {
-          statusText.textContent = myTurn ? tr('دورك تفتتح', 'Your turn to open') : tr('افتتاح ' + activeName, activeName + ' opens');
+        if (engine.usesFourArms && engine.board.center && Object.values(engine.board.arms).some(arm => !arm.tiles.length) && myTurn) {
+          statusText.textContent = tr('اقفل على طرف فاضي', 'Open an unused arm');
+        } else if (engine.turnState === 'OPENING' && engine.variant) {
+          statusText.textContent = myTurn
+            ? (engine.usesFourArms ? tr('دورك تفتتح ببفّة', 'Open with a double') : tr('دورك تفتتح', 'Your turn to open'))
+            : tr('افتتاح ' + activeName, activeName + ' opens');
         } else if (engine.turnState === 'OPENING') {
           statusText.textContent = myTurn
             ? (engine.mustOpenWithDash ? tr('دورك: افتتح بالدش (6/6)', 'Your turn: Open with 6/6') : tr('دورك: افتتح بأي بفة غير البلاطة', 'Your turn: Open with a non-0/0 double'))
@@ -4397,8 +4411,8 @@
           tieNote.textContent = '';
         } else {
           balaaBanner.classList.add('hidden');
-          nextInfo.textContent = engine.variant ? '' : engine.openingPriorityPlayer !== null
-            ? `أولوية الجولة القادمة: ${engine.playerNames[engine.openingPriorityPlayer]}`
+          nextInfo.textContent = engine.openingPriorityPlayer !== null
+            ? tr(`أولوية الجولة القادمة: ${engine.playerNames[engine.openingPriorityPlayer]}`, `Next opener: ${engine.playerNames[engine.openingPriorityPlayer]}`)
             : tr('الجولة القادمة: صاحب الدش (6/6)', 'Next round: player with double six (6/6)');
           tieNote.textContent = sum.inTieBreaker
             ? tr('🔥 تعادل عند الحد! جولة كسر تعادل حاسمة لكل اللاعبين', '🔥 Tied at the limit! A tiebreaker round follows.')
@@ -4748,9 +4762,29 @@
         renderHeaderUser();
       }
 
+      function configuredTurnSeconds(variant) {
+        return variant === 'fives' ? (config.fivesTurnSeconds ?? defaultTurnSeconds) : config.turnSeconds;
+      }
+
+      function settingsGameVariant() {
+        return engine?.variant || onlineState.roomData?.variant || selectedVariant;
+      }
+
+      function updateTurnOptions() {
+        const variant = settingsGameVariant();
+        const fives = variant === 'fives';
+        for (const button of document.querySelectorAll('[data-seconds]')) {
+          const value = Number(button.dataset.seconds);
+          const visible = fives ? fivesDurations.includes(value) : ![30, 40].includes(value);
+          button.classList.toggle('hidden', !visible);
+          button.setAttribute('aria-pressed', String(visible && String(configuredTurnSeconds(variant)) === button.dataset.seconds));
+        }
+      }
+
       function selectSetting(key, val) {
         const field = key === 'targetLimit' ? 'limit' : 'seconds';
-        config[key] = val;
+        if (key === 'turnSeconds' && settingsGameVariant() === 'fives') config.fivesTurnSeconds = val;
+        else config[key] = val;
         clearPublicSuggestion();
         document.querySelectorAll(`[data-${field}]`).forEach(button => {
           button.setAttribute('aria-pressed', String(button.dataset[field] === String(val)));
@@ -4788,7 +4822,7 @@
         const chosen = CHARACTERS.find(c => c.id === config.selectedCharId) || CHARACTERS[0];
         const others = CHARACTERS.filter(c => cafePortraits[c.id] && c.id !== chosen.id).slice(0,3);
         seatCharacters = [chosen, ...others];
-        localTurnSeconds = resolveMatchSetting(config.turnSeconds, matchDurations, defaultTurnSeconds);
+        localTurnSeconds = resolveRoomTurnSeconds(configuredTurnSeconds(selectedVariant), selectedVariant);
 
         const names = [config.playerName, ...others.map(c => c.name)];
         engine = createDominoEngine({
@@ -4812,6 +4846,10 @@
         refreshFriendBadge();
         const modal = document.getElementById('setup-modal');
         modal.dataset.mode = mode;
+        const fives = settingsGameVariant() === 'fives';
+        updateTurnOptions();
+        document.getElementById('match-limit-options').classList.toggle('hidden', fives);
+        document.getElementById('fives-match-limit').hidden = !fives;
         for (const panel of modal.querySelectorAll('[data-setup]')) panel.hidden = !panel.dataset.setup.split(' ').includes(mode);
         if (!engine) document.getElementById('table-orientation').hidden = true;
         document.getElementById('club-setup-title').textContent = (typeof getSetupTitle === 'function' ? getSetupTitle(mode) : setupTitles[mode]);

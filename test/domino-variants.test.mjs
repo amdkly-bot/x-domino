@@ -25,26 +25,38 @@ test('Classic and All Fives deal all 28 tiles across four hands', () => {
     const opening = engine.getLegalMovesForPlayer(opener)[0];
     assert.equal(engine.playTile(opener, opening.tileId, 'top').ok, false);
     assert.equal(engine.playTile(opener, opening.tileId, 'center').ok, true);
-    assert.deepEqual([...engine.getAllowedArms()], ['left', 'right']);
+    assert.deepEqual([...engine.getAllowedArms()], variant === 'fives' ? ['left','right','top','bottom'] : ['left','right']);
   }
 });
 
-test('All Fives scores open ends immediately and a draw reveals no tile in public events', () => {
+test('All Fives locks one arm per seat, scores the fourth arm and counts a terminal double twice', () => {
   const tile = (id, a, b) => ({id, a, b});
-  const engine = createEngine({variant:'fives'});
+  const engine = createEngine({variant:'fives',targetLimit:151});
   engine.startRound();
+  assert.equal(engine.targetLimit,51);
   engine.currentTurn = 0;
-  engine.hands[0] = [tile('opening', 2, 3), tile('small', 0, 1)];
-  engine.hands[1] = [tile('held', 0, 0)];
-  engine.stock = [tile('drawn', 1, 3)];
-  assert.equal(engine.playTile(0, 'opening', 'center').ok, true);
-  assert.equal(engine.scores[0], 5);
-  assert.equal(engine.drawOrPass(1).ok, true);
-  assert.equal(engine.currentTurn, 1);
-  assert.equal(engine.stockCount, 0);
-  assert.equal(engine.hands[1].at(-1).id, 'drawn');
-  assert.equal(Object.hasOwn(engine.lastMove, 'tile'), false);
-  assert.equal(engine.drawOrPass(1).ok, false);
+  engine.hands[0] = [tile('opening',6,6),tile('south',0,6),tile('spare',0,1)];
+  engine.hands[1] = [tile('west',5,6),tile('double',5,5),tile('spare-a',2,3)];
+  engine.hands[2] = [tile('east',5,6),tile('spare-b',4,5)];
+  engine.hands[3] = [tile('north',5,6),tile('spare-c',3,3)];
+  assert.equal(engine.playTile(0,'opening','center').ok,true);
+  assert.equal(engine.playTile(1,'west','left').ok,true);
+  assert.equal(engine.playTile(2,'east','left').ok,false);
+  assert.equal(engine.playTile(2,'east','right').ok,true);
+  assert.equal(engine.playTile(3,'north','top').ok,true);
+  assert.deepEqual([...engine.scores],[0,0,0,0]);
+  assert.equal(engine.getLegalMovesForPlayer(1).length,0);
+  assert.equal(engine.playTile(0,'south','bottom').ok,true);
+  assert.equal(engine.scores[0],3);
+  assert.equal(engine.lastMove.points,3);
+  assert.equal(engine.currentTurn,1);
+  assert.equal(engine.turnState,'NORMAL');
+  assert.equal(engine.matchOver,false);
+  assert.equal(engine.playTile(1,'double','left').ok,true);
+  assert.equal(engine.scores[1],4);
+  assert.equal(engine.lastMove.points,4);
+  assert.equal(engine.currentTurn,2);
+  assert.equal(engine.matchOver,false);
 });
 
 test('room picks preserve the game type, separate quick matching, and keep the stock private', async t => {
@@ -62,8 +74,10 @@ test('room picks preserve the game type, separate quick matching, and keep the s
     };
   };
   const players = Array.from({length:4}, client);
-  const {body: room} = await players[0]('', {action:'createPublic', variant:'fives'});
+  const {body: room} = await players[0]('', {action:'createPublic', variant:'fives', targetLimit:151, turnSeconds:40});
   assert.equal(room.variant, 'fives');
+  assert.equal(room.targetLimit, 51);
+  assert.equal(room.turnSeconds, 40);
   const classic = await client()('', {action:'quickJoin', variant:'classic'});
   assert.equal(classic.body.quickJoin, 'empty');
   const path = '/' + room.roomCode;
@@ -71,6 +85,9 @@ test('room picks preserve the game type, separate quick matching, and keep the s
   for (const member of players) assert.equal((await member(path, {action:'lobbyReady', ready:true})).status, 200);
   const {body: started} = await players[0](path, {action:'start', gameRevision:0});
   assert.equal(started.engineState.variant, 'fives');
+  assert.equal(started.engineState.targetLimit, 51);
+  assert.equal(started.turnSeconds, 40);
+  assert.ok(started.timerEndsAt - started.serverNow > 39000);
   assert.equal(started.engineState.stockCount, 0);
   assert.equal(Object.hasOwn(started.engineState, 'stock'), false);
   assert.ok(started.engineState.hands[1].every(tile => tile === null));
@@ -90,7 +107,7 @@ test('four automatic players can finish a round without running out of valid act
   for (const variant of ['classic', 'fives']) {
     const engine = createEngine({variant});
     engine.startRound();
-    for (let i = 0; i < 40 && engine.turnState !== 'ROUND_OVER'; i++) {
+    for (let i = 0; i < 128 && engine.turnState !== 'ROUND_OVER'; i++) {
       assert.equal(engine.playBotAction(engine.currentTurn), true);
     }
     assert.equal(engine.turnState, 'ROUND_OVER');
@@ -109,4 +126,174 @@ test('a blocked player passes when all seven-tile hands have been dealt', () => 
   assert.equal(engine.currentTurn,1);
   assert.equal(engine.hands[0].length,1);
   assert.equal(engine.lastMove.type,'PASS');
+});
+
+test('Classic skips blocked seats and the round winner opens the next deal', () => {
+  const tile = (id, a, b) => ({id, a, b});
+  const engine = createEngine({variant:'classic'});
+  engine.startRound();
+  engine.currentTurn = 0;
+  engine.hands = [[tile('start',6,6),tile('other',1,0)], [tile('no',0,0)],
+    [tile('can-play',6,1)], [tile('no-also',2,2)]];
+  assert.equal(engine.playTile(0,'start','center').ok,true);
+  assert.equal(engine.currentTurn,2);
+  assert.equal(engine.publicEvents.at(-1).type,'PASS');
+  assert.equal(engine.lastMove.type,'PLAY');
+  assert.equal(engine.playTile(2,'can-play','right').ok,true);
+  engine.startRound();
+  assert.equal(engine.currentTurn,2);
+  engine.hands[2] = [tile('small-double',0,0),tile('large-double',4,4),tile('mixed',5,6)];
+  assert.deepEqual([...engine.getLegalMovesForPlayer(2)].map(move=>move.tileId),['small-double','large-double']);
+  engine.hands[2] = [tile('small',1,2),tile('mixed',5,6)];
+  assert.deepEqual([...engine.getLegalMovesForPlayer(2)].map(move=>move.tileId),['small','mixed']);
+});
+
+test('reaching 51 waits for a player to empty their hand before deciding the match', () => {
+  const engine = createEngine({variant:'fives'});
+  engine.startRound();
+  engine.board.center = {tile:{a:6,b:6},player:0};
+  for (const arm of Object.values(engine.board.arms)) {
+    arm.openValue = 5;
+    arm.tiles = [{isDouble:false}];
+  }
+  engine.turnState = 'NORMAL';
+  engine.currentTurn = 1;
+  engine.scores[1] = 46;
+  engine.hands[1] = [{id:'double',a:5,b:5},{id:'spare',a:0,b:1}];
+  assert.equal(engine.playTile(1,'double','left').ok,true);
+  assert.equal(engine.scores[1],51);
+  assert.equal(engine.hands[1].length,1);
+  assert.equal(engine.turnState,'NORMAL');
+  assert.equal(engine.matchOver,false);
+  assert.equal(engine.currentTurn,2);
+  engine.hands[2] = [{id:'last-five',a:0,b:5}];
+  assert.equal(engine.playTile(2,'last-five','right').ok,true);
+  assert.equal(engine.roundSummary.finisherSeat,2);
+  assert.equal(engine.matchOver,true);
+  assert.equal(engine.scores[1],51);
+});
+
+test('four fives score four points or five with a 5/5 at one of the ends', () => {
+  const engine = createEngine({variant:'fives'});
+  engine.startRound();
+  for (const arm of Object.values(engine.board.arms)) {
+    arm.openValue = 5;
+    arm.tiles = [{isDouble:false}];
+  }
+  engine.scoreOpenEnds(0);
+  assert.equal(engine.scores[0],4);
+  engine.board.arms.left.tiles[0].isDouble = true;
+  engine.scoreOpenEnds(1);
+  assert.equal(engine.scores[1],5);
+});
+
+test('All Fives deducts one point per complete five in each remaining hand', () => {
+  const engine = createEngine({variant:'fives'});
+  engine.startRound();
+  engine.board.center = {tile:{a:6,b:6},player:0};
+  for (const arm of Object.values(engine.board.arms)) {
+    arm.openValue = 1;
+    arm.tiles = [{isDouble:false}];
+  }
+  engine.currentTurn = 0;
+  engine.turnState = 'NORMAL';
+  engine.hands = [
+    [{id:'last',a:1,b:2}],
+    [{id:'six',a:6,b:6},{id:'two',a:0,b:2}],
+    [{id:'five',a:0,b:5}],
+    [{id:'four',a:2,b:2}]
+  ];
+  engine.scores = [8,1,5,3];
+  assert.equal(engine.playTile(0,'last','left').ok,true);
+  assert.deepEqual([...engine.scores],[9,-1,4,3]);
+  assert.deepEqual([...engine.roundSummary.roundDeltas],[1,-2,-1,0]);
+  assert.equal(engine.lastMove.points,1);
+  assert.equal(engine.roundSummary.finisherSeat,0);
+});
+
+test('All Fives automatically skips blocked seats during and after arm opening', () => {
+  const tile = (id,a,b) => ({id,a,b});
+  const engine = createEngine({variant:'fives'});
+  engine.startRound();
+  engine.currentTurn = 0;
+  engine.hands = [
+    [tile('opening',6,6),tile('play',4,5),tile('extra',0,1)],
+    [tile('blocked',0,0)],
+    [tile('branch',5,6),tile('extra-two',2,3)],
+    [tile('available',4,6),tile('blocked-after',2,2)]
+  ];
+  assert.equal(engine.playTile(0,'opening','center').ok,true);
+  assert.equal(engine.currentTurn,2);
+  assert.deepEqual([...engine.publicEvents].map(event=>event.type),['PLAY','PASS']);
+  assert.equal(engine.playTile(2,'branch','left').ok,true);
+  for (const arm of Object.values(engine.board.arms)) {
+    arm.openValue = 5;
+    if (!arm.tiles.length) arm.tiles = [{isDouble:false}];
+  }
+  engine.currentTurn = 0;
+  engine.hands[2].push(tile('legal-next',5,5));
+  assert.equal(engine.playTile(0,'play','left').ok,true);
+  assert.equal(engine.currentTurn,2);
+  assert.equal(engine.publicEvents.at(-1).type,'PASS');
+  assert.equal(engine.publicEvents.at(-1).player,1);
+});
+
+test('a blocked American round ends without a winner or match finish', () => {
+  const engine = createEngine({variant:'fives'});
+  engine.startRound();
+  engine.board.center = {tile:{a:6,b:6},player:0};
+  for (const arm of Object.values(engine.board.arms)) {
+    arm.openValue = 6;
+    arm.tiles = [{isDouble:false}];
+  }
+  engine.turnState = 'NORMAL';
+  engine.currentTurn = 0;
+  engine.consecutivePasses = 3;
+  engine.hands = [[{a:1,b:2}],[{a:0,b:2}],[{a:0,b:1}],[{a:1,b:1}]];
+  engine.scores = [0,0,51,0];
+  assert.equal(engine.drawOrPass(0).ok,true);
+  assert.equal(engine.roundSummary.finisherSeat,null);
+  assert.equal(engine.matchOver,false);
+  assert.deepEqual([...engine.scores],[0,0,51,0]);
+});
+
+test('the last American finisher opens the next deal with their own double', () => {
+  const engine = createEngine({variant:'fives'});
+  engine.startRound();
+  const winner = (engine.currentTurn + 1) % 4;
+  engine.hands[winner] = [];
+  engine.finishRound(winner,'DOMINO',true);
+  engine.startRound();
+  assert.equal(engine.currentTurn,winner);
+  assert.ok(engine.hands[winner].some(tile=>tile.a===tile.b));
+  assert.equal(new Set(engine.hands.flat().map(tile=>tile.id)).size,28);
+  engine.hands[winner] = [{id:'double',a:2,b:2},{id:'mixed',a:5,b:6}];
+  assert.equal(engine.playTile(winner,'mixed','center').ok,false);
+  assert.deepEqual([...engine.getLegalMovesForPlayer(winner)].map(move=>move.tileId),['double']);
+  engine.finishRound(null,'BLOCK',false);
+  engine.startRound();
+  assert.equal(engine.currentTurn,winner);
+});
+
+test('a stalled fourth American arm can be opened by a player who already filled one', () => {
+  const engine = createEngine({variant:'fives'});
+  engine.startRound();
+  engine.board.center = {tile:{a:6,b:6},player:3};
+  for (const [seat,name] of ['left','right','bottom','top'].entries()) {
+    const arm = engine.board.arms[name];
+    arm.openValue = seat === 3 ? 6 : 5;
+    if (seat < 3) arm.tiles = [{player:seat,isDouble:false}];
+  }
+  engine.currentTurn = 0;
+  engine.turnState = 'NORMAL';
+  engine.hands = [
+    [{id:'extra-six',a:5,b:6},{id:'spare',a:1,b:1}],
+    [{id:'a',a:1,b:3}], [{id:'b',a:2,b:3}], [{id:'c',a:2,b:4}]
+  ];
+  for (let seat = 0; seat < 4; seat++) assert.ok(engine.drawOrPass(seat).ok);
+  assert.equal(engine.turnState,'NORMAL');
+  assert.equal(engine.currentTurn,0);
+  assert.deepEqual([...engine.getAllowedArms()],['top']);
+  assert.ok(engine.playTile(0,'extra-six','top').ok);
+  assert.equal(engine.scores[0],4);
 });

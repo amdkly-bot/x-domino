@@ -587,7 +587,7 @@
         try {
           roomStatus(tr('بندوّر على طاولة مناسبة…', 'Searching for a matching table…'));
           const data = await roomRequest('', 'quickJoin', {
-            variant: selectedVariant || 'x', targetLimit: config.targetLimit, turnSeconds: config.turnSeconds,
+            variant: selectedVariant || 'x', targetLimit: config.targetLimit, turnSeconds: configuredTurnSeconds(selectedVariant),
             name: document.getElementById('input-player-name').value.trim(), charId: config.selectedCharId,
             ...filters
           });

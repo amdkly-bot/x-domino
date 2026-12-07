@@ -5,6 +5,7 @@
       let moveRunning = false;
       let moveSequence = 0;
       let revealTimer;
+      let movePointsTimer;
       let momentTimer;
       let momentSequence = 0;
       const momentClips = /* GAME_MOMENT_CLIPS */ {};
@@ -671,6 +672,8 @@
 
       function resetMoveDisplay() {
         clearTimeout(revealTimer);
+        clearTimeout(movePointsTimer);
+        document.getElementById('move-points-callout').hidden = true;
         stopMomentClip();
         moveRound = null;
         movesSeen = 0;
@@ -890,6 +893,14 @@
       }
 
       async function showMove(event) {
+        if (event.points > 0) {
+          const callout = document.getElementById('move-points-callout');
+          const scorer = engine.playerNames[event.player];
+          callout.textContent = tr(`${scorer} كسب +${event.points}`, `${scorer} scored +${event.points}`);
+          callout.hidden = false;
+          clearTimeout(movePointsTimer);
+          movePointsTimer = setTimeout(() => { callout.hidden = true; }, 2200);
+        }
         const gift = event.type === 'GIVE';
         const seat = gift ? event.from : event.player;
         const origin = seatElement(seat);

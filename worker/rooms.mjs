@@ -297,6 +297,7 @@ function publicRoom(room, uid, revision, spectator = false, now = Date.now()) {
   const roundOver = engine?.turnState === 'ROUND_OVER';
   const view = engine ? {
     ...(engine.variant ? { variant: engine.variant, stockCount: engine.stockCount } : {}),
+    ...(engine.usesFourArms ? {allowExtraOpeningArm: Boolean(engine.allowExtraOpeningArm)} : {}),
     numPlayers: engine.numPlayers,
     targetLimit: engine.targetLimit,
     playerNames: engine.playerNames,
@@ -392,8 +393,8 @@ async function createRoom(request, env, body, identity) {
     }, 429, { 'Retry-After': String(retryAfter) });
   }
   const numPlayers = 4;
-  const targetLimit = resolveMatchSetting(body.targetLimit, matchLimits, 101);
-  const turnSeconds = resolveMatchSetting(body.turnSeconds, matchDurations, defaultTurnSeconds);
+  const targetLimit = dominoVariant(body.variant) === 'fives' ? fivesMatchLimit : resolveMatchSetting(body.targetLimit, matchLimits, 101);
+  const turnSeconds = resolveRoomTurnSeconds(body.turnSeconds, body.variant);
   const host = { ...player(body, identity), lastSeenAt: now };
   for (let attempt = 0; attempt < 3; attempt++) {
     const roomCode = Array.from(crypto.getRandomValues(new Uint8Array(8)), byte => alphabet[byte & 31]).join('');
@@ -428,8 +429,10 @@ async function createRoom(request, env, body, identity) {
 }
 
 async function quickJoinRoom(db, body, identity) {
-  const targetLimit = body.targetLimit === 'all' ? null : resolveMatchSetting(body.targetLimit, matchLimits, 101);
-  const turnSeconds = body.turnSeconds === 'all' ? null : resolveMatchSetting(body.turnSeconds, matchDurations, defaultTurnSeconds);
+  const variant = dominoVariant(body.variant);
+  const targetLimit = variant === 'fives' ? fivesMatchLimit
+    : body.targetLimit === 'all' ? null : resolveMatchSetting(body.targetLimit, matchLimits, 101);
+  const turnSeconds = body.turnSeconds === 'all' && variant !== 'fives' ? null : resolveRoomTurnSeconds(body.turnSeconds, variant);
   const now = Date.now();
   const rows = await db.prepare(`
     SELECT revision, expires_at, payload FROM rooms
@@ -438,7 +441,8 @@ async function quickJoinRoom(db, body, identity) {
   `).bind(now).all();
   const options = rows.results.flatMap(row => {
     const room = JSON.parse(row.payload);
-    if (effectiveRoomExpiry(room, row.expires_at) <= now || dominoVariant(room.variant) !== dominoVariant(body.variant)) return [];
+    if (effectiveRoomExpiry(room, row.expires_at) <= now || dominoVariant(room.variant) !== variant) return [];
+    if (variant === 'fives' && room.targetLimit !== fivesMatchLimit) return [];
     const mine = room.seats.some(seat => seat.uid === identity.uid);
     const live = room.seats.some(seat => !seat.isBot && !seat.away && now - seat.lastSeenAt < disconnectMs);
     if (!live || room.admission !== 'open' || room.solo ||

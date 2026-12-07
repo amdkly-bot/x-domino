@@ -1,4 +1,6 @@
 const dominoVariants = ['x', 'classic', 'fives'];
+const fivesMatchLimit = 51;
+const fivesArms = ['left', 'right', 'top', 'bottom'];
 const dominoVariant = value => dominoVariants.includes(value) ? value : 'x';
 
 function createDominoEngine(config) {
@@ -17,13 +19,25 @@ class StandardDominoEngine extends XDominoEngine {
   constructor(config) {
     super(config);
     this.variant = config.variant;
+    if (this.variant === 'fives') this.targetLimit = fivesMatchLimit;
   }
 
   startRound() {
     const stock = XDominoEngine.createFullDeck();
-    for (let i = stock.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [stock[i], stock[j]] = [stock[j], stock[i]];
+    const priority = this.openingPriorityPlayer;
+    const requiresDouble = this.usesFourArms && priority !== null;
+    const first = requiresDouble ? priority * 7 : 0;
+    const hasOpeningDouble = () => stock.slice(first, first + 7).some(XDominoEngine.isDouble);
+    for (let attempt = 0; attempt < 32; attempt++) {
+      for (let i = stock.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [stock[i], stock[j]] = [stock[j], stock[i]];
+      }
+      if (!requiresDouble || hasOpeningDouble()) break;
+    }
+    if (requiresDouble && !hasOpeningDouble()) {
+      const doubleIndex = stock.findIndex(XDominoEngine.isDouble);
+      [stock[first], stock[doubleIndex]] = [stock[doubleIndex], stock[first]];
     }
     this.hands = Array.from({length: 4}, () => stock.splice(0, 7));
     this.stock = stock;
@@ -37,6 +51,7 @@ class StandardDominoEngine extends XDominoEngine {
       const value = Math.max(...hand.map(openingTileRank));
       if (value > best) { best = value; opener = seat; }
     });
+    if ((this.variant === 'classic' || this.usesFourArms) && priority !== null) opener = priority;
     this.actualOpenerPlayer = this.currentTurn = opener;
     this.mustOpenWithDash = false;
     this.roundNumber++;
@@ -46,19 +61,35 @@ class StandardDominoEngine extends XDominoEngine {
     this.receivedTiles = Array.from({length: 4}, () => []);
     this.roundSummary = this.lastMove = this.blockedPlayer = this.prevDecisionPlayer = null;
     this.consecutivePasses = 0;
+    this.allowExtraOpeningArm = false;
   }
 
-  getAllowedArms() {
-    return this.board.center ? ['left', 'right'] : ['center'];
+  get usesFourArms() {
+    return this.variant === 'fives' && this.targetLimit === fivesMatchLimit;
+  }
+
+  getAllowedArms(seat = this.currentTurn) {
+    if (!this.board.center) return ['center'];
+    if (!this.usesFourArms) return ['left', 'right'];
+    const free = fivesArms.filter(arm => !this.board.arms[arm].tiles.length);
+    if (!free.length) return fivesArms;
+    const hasOpenedArm = fivesArms.some(arm => this.board.arms[arm].tiles[0]?.player === seat);
+    return hasOpenedArm && !this.allowExtraOpeningArm ? [] : free;
   }
 
   getLegalMovesForPlayer(seat) {
     if (this.turnState === 'ROUND_OVER') return [];
     const hand = this.hands[seat].filter(Boolean);
     const openingRank = this.board.center ? null : Math.max(...hand.map(openingTileRank));
-    return hand.flatMap(tile => this.getAllowedArms().flatMap(arm => {
+    const openingWithPriority = !this.board.center && this.openingPriorityPlayer === seat &&
+      (this.variant === 'classic' || this.usesFourArms);
+    const hasDouble = openingWithPriority && hand.some(XDominoEngine.isDouble);
+    return hand.flatMap(tile => this.getAllowedArms(seat).flatMap(arm => {
       const end = this.board.arms[arm]?.openValue;
-      return (arm === 'center' ? openingTileRank(tile) === openingRank : tile.a === end || tile.b === end) ? [{tileId: tile.id, arm}] : [];
+      const valid = arm === 'center'
+        ? (openingWithPriority ? XDominoEngine.isDouble(tile) || (!this.usesFourArms && !hasDouble) : openingTileRank(tile) === openingRank)
+        : tile.a === end || tile.b === end;
+      return valid ? [{tileId: tile.id, arm}] : [];
     }));
   }
 
@@ -72,6 +103,9 @@ class StandardDominoEngine extends XDominoEngine {
       this.board.center = {tile, player: seat};
       this.board.arms.left.openValue = tile.a;
       this.board.arms.right.openValue = tile.b;
+      if (this.usesFourArms) {
+        this.board.arms.top.openValue = this.board.arms.bottom.openValue = tile.a;
+      }
     } else {
       const end = this.board.arms[arm];
       const inward = end.openValue;
@@ -79,18 +113,40 @@ class StandardDominoEngine extends XDominoEngine {
       end.tiles.push({tile, player: seat, inward, outward, isDouble: tile.a === tile.b});
       end.openValue = outward;
     }
-    const exposedPips = ['left', 'right'].reduce((sum, side) => {
-      const end = this.board.arms[side];
-      return sum + end.openValue * (end.tiles.at(-1)?.isDouble ? 2 : 1);
-    }, 0);
-    if (this.variant === 'fives' && exposedPips > 0 && exposedPips % 5 === 0) this.award(seat, exposedPips);
+    const points = this.scoreOpenEnds(seat);
     this.lastMove = {type: 'PLAY', player: seat, tile, arm};
+    if (points) this.lastMove.points = points;
     this.publicEvents.push(this.lastMove);
     this.consecutivePasses = 0;
     this.turnState = 'NORMAL';
-    if (!hand.length || this.scores[seat] >= this.targetLimit) this.finishRound(seat, 'DOMINO', !hand.length);
-    else this.currentTurn = this.nextSeat(seat);
+    if (!hand.length || (!this.usesFourArms && this.scores[seat] >= this.targetLimit)) {
+      this.finishRound(seat, 'DOMINO', !hand.length);
+    }
+    else {
+      this.currentTurn = this.nextSeat(seat);
+      if (this.variant === 'classic' || this.usesFourArms) {
+        const placement = this.lastMove;
+        while (this.turnState !== 'ROUND_OVER' && !this.getLegalMovesForPlayer(this.currentTurn).length) {
+          this.drawOrPass(this.currentTurn);
+        }
+        this.lastMove = placement;
+      }
+    }
     return {ok: true};
+  }
+
+  scoreOpenEnds(seat) {
+    if (this.variant !== 'fives') return 0;
+    const arms = this.usesFourArms ? fivesArms : ['left', 'right'];
+    if (this.usesFourArms && arms.some(arm => !this.board.arms[arm].tiles.length)) return 0;
+    const pips = arms.reduce((sum, side) => {
+      const end = this.board.arms[side];
+      return sum + end.openValue * (end.tiles.at(-1)?.isDouble ? 2 : 1);
+    }, 0);
+    if (pips <= 0 || pips % 5 !== 0) return 0;
+    const points = this.usesFourArms ? pips / 5 : pips;
+    this.award(seat, points);
+    return points;
   }
 
   drawOrPass(seat) {
@@ -105,10 +161,19 @@ class StandardDominoEngine extends XDominoEngine {
       this.lastMove = {type: 'PASS', player: seat};
       this.currentTurn = this.nextSeat(seat);
       if (++this.consecutivePasses === 4) {
+        const openingStalled = this.usesFourArms && !this.allowExtraOpeningArm &&
+          fivesArms.some(arm => !this.board.arms[arm].tiles.length);
+        if (openingStalled) {
+          this.allowExtraOpeningArm = true;
+          this.consecutivePasses = 0;
+          this.publicEvents.push(this.lastMove);
+          return {ok: true};
+        }
         const pips = this.hands.map(XDominoEngine.handPoints);
         const best = Math.min(...pips);
         const winners = pips.flatMap((points, index) => points === best ? [index] : []);
-        this.finishRound(winners.length === 1 ? winners[0] : null, 'BLOCK', true);
+        const winner = !this.usesFourArms && winners.length === 1 ? winners[0] : null;
+        this.finishRound(winner, 'BLOCK', winner !== null);
       }
     }
     this.publicEvents.push(this.lastMove);
@@ -131,18 +196,26 @@ class StandardDominoEngine extends XDominoEngine {
   }
 
   finishRound(winner, finishType, bonus) {
-    if (bonus && winner !== null) {
+    if (this.usesFourArms && finishType === 'DOMINO' && bonus) {
+      this.hands.forEach((hand, seat) => {
+        const penalty = Math.floor(XDominoEngine.handPoints(hand) / 5);
+        if (seat !== winner && penalty) this.award(seat, -penalty);
+      });
+    } else if (bonus && winner !== null) {
       const pips = this.hands.map(XDominoEngine.handPoints);
       const remainder = Math.max(0, pips.reduce((sum, points) => sum + points, 0) - 2 * pips[winner]);
-      this.award(winner, this.variant === 'fives' ? 5 * Math.round(remainder / 5) : remainder);
+      const fivesPoints = Math.round(remainder / 5);
+      this.award(winner, this.variant === 'classic' ? remainder : fivesPoints * (this.usesFourArms ? 1 : 5));
     }
+    if (this.variant === 'classic' || (this.usesFourArms && finishType === 'DOMINO')) this.openingPriorityPlayer = winner;
     const top = Math.max(...this.scores);
-    this.matchOver = top >= this.targetLimit && this.scores.filter(points => points === top).length === 1;
+    const reachedLimit = top >= this.targetLimit && (!this.usesFourArms || finishType === 'DOMINO');
+    this.matchOver = reachedLimit && this.scores.filter(points => points === top).length === 1;
     this.turnState = 'ROUND_OVER';
     this.roundSummary = {
       finishType, finisherSeat: winner, roundNumber: this.roundNumber, hands: this.hands,
       roundDeltas: this.roundDeltas, cumulativeScores: [...this.scores], matchOver: this.matchOver,
-      balaaSeat: null, inTieBreaker: top >= this.targetLimit && !this.matchOver
+      balaaSeat: null, inTieBreaker: reachedLimit && !this.matchOver
     };
   }
 }
