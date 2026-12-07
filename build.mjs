@@ -81,7 +81,9 @@ if (!new URL(import.meta.url).searchParams.has('native')) {
     if (err?.code !== 'ENOENT') throw err;
   }
 }
+const variants = await cafeSource('standard-domino.js');
 const assembled = template
+  .replace('    // STANDARD_DOMINO', () => variants)
   .replace('<!-- ANDROID_PACKAGE_LINK -->', androidLink)
   .replace('// CAFE_AUDIO', () => audio)
   .replace('    // SITE_I18N', () => siteI18n)

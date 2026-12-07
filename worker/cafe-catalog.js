@@ -12,6 +12,8 @@ const cafeThrows = Object.freeze({
 function cafeAwards(engine, seat) {
   const result = engine.roundSummary;
   if (!result) return 0;
+  if (engine.variant) return (result.finisherSeat === seat ? 5 : 0) +
+    (engine.matchOver && engine.scores[seat] === Math.max(...engine.scores) ? 15 : 0);
   const wonRound = result.finisherSeat != null ? result.finisherSeat === seat :
     result.roundDeltas[seat] === Math.min(...result.roundDeltas);
   return (wonRound ? 5 : 0) + (engine.matchOver && engine.scores[seat] === Math.min(...engine.scores) ? 15 : 0);

@@ -1,4 +1,4 @@
-const moveActions = new Set(['play', 'give', 'tayr']);
+const moveActions = new Set(['play', 'give', 'tayr', 'drawPass']);
 const maxDeltaBytes = 2048;
 const maxSyncFrames = 8;
 const maxJournalBytes = 12 * 1024;

@@ -230,10 +230,12 @@
           return;
         }
         clubLobbyBusy = true;
+        const variant = selectedVariant || 'x';
         try {
-          const response = await fetch('/api/lobby', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+          const response = await fetch('/api/lobby?variant=' + variant, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
           if (response.ok) {
             const data = await response.json();
+            if (variant !== (selectedVariant || 'x')) return;
             clubLobbyState = {
               leaderboard: Array.isArray(data.leaderboard) ? data.leaderboard : [],
               rooms: Array.isArray(data.rooms) ? data.rooms : [],
@@ -249,6 +251,7 @@
         } finally {
           clubLobbyBusy = false;
           renderClubLobbyHub();
+          if (variant !== (selectedVariant || 'x')) void refreshClubLobby();
         }
       }
 
@@ -307,7 +310,8 @@
       function renderOnlineRoomsList() {
         const list = document.getElementById('club-rooms-list');
         if (!list) return;
-        if (!clubLobbyState.rooms.length) {
+        const rooms = clubLobbyState.rooms.filter(room => !selectedVariant || dominoVariant(room.variant) === selectedVariant);
+        if (!rooms.length) {
           list.innerHTML = `<div class="club-empty-box">
             <p>${tr('مفيش طاولات عامة مفتوحة حالياً — ابدأ أول طاولة عامة دلوقتي!', 'No open public tables right now — start the first public table!')}</p>
             <div class="flex flex-wrap justify-center gap-2 mt-3">
@@ -317,7 +321,7 @@
           </div>`;
           return;
         }
-        list.innerHTML = clubLobbyState.rooms.map(room => {
+        list.innerHTML = rooms.map(room => {
           const isPlaying = room.status === 'PLAYING';
           const statusLabel = isPlaying ? tr('جارية الآن', 'In Progress') : tr('في الانتظار', 'Waiting in Lobby');
           const modeLabel = isEn()
@@ -333,6 +337,7 @@
               <bdi class="club-room-code" dir="ltr">#${escapeHTML(room.roomCode)}</bdi>
             </div>
             <div class="club-room-meta">
+              <span>${dominoVariantName(dominoVariant(room.variant))}</span>
               <strong>${escapeHTML(room.hostName)}</strong>
               <p>${modeLabel} · ${chatLabel}</p>
             </div>
@@ -524,8 +529,28 @@
         await connectRoom(false);
       }
 
+      let selectedVariant = null;
+      function selectDominoVariant(variant) {
+        selectedVariant = variant;
+        cafeId('club-game-choices').hidden = Boolean(variant);
+        cafeId('club-variant-back').hidden = !variant;
+        const label = cafeId('selected-domino-variant');
+        label.hidden = !variant;
+        label.textContent = variant ? dominoVariantName(variant) : '';
+        clearPublicSuggestion();
+        showOnlineHome(false);
+        clubLobbyState.leaderboard = [];
+        void refreshClubLobby();
+      }
+
+      function dominoVariantName(variant) {
+        if (variant === 'classic') return tr('الدومينو العادية', 'Classic Dominoes');
+        if (variant === 'fives') return tr('الدومينو الأمريكاني', 'American Dominoes · All Fives');
+        return tr('إكس دومينو', 'X Domino');
+      }
+
       function showOnlineHome(online=true) {
-        cafeId('club-entry-actions').hidden = online;
+        cafeId('club-entry-actions').hidden = online || !selectedVariant;
         cafeId('club-online-actions').hidden = !online;
         cafeId('club-online-back').hidden = !online;
       }
@@ -562,7 +587,7 @@
         try {
           roomStatus(tr('بندوّر على طاولة مناسبة…', 'Searching for a matching table…'));
           const data = await roomRequest('', 'quickJoin', {
-            targetLimit: config.targetLimit, turnSeconds: config.turnSeconds,
+            variant: selectedVariant || 'x', targetLimit: config.targetLimit, turnSeconds: config.turnSeconds,
             name: document.getElementById('input-player-name').value.trim(), charId: config.selectedCharId,
             ...filters
           });

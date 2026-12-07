@@ -705,8 +705,15 @@
         <div class="club-lead">
           <p class="club-kicker" data-i18n="clubKicker">قعدة القهوة المصرية الأصيلة</p>
           <h1 id="club-title" data-i18n="clubTitle">إكس دومينو</h1>
-          <p class="club-description" data-i18n="clubDescription">أربع لاعبين على ترابيزة واحدة. أقل بونط يكسب العشرة.</p>
-          <div class="club-actions" id="club-entry-actions">
+          <p class="club-description" data-i18n="clubDescription">أربع لاعبين على ترابيزة واحدة.</p>
+          <div class="club-actions" id="club-game-choices" aria-label="اختار اللعبة">
+            <button class="club-button club-primary" type="button" onclick="UI.selectDominoVariant('x')" data-i18n="dominoVariant_x">إكس دومينو</button>
+            <button class="club-button club-outline" type="button" onclick="UI.selectDominoVariant('classic')" data-i18n="dominoVariant_classic">الدومينو العادية</button>
+            <button class="club-button club-outline" type="button" onclick="UI.selectDominoVariant('fives')" data-i18n="dominoVariant_fives">الدومينو الأمريكاني</button>
+          </div>
+          <p id="selected-domino-variant" hidden></p>
+          <button class="secondary-action" id="club-variant-back" type="button" onclick="UI.selectDominoVariant(null)" data-i18n="changeDominoGame" hidden>اختيار اللعبة</button>
+          <div class="club-actions" id="club-entry-actions" hidden>
             <button class="club-button club-primary" type="button" onclick="UI.showOnlineHome()" data-i18n="btnOnline">اللعب أونلاين</button>
             <button class="club-button club-outline" type="button" onclick="UI.openSetupModal('offline')" data-i18n="btnOffline">لعب بدون نت</button>
             <button id="club-account-button" class="club-button club-outline" type="button" onclick="UI.openClubAccount()" data-i18n="btnMyAccount">حسابي</button>
@@ -2176,6 +2183,7 @@
     }
 
     function playAutomaticAction(engine, seat, prioritizeFinish) {
+      if (engine.variant) return engine.playBotAction(seat);
       const hands = engine.hands[seat];
       if (engine.turnState === 'TAYR_PROMPT') {
         const choice = prioritizeFinish ? 'TAYR' : XDominoAI.chooseTayr(engine, seat);
@@ -2222,6 +2230,7 @@
       });
     }
 
+    // STANDARD_DOMINO
     const XDominoTestSuite = (() => {
       const T = (a, b, idx = 0) => ({ id: `test_${a}_${b}_${idx}`, a, b });
 
@@ -2892,7 +2901,7 @@
         return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
       }
 
-      const networkMoveActions = new Set(['play', 'give', 'tayr']);
+      const networkMoveActions = new Set(['play', 'give', 'tayr', 'drawPass']);
 
       async function roomRequest(code, action, details, since, { watchKey, pending, invite, turnVersion, resume, signal } = {}) {
         if (!playerKey) {
@@ -3047,7 +3056,7 @@
         const prevState = engine?.turnState;
         const alreadyFinished = engine?.matchOver;
         selectedTileId = null;
-        engine = Object.assign(new XDominoEngine(data.engineState), data.engineState);
+        engine = Object.assign(createDominoEngine(data.engineState), data.engineState);
         seatCharacters = data.seats.map((seat, index) =>
           CHARACTERS.find(character => character.id === seat.charId) || CHARACTERS[index % CHARACTERS.length]
         );
@@ -3168,6 +3177,7 @@
           const data = await roomRequest(create ? '' : code, action, {
             name,
             charId: config.selectedCharId,
+            variant: selectedVariant || 'x',
             targetLimit: config.targetLimit,
             turnSeconds: config.turnSeconds,
             ...roomOptions()
@@ -3436,25 +3446,25 @@
       };
       const tileGap = 3;
 
-      function layoutBoard(arms, width, height, preferredSize) {
-        const directions = Object.keys(armDirections);
+      function layoutBoard(arms, width, height, preferredSize, horizontalCenter = false) {
+        const directions = Object.keys(armDirections).filter(direction => arms[direction]);
         const order = [...directions].sort((a, b) => arms[b].tiles.length - arms[a].tiles.length);
         const sizes = [];
         for (let size = preferredSize; size >= 7; size -= Math.max(1, Math.floor(size / 9))) sizes.push(size);
         if (sizes.at(-1) !== 7) sizes.push(7);
         for (const halfSize of sizes) {
-          const layout = fitBoard(order, arms, width, height, halfSize, 1);
+          const layout = fitBoard(order, arms, width, height, halfSize, 1, horizontalCenter);
           if (layout) return layout;
         }
         // Enough space for all 28 tiles even on unusually short or narrow screens.
         const scale = Math.min(width, height) / 820;
-        return fitBoard(order, arms, width / scale, height / scale, 10, scale);
+        return fitBoard(order, arms, width / scale, height / scale, 10, scale, horizontalCenter);
       }
 
-      function fitBoard(order, arms, width, height, halfSize, scale) {
+      function fitBoard(order, arms, width, height, halfSize, scale, horizontalCenter) {
         const short = halfSize + 4;
         const long = halfSize * 2 + 5;
-        const center = { cx: width / 2, cy: height / 2, w: short, h: long };
+        const center = { cx: width / 2, cy: height / 2, w: horizontalCenter ? long : short, h: horizontalCenter ? short : long };
         const occupied = [center];
         const placed = {};
         const targets = {};
@@ -3586,8 +3596,11 @@
         ]);
         if (boardPreview?.key !== tileKey) {
           const tiles = document.createDocumentFragment();
-          const visualArms = Object.fromEntries(Object.entries(engine.board.arms).map(([dir,value]) => [cafeArm(dir,viewer),value]));
-          const layout = layoutBoard(visualArms, boardW, boardH, preferredSize);
+          const standard = engine.variant === 'classic' || engine.variant === 'fives';
+          const visualArms = standard ? {left: engine.board.arms.left, right: engine.board.arms.right}
+            : Object.fromEntries(Object.entries(engine.board.arms).map(([dir,value]) => [cafeArm(dir,viewer),value]));
+          const horizontalCenter = standard && center.tile.a !== center.tile.b;
+          const layout = layoutBoard(visualArms, boardW, boardH, preferredSize, horizontalCenter);
           const { halfSize, scale } = layout;
           const cTile = engine.board.center.tile;
           const lastTile = latestBoardTile();
@@ -3601,7 +3614,7 @@
           centerWrapper.style.top = `${cy}px`;
           centerWrapper.style.transform = `translate(-50%, -50%) scale(${scale})`;
           centerWrapper.innerHTML = createTileHTML(cTile, {
-            orientation: 'vertical',
+            orientation: horizontalCenter ? 'horizontal' : 'vertical',
             halfSize,
             extraClass: isCenterLast ? 'last-played tile-just-placed' : ''
           });
@@ -3640,7 +3653,7 @@
 
           const matchingArms = legalMoves.filter(m => m.tileId === activeTileId).map(m => m.arm);
           matchingArms.forEach(arm => {
-            const pos = layout.targets[cafeArm(arm,viewer)];
+            const pos = layout.targets[engine.variant ? arm : cafeArm(arm,viewer)];
             if (!pos) return;
             const targetEl = document.createElement('div');
             targetEl.className = 'board-drop-target';
@@ -4098,6 +4111,16 @@
         if (!isHumanActingTurn()) return;
         const mySeat = onlineState.active ? onlineState.mySeat : 0;
 
+        if (engine.variant && !engine.getLegalMovesForPlayer(mySeat).length) {
+          bar.classList.remove('hidden');
+          promptEl.textContent = tr('مفيش نقلة متاحة', 'No legal play');
+          const label = engine.stockCount
+            ? tr('اسحب حجر (' + engine.stockCount + ')', 'Draw tile (' + engine.stockCount + ')')
+            : tr('عدّي الدور', 'Pass');
+          btnsEl.innerHTML = '<button type="button" class="primary-action" onclick="UI.humanDrawOrPass()">' + label + '</button>';
+          return;
+        }
+
         if (engine.turnState === 'TAYR_PROMPT') {
           const pts = XDominoEngine.handPoints(engine.hands[mySeat]);
           bar.classList.remove('hidden');
@@ -4136,6 +4159,12 @@
             }
           }
         }
+      }
+
+      function humanDrawOrPass() {
+        if (!engine?.variant || !isHumanActingTurn()) return;
+        if (onlineState.active) return onlineAction('drawPass');
+        if (engine.drawOrPass(0).ok) onEngineStateChanged();
       }
 
       function humanChooseTayr(choice) {
@@ -4184,7 +4213,9 @@
         }
 
         const activeName = engine.playerNames[engine.currentTurn];
-        if (engine.turnState === 'OPENING') {
+        if (engine.turnState === 'OPENING' && engine.variant) {
+          statusText.textContent = myTurn ? tr('دورك تفتتح', 'Your turn to open') : tr('افتتاح ' + activeName, activeName + ' opens');
+        } else if (engine.turnState === 'OPENING') {
           statusText.textContent = myTurn
             ? (engine.mustOpenWithDash ? tr('دورك: افتتح بالدش (6/6)', 'Your turn: Open with 6/6') : tr('دورك: افتتح بأي بفة غير البلاطة', 'Your turn: Open with a non-0/0 double'))
             : tr(`افتتاح ${activeName}...`, `${activeName} opening...`);
@@ -4235,6 +4266,11 @@
           if (!engine || engine.turnState === 'ROUND_OVER') return;
           const aiSeat = engine.currentTurn;
           if (!isSeatControlledByBot(aiSeat)) return;
+          if (engine.variant) {
+            playAutomaticTurn(engine, aiSeat, false);
+            onEngineStateChanged();
+            return;
+          }
           const aiName = engine.playerNames[aiSeat];
 
           if (engine.turnState === 'TAYR_PROMPT') {
@@ -4362,7 +4398,11 @@
         const listEl = document.getElementById('result-players-list');
         const tieNote = document.getElementById('tiebreaker-note');
 
-        if (sum.finishType === 'X') {
+        if (engine.variant) {
+          badge.textContent = sum.finishType === 'BLOCK' ? tr('قفلة', 'Blocked') : tr('دومينو', 'Domino');
+          const winner = engine.playerNames[sum.finisherSeat];
+          title.textContent = winner ? tr(winner + ' كسب الجولة', winner + ' won the round') : tr('تعادل في الجولة', 'Round tied');
+        } else if (sum.finishType === 'X') {
           badge.textContent = tr('⚡ إكس (-25 نقطة)', '⚡ X (-25 points)');
           badge.className = 'inline-block px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-400 text-stone-950 mb-0.5';
           title.textContent = tr(`${engine.playerNames[sum.finisherSeat]} قفلها إكس!`, `${engine.playerNames[sum.finisherSeat]} finished with X!`);
@@ -4377,13 +4417,13 @@
         }
 
         if (sum.matchOver) {
-          balaaBanner.classList.remove('hidden');
+          balaaBanner.classList.toggle('hidden', Boolean(engine.variant));
           document.getElementById('balaa-name').textContent = engine.playerNames[sum.balaaSeat];
           nextInfo.textContent = tr('انتهت المباراة', 'Match over');
           tieNote.textContent = '';
         } else {
           balaaBanner.classList.add('hidden');
-          nextInfo.textContent = engine.openingPriorityPlayer !== null
+          nextInfo.textContent = engine.variant ? '' : engine.openingPriorityPlayer !== null
             ? `أولوية الجولة القادمة: ${engine.playerNames[engine.openingPriorityPlayer]}`
             : tr('الجولة القادمة: صاحب الدش (6/6)', 'Next round: player with double six (6/6)');
           tieNote.textContent = sum.inTieBreaker
@@ -4391,7 +4431,7 @@
             : '';
         }
 
-        const rank = sum.matchOver ? rankMatch(sum.cumulativeScores) : null;
+        const rank = sum.matchOver ? rankDominoMatch(engine, sum.cumulativeScores) : null;
         if (rank) {
           const winners = rank.flatMap(({ place }, i) => place === 1 ? [engine.playerNames[i]] : []);
           nextInfo.textContent = tr(`المركز الأول: ${winners.join('، ')}`, `First place: ${winners.join(', ')}`);
@@ -4550,12 +4590,13 @@
         localResultDeadline=0;
         clearInterval(resultTicker);
         document.getElementById('result-modal').classList.add('hidden');
-        if (engine.matchOver) {
+        if (engine.matchOver && !engine.variant) {
           cafeLocalRematch();
           return;
         }
         selectedTileId = null;
         updateHandOrderControls(false);
+        if (engine.matchOver) engine.resetMatch();
         engine.startRound();
         onEngineStateChanged({ ok: true });
       }
@@ -4573,7 +4614,7 @@
 
       function renderLobby(data) {
         document.getElementById('lobby-room-code').textContent = data.roomCode;
-        document.getElementById('lobby-room-type').textContent = data.visibility === 'public' ? tr('طاولة عامة', 'Public table') : tr('غرفة أصحاب', 'Private room');
+        document.getElementById('lobby-room-type').textContent = dominoVariantName(dominoVariant(data.variant)) + ' · ' + (data.visibility === 'public' ? tr('طاولة عامة', 'Public table') : tr('غرفة أصحاب', 'Private room'));
         const humanCount = data.seats.filter(s => !s.isBot).length;
         document.getElementById('lobby-seats-count').textContent = tr(`${humanCount}/${data.numPlayers} لاعبين`, `${humanCount}/${data.numPlayers} players`);
         document.getElementById('lobby-settings-badge').textContent = tr(`${data.numPlayers} لاعبين · الحد ${data.targetLimit} · ${matchTurnSeconds(data.turnSeconds)} ث للدور`, `${data.numPlayers} players · Limit ${data.targetLimit} · ${matchTurnSeconds(data.turnSeconds)}s per turn`);
@@ -4776,7 +4817,8 @@
         localTurnSeconds = resolveMatchSetting(config.turnSeconds, matchDurations, defaultTurnSeconds);
 
         const names = [config.playerName, ...others.map(c => c.name)];
-        engine = new XDominoEngine({
+        engine = createDominoEngine({
+          variant: selectedVariant || 'x',
           targetLimit: resolveMatchSetting(config.targetLimit, matchLimits, 101),
           playerNames: names
         });
@@ -4989,6 +5031,8 @@
         cafeSelectOrientation,
         scrollHand,
         humanChooseTayr,
+        humanDrawOrPass,
+        selectDominoVariant,
         humanConfirmGive,
         setResultViewMode,
         handleNextRoundOrMatch,

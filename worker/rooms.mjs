@@ -51,7 +51,7 @@ function addMessage(room, sender, text, senderUid, reaction) {
 }
 
 function restoreEngine(room) {
-  return Object.assign(new XDominoEngine(room), room.engine);
+  return Object.assign(createDominoEngine(room), room.engine);
 }
 
 const heartbeatMs = 5000;
@@ -91,7 +91,7 @@ function updateEngine(room, engine, now, restartClock = false) {
   }
   if (engine.matchOver && !room.engine?.matchOver) {
     room.finishedAt = now;
-    room.cafeRematch = true;
+    room.cafeRematch = !engine.variant;
     room.balaaUid = room.seats[engine.balaaSeat]?.uid ?? null;
   }
   if (!engine.matchOver) delete room.finishedAt;
@@ -125,7 +125,7 @@ function upgradeThreeSeatRoom(room) {
 
 function startMatch(room, now) {
   upgradeThreeSeatRoom(room);
-  const engine = new XDominoEngine({ ...room, playerNames: room.seats.map(member => member.name) });
+  const engine = createDominoEngine({ ...room, playerNames: room.seats.map(member => member.name) });
   room.matchId = crypto.randomUUID();
   captureRankedPlayers(room);
   room.status = 'PLAYING';
@@ -296,6 +296,7 @@ function publicRoom(room, uid, revision, spectator = false, now = Date.now()) {
   const mySeat = spectator ? 0 : seats.findIndex(seat => seat.uid === uid);
   const roundOver = engine?.turnState === 'ROUND_OVER';
   const view = engine ? {
+    ...(engine.variant ? { variant: engine.variant, stockCount: engine.stockCount } : {}),
     numPlayers: engine.numPlayers,
     targetLimit: engine.targetLimit,
     playerNames: engine.playerNames,
@@ -400,6 +401,7 @@ async function createRoom(request, env, body, identity) {
       roomCode,
       hostUid: uid,
       numPlayers,
+      variant: dominoVariant(body.variant),
       targetLimit,
       turnSeconds,
       status: 'LOBBY',
@@ -436,7 +438,7 @@ async function quickJoinRoom(db, body, identity) {
   `).bind(now).all();
   const options = rows.results.flatMap(row => {
     const room = JSON.parse(row.payload);
-    if (effectiveRoomExpiry(room, row.expires_at) <= now) return [];
+    if (effectiveRoomExpiry(room, row.expires_at) <= now || dominoVariant(room.variant) !== dominoVariant(body.variant)) return [];
     const mine = room.seats.some(seat => seat.uid === identity.uid);
     const live = room.seats.some(seat => !seat.isBot && !seat.away && now - seat.lastSeenAt < disconnectMs);
     if (!live || room.admission !== 'open' || room.solo ||
@@ -614,11 +616,13 @@ function applyAction(room, body, identity, now) {
   room.lastEventNote = '';
   if (body.action === 'play') {
     result = engine.playTile(seat, body.tileId, body.arm, engine.turnState === 'PREV_DECISION');
-  } else if (body.action === 'give') {
+  } else if (body.action === 'drawPass' && engine.variant) {
+    result = engine.drawOrPass(seat);
+  } else if (body.action === 'give' && !engine.variant) {
     const recipient = engine.playerNames[engine.blockedPlayer];
     result = engine.giveTile(seat, body.tileId);
     room.lastEventNote = `${engine.playerNames[seat]} أعطى كارتًا لـ ${recipient}`;
-  } else if (body.action === 'tayr') {
+  } else if (body.action === 'tayr' && !engine.variant) {
     check(['TAYR', 'CONTINUE'].includes(body.choice), 400, 'اختيار غير متاح.');
     result = engine.resolveTayr(seat, body.choice);
   } else {
@@ -708,14 +712,14 @@ async function commitRoom(db, room, row, now, { moveId, departingAccount, charge
     `).bind(departingAccount, room.roomCode, room.roomCode, revision, payload));
   }
   if (room.matchId && room.engine?.matchOver && !previous.engine?.matchOver) {
-    const ranks = rankMatch(room.engine.scores);
+    const ranks = rankDominoMatch(room.engine, room.engine.scores);
     room.seats.forEach((seat, index) => {
       if (!seat.accountId) return;
       const { place, points } = ranks[index];
       statements.push(db.prepare(`
-        INSERT OR IGNORE INTO match_results(account_id, match_id, place, level_points, finished_at)
-        SELECT ?, ?, ?, ?, ? FROM rooms WHERE code = ? AND revision = ? AND payload = ?
-      `).bind(seat.accountId, room.matchId, place, points, now, room.roomCode, revision, payload));
+        INSERT OR IGNORE INTO match_results(account_id, match_id, place, level_points, finished_at, variant)
+        SELECT ?, ?, ?, ?, ?, ? FROM rooms WHERE code = ? AND revision = ? AND payload = ?
+      `).bind(seat.accountId, room.matchId, place, points, now, dominoVariant(room.variant), room.roomCode, revision, payload));
       statements.push(db.prepare(`
         INSERT OR IGNORE INTO match_details(account_id, match_id, mode, ranked, score, target_limit)
         SELECT ?, ?, ?, ?, ?, ? FROM rooms WHERE code = ? AND revision = ? AND payload = ?

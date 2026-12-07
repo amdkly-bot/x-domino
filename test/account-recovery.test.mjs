@@ -215,7 +215,7 @@ test('account history includes the full longest streak and up to ten results for
   const username = 'history_player';
   await register(account, username, 'history@example.test', 'old password 123');
   const { id } = sqlite.prepare('SELECT id FROM accounts WHERE username = ?').get(username);
-  const result = sqlite.prepare('INSERT INTO match_results VALUES (?, ?, ?, ?, ?)');
+  const result = sqlite.prepare('INSERT INTO match_results(account_id,match_id,place,level_points,finished_at) VALUES (?, ?, ?, ?, ?)');
   const details = sqlite.prepare('INSERT INTO match_details VALUES (?, ?, ?, ?, ?, ?)');
   const now = Date.now();
   const online = [1, 1, 1, 3, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2];
@@ -259,7 +259,7 @@ test('lobby ranks stored results and credits each daily reward once', async t =>
   assert.equal((await player('claimDaily', { challengeId: 'play_1' }, lobby)).status, 409);
 
   const { id } = sqlite.prepare('SELECT id FROM accounts WHERE username = ?').get(credentials.username);
-  sqlite.prepare('INSERT INTO match_results VALUES (?, ?, ?, ?, ?)').run(id, 'lobby-match', 1, 18, Date.now());
+  sqlite.prepare('INSERT INTO match_results(account_id,match_id,place,level_points,finished_at) VALUES (?, ?, ?, ?, ?)').run(id, 'lobby-match', 1, 18, Date.now());
   const { data } = await player(null, {}, lobby);
   assert.equal(data.leaderboard[0].levelPoints, 18);
   assert.equal(data.leaderboard[0].rank, 1);

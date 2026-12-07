@@ -36,7 +36,7 @@ async function queryDailyProgress(db, accountId, now) {
         COALESCE(SUM(d.mode = 'online'), 0) AS onlineMatches
       FROM match_results r
       LEFT JOIN match_details d USING(account_id, match_id)
-      WHERE r.account_id = ? AND r.finished_at >= ?
+      WHERE r.account_id = ? AND r.finished_at >= ? AND r.variant = 'x'
     `).bind(accountId, dayStart).first(),
     db.prepare(`
       SELECT receipt FROM cafe_ledger WHERE owner = ? AND receipt LIKE ?
@@ -68,7 +68,7 @@ async function queryDailyProgress(db, accountId, now) {
   };
 }
 
-async function queryGlobalLeaderboard(db, currentAccountId, now) {
+async function queryGlobalLeaderboard(db, currentAccountId, now, variant) {
   const rows = await db.prepare(`
     SELECT a.id, a.nickname, a.avatar,
       COUNT(r.match_id) AS matches,
@@ -77,12 +77,12 @@ async function queryGlobalLeaderboard(db, currentAccountId, now) {
       p.seen_at AS seenAt,
       p.playing AS playing
     FROM accounts a
-    LEFT JOIN match_results r ON r.account_id = a.id
+    LEFT JOIN match_results r ON r.account_id = a.id AND r.variant = ?
     LEFT JOIN club_presence p ON p.account_id = a.id
     GROUP BY a.id
     ORDER BY levelPoints DESC, wins DESC, matches DESC, a.nickname, a.id
     LIMIT 30
-  `).all();
+  `).bind(variant).all();
   let rank = 0;
   return rows.results.map((row, index) => {
     const prev = rows.results[index - 1];
@@ -123,6 +123,7 @@ async function queryPublicRooms(db, now) {
     return [{
       roomCode: room.roomCode,
       status: room.status === 'PLAYING' ? 'PLAYING' : 'LOBBY',
+      variant: dominoVariant(room.variant),
       targetLimit: room.targetLimit,
       turnSeconds: room.turnSeconds,
       chatMode: room.chatMode === 'quick' ? 'quick' : 'open',
@@ -140,7 +141,7 @@ async function handleLobby(request, env) {
   const account = await authenticatedAccount(request, db);
   if (request.method === 'GET') {
     const [leaderboard, rooms, daily] = await Promise.all([
-      queryGlobalLeaderboard(db, account?.id || null, now),
+      queryGlobalLeaderboard(db, account?.id || null, now, dominoVariant(new URL(request.url).searchParams.get('variant'))),
       queryPublicRooms(db, now),
       queryDailyProgress(db, account?.id || null, now)
     ]);

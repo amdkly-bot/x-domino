@@ -292,7 +292,7 @@
       }
 
       function scoreMarker(seat) {
-        if (!engine) return '';
+        if (!engine || engine.variant) return '';
         const scores = engine.scores;
         const low = Math.min(...scores);
         const high = Math.max(...scores);

@@ -63,7 +63,7 @@ async function accountStats(db, account) {
     SELECT COUNT(*) AS matches, COALESCE(SUM(place = 1), 0) AS wins,
       COALESCE(SUM(level_points), 0) AS levelPoints,
       (SELECT email FROM account_recovery_addresses WHERE account_id = ?) AS recoveryEmail
-    FROM match_results WHERE account_id = ?
+    FROM match_results WHERE account_id = ? AND variant = 'x'
   `).bind(account.id, account.id).first();
   return { username: account.username, nickname: account.nickname, avatar: account.avatar, ...stats, level: 1 + stats.wins };
 }
@@ -77,7 +77,7 @@ async function accountHistory(db, account) {
             PARTITION BY d.mode ORDER BY r.finished_at, r.match_id ROWS UNBOUNDED PRECEDING
           ) AS streak
         FROM match_details d JOIN match_results r USING(account_id, match_id)
-        WHERE d.account_id = ?
+        WHERE d.account_id = ? AND r.variant = 'x'
       ), runs AS (
         SELECT mode, COUNT(*) AS matches, SUM(won) AS wins, SUM(ranked) AS ranked, SUM(ranked * won) AS rankedWins, SUM(balaa) AS balaa
         FROM ordered GROUP BY mode, streak
@@ -92,7 +92,7 @@ async function accountHistory(db, account) {
           r.level_points AS levelPoints, r.finished_at AS finishedAt,
           ROW_NUMBER() OVER (PARTITION BY d.mode ORDER BY r.finished_at DESC, r.match_id DESC) AS position
         FROM match_details d JOIN match_results r USING(account_id, match_id)
-        WHERE d.account_id = ?
+        WHERE d.account_id = ? AND r.variant = 'x'
       )
       SELECT mode, ranked, score, targetLimit, place, levelPoints, finishedAt
       FROM recent WHERE position <= 10 ORDER BY mode, position
