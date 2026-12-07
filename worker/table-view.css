@@ -306,6 +306,24 @@ html[data-cafe-theme="navy"]:is([data-table-color="green"], :not([data-table-col
 #board-targets-layer { pointer-events: none; }
 #board-targets-layer .board-drop-target { pointer-events: auto; }
 
+body.at-table #board-targets-layer .board-drop-target {
+  border: 2px solid #ffe180;
+  background: #f8ca5440;
+  box-shadow: 0 0 0 2px #1d180fe6, inset 0 0 0 1px #fff2bb80;
+}
+
+body.at-table #board-targets-layer .board-drop-target:is(.drag-over, :hover, :active) {
+  border-color: #a4ffd4;
+  background: #48e4a56b;
+}
+
+body.at-table #player-hand-container .domino-tile.play-pending {
+  outline: 2px solid #ffe180;
+  outline-offset: 1px;
+  opacity: .72;
+}
+
+
 /* ---------- 4. Tactile 2.5D Carved Domino Tiles ---------- */
 
 :root, [data-tile-color="ivory"] {

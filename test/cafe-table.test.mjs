@@ -391,7 +391,7 @@ test('tapping a gift candidate selects it and the confirm button sends it only o
   const gifts=[];
   const state={turnState:'PREV_DECISION',getPrevDecisionOptions:()=>({canGive:true,giveableTileIds:['gift']})};
   const context=vm.createContext({
-    engine:state,isHumanActingTurn:()=>true,renderHand(){},updateDecisionBar(){},
+    engine:state,isHumanActingTurn:()=>true,renderHand(){},renderBoard(){},updateDecisionBar(){},updateStatusHeader(){},
     executeHumanGive:id=>{gifts.push(id);vm.runInContext('selectedTileId=null',context);}
   });
   vm.runInContext('let selectedTileId;' + tap + confirm,context);
@@ -632,7 +632,7 @@ test('a second tap plays only when the selected tile has one legal arm', () => {
   let arms = ['center'];
   const context = vm.createContext({
     engine: {turnState:'OPENING', getLegalMovesForPlayer: () => arms.map(arm => ({tileId:'tile', arm}))},
-    onlineState:{active:false}, isHumanActingTurn:()=>true, renderHand(){}, renderBoard(){}, updateDecisionBar(){},
+    onlineState:{active:false}, isHumanActingTurn:()=>true, renderHand(){}, renderBoard(){}, updateDecisionBar(){}, updateStatusHeader(){},
     handleTargetClick: arm => played.push(arm)
   });
   vm.runInContext('let selectedTileId = null;'+tap,context);
@@ -643,4 +643,40 @@ test('a second tap plays only when the selected tile has one legal arm', () => {
   arms = ['left','right'];
   context.handleTileClick({id:'tile'},true,false);
   assert.deepEqual(played,['center']);
+});
+
+test('online placement shows pending feedback before confirmation and clears it on success or rejection', async () => {
+  const html = readFileSync(new URL('../worker/game.html', import.meta.url), 'utf8');
+  const action = html.slice(html.indexOf('async function onlineAction('), html.indexOf('function toAbsoluteSeat('));
+  for (const accepted of [true, false]) {
+    let resolve, reject;
+    const response = new Promise((ok, fail) => { resolve = ok; reject = fail; });
+    const session = {active:true, roomCode:'TABLE', roomData:{engineState:{roundNumber:1}, turnVersion:2}};
+    const rendered = [], frames = [], toasts = [];
+    let requests = 0, now = 0;
+    const report = {confirmed:0};
+    const context = vm.createContext({
+      onlineState:session, networkMoveActions:new Set(['play']), performanceReport:report,
+      performance:{now:()=>++now}, document:{hidden:false}, requestAnimationFrame:fn=>frames.push(fn),
+      paintPerformanceReport(){}, isHumanActingTurn:()=>true, clientUUID:()=> 'move-id',
+      roomRequest:()=>{ requests++; return response; },
+      renderAll:()=>rendered.push(session.pendingPlayTile),
+      applyRoom(){}, scheduleRoomPoll(){}, roomStatus(){}, showBoardToast:text=>toasts.push(text), syncState(){}
+    });
+    vm.runInContext("let onlineBusy=false, selectedTileId='tile';" + action,context);
+    const play = context.onlineAction('play',{tileId:'tile',arm:'center'});
+    await context.onlineAction('play',{tileId:'tile',arm:'center'});
+    assert.equal(requests,1);
+    assert.deepEqual(rendered,['tile']);
+    assert.equal(report.confirmed,0);
+    frames.shift()();
+    frames.shift()();
+    assert.ok(report.lastMoveFeedback > 0);
+    if (accepted) resolve({});
+    else reject(Object.assign(new Error('رفضت النقلة'),{status:409}));
+    await play;
+    assert.equal(session.pendingPlayTile,null);
+    assert.equal(report.confirmed,accepted ? 1 : 0);
+    assert.deepEqual(toasts, accepted ? [] : ['رفضت النقلة']);
+  }
 });

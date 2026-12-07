@@ -519,7 +519,7 @@
       <!-- Center Turn Status Pill -->
       <div id="turn-banner" class="px-2.5 py-0.5 sm:px-3.5 sm:py-1 rounded-full bg-stone-900 border border-amber-500/50 text-[11px] sm:text-xs font-extrabold text-amber-200 shadow-inner flex items-center gap-1.5 truncate max-w-[36vw]">
         <span id="turn-indicator-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-        <span id="turn-status-text" class="truncate"><span data-i18n="readyToStart">جاهز للبدء</span></span>
+        <span id="turn-status-text" class="truncate" role="status"><span data-i18n="readyToStart">جاهز للبدء</span></span>
         <span id="timer-pill" class="hidden" aria-label="الوقت المتبقي" data-i18n-aria="timeRemaining"><span data-i18n="initialTimer">20ث</span></span>
       </div>
 
@@ -3196,17 +3196,18 @@
       }
 
       const performanceReport = new URLSearchParams(location.search).get('perf') === '1'
-        ? { opened: 0, confirmed: 0, lastMove: null, reconnects: 0, lastReconnect: null }
+        ? { opened: 0, confirmed: 0, lastMove: null, lastMoveFeedback: null, reconnects: 0, lastReconnect: null }
         : null;
 
       function paintPerformanceReport() {
         if (!performanceReport || !cafeId('performance-report').open) return;
-        const { opened, confirmed, lastMove, reconnects, lastReconnect } = performanceReport;
+        const { opened, confirmed, lastMove, lastMoveFeedback, reconnects, lastReconnect } = performanceReport;
         const time = value => value == null ? '—' : Math.round(value) + ' مللي ثانية';
         const readings = [
           ['وقت ظهور الواجهة', time(opened || null)],
-          ['آخر حركة من اللمس لتأكيد السيرفر', time(lastMove)],
-          ['عدد الحركات المؤكدة', confirmed],
+          [tr('من ضغط اللعب لظهور رد الواجهة (تقريبي)', 'Play input to visible feedback (estimated)'), time(lastMoveFeedback)],
+          [tr('من إرسال النقلة لتأكيد السيرفر', 'Move request to server confirmation'), time(lastMove)],
+          [tr('عدد نقلات الكروت المؤكدة', 'Confirmed tile plays'), confirmed],
           ['مرات رجوع الاتصال', reconnects],
           ['آخر مدة لاستعادة الاتصال', time(lastReconnect)]
         ];
@@ -3234,7 +3235,8 @@
         const state = session.roomData;
         const move = networkMoveActions.has(action);
         if (move && !isHumanActingTurn()) return;
-        const moveStarted = performanceReport && move ? performance.now() : null;
+        const playStarted = performanceReport && action === 'play' ? performance.now() : null;
+        if (playStarted !== null) performanceReport.lastMoveFeedback = null;
         onlineBusy = true;
         const selected = selectedTileId;
         const moveFields = move ? {
@@ -3245,9 +3247,11 @@
         } : {};
         if (move) {
           session.pendingMove = moveFields.moveId;
+          if (action === 'play') session.pendingPlayTile = details.tileId;
           selectedTileId = null;
         }
         try {
+          const requestStarted = playStarted === null ? null : performance.now();
           const request = roomRequest(session.roomCode, action, {
             gameRevision: state.gameRevision,
             roundKey: state.roundKey,
@@ -3257,11 +3261,18 @@
             turnVersion: state.turnVersion
           });
           if (move) renderAll();
+          if (playStarted !== null && !document.hidden) {
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+              if (onlineState !== session || document.hidden) return;
+              performanceReport.lastMoveFeedback = performance.now() - playStarted;
+              paintPerformanceReport();
+            }));
+          }
           const data = await request;
           if (onlineState !== session) return;
-          if (moveStarted !== null) {
+          if (requestStarted !== null) {
             performanceReport.confirmed++;
-            performanceReport.lastMove = performance.now() - moveStarted;
+            performanceReport.lastMove = performance.now() - requestStarted;
             paintPerformanceReport();
           }
           if (action === 'leave') resetOnlineRoom();
@@ -3271,7 +3282,9 @@
           }
           return true;
         } catch (error) {
-          roomStatus(error.status ? error.message : 'تعذر الاتصال بالغرفة. جرب تاني.');
+          const message = error.status ? error.message : tr('تعذر الاتصال بالغرفة. جرب تاني.', 'Could not reach the room. Try again.');
+          roomStatus(message);
+          if (action === 'play' && onlineState === session) showBoardToast(message);
           if (move && onlineState === session) {
             if (session.roomData.turnVersion === state.turnVersion) selectedTileId = selected;
             syncState();
@@ -3280,6 +3293,7 @@
           onlineBusy = false;
           if (move && onlineState === session) {
             session.pendingMove = null;
+            session.pendingPlayTile = null;
             renderAll();
           }
         }
@@ -3811,6 +3825,7 @@
 
           let extraClass = '';
           if (isSelected) extraClass += ' selected';
+          if (onlineState.pendingPlayTile === tile.id) extraClass += ' play-pending';
           if (isPlayable) extraClass += ' playable';
           if (dragState.mode === 'REORDER' && dragState.tileId === tile.id) extraClass += ' dragging-reorder';
           if (isGiveable) extraClass += ' give-candidate';
@@ -4006,21 +4021,13 @@
       function handleTileClick(tile, isPlayable, isGiveable) {
         if (!isHumanActingTurn()) return;
 
-        if (engine.turnState === 'PREV_DECISION') {
-          const opts = engine.getPrevDecisionOptions();
-          if (opts?.canGive && !isPlayable && isGiveable) {
-            selectedTileId = tile.id;
-            renderHand();
-            updateDecisionBar();
-            return;
-          }
-        }
-
         if (!isPlayable) {
           if (engine.turnState === 'PREV_DECISION' && isGiveable) {
             selectedTileId = tile.id;
             renderHand();
+            renderBoard();
             updateDecisionBar();
+            updateStatusHeader();
           } else {
             showBoardToast('هذا الكارت غير مطابق للأطراف المتاحة حاليًا');
           }
@@ -4044,6 +4051,7 @@
         renderHand();
         renderBoard();
         updateDecisionBar();
+        updateStatusHeader();
       }
 
       function handleTargetClick(arm) {
@@ -4157,6 +4165,21 @@
         if (engine.turnState === 'ROUND_OVER') {
           statusText.textContent = tr('انتهت الجولة', 'Round Over');
           dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+          return;
+        }
+
+        if (onlineState.pendingPlayTile) {
+          statusText.textContent = tr('جاري تأكيد الكارت…', 'Confirming tile…');
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+          return;
+        }
+
+        const targetCount = document.getElementById('board-targets-layer').childElementCount;
+        if (myTurn && selectedTileId && dragState.mode !== 'PLAY' && targetCount) {
+          statusText.textContent = targetCount === 1
+            ? tr('دوس تاني للعب', 'Tap again to play')
+            : tr('اختار طرف', 'Choose an arm');
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
           return;
         }
 
