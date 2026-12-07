@@ -264,7 +264,8 @@ test('a portrait pointer sequence drags a playable tile to the projected legal a
     isHumanActingTurn:()=>true,createDragGhost:(_tile,x,y)=>ghosts.push([x,y]),moveDragGhost:(x,y)=>moves.push([x,y]),removeDragGhost(){},
     requestAnimationFrame:fn=>frames.push(fn),cancelAnimationFrame(){},
     renderBoard(){},handleTargetClick:arm=>landed.push(arm)});
-  vm.runInContext('let cancelTileGesture,selectedTileId;'+html.slice(start,html.indexOf('function handleTileClick',start)),context);
+  const targets = html.slice(html.indexOf('function closestBoardTarget'),html.indexOf('function renderBoard'));
+  vm.runInContext('let cancelTileGesture,selectedTileId;'+targets+html.slice(start,html.indexOf('function handleTileClick',start)),context);
   context.attachTileInteractions({firstElementChild:{classList},addEventListener(type,fn){handlers[type]=fn;}},{id:'1-2'},0,true,false);
   handlers.pointerdown({clientX:220,clientY:520});
   handlers.pointermove({clientX:220,clientY:330});
@@ -505,6 +506,8 @@ test('selecting and dragging tiles keeps the rendered board and recomputes targe
   assert.equal(tiles.children[0],first);
   assert.equal(layouts,1);
   assert.equal(targets.children[0].dataset.arm,'right');
+  assert.equal(targets.children[0].style.width,'48px');
+  assert.equal(targets.children[0].style.height,'52px');
   width=320;
   context.renderBoard();
   assert.equal(layouts,2);
@@ -620,4 +623,24 @@ test('players in the lobby can move into open seats while occupied seats and sta
   const started = await host(path, { action: 'start', gameRevision: 0 });
   assert.equal(started.status, 200);
   assert.equal((await guest(path, { action: 'lobbySeat', seat: 0 })).status, 409);
+});
+
+test('a second tap plays only when the selected tile has one legal arm', () => {
+  const html = readFileSync(new URL('../worker/game.html', import.meta.url), 'utf8');
+  const tap = html.slice(html.indexOf('function handleTileClick'), html.indexOf('function handleTargetClick'));
+  const played = [];
+  let arms = ['center'];
+  const context = vm.createContext({
+    engine: {turnState:'OPENING', getLegalMovesForPlayer: () => arms.map(arm => ({tileId:'tile', arm}))},
+    onlineState:{active:false}, isHumanActingTurn:()=>true, renderHand(){}, renderBoard(){}, updateDecisionBar(){},
+    handleTargetClick: arm => played.push(arm)
+  });
+  vm.runInContext('let selectedTileId = null;'+tap,context);
+  context.handleTileClick({id:'tile'},true,false);
+  assert.deepEqual(played,[]);
+  context.handleTileClick({id:'tile'},true,false);
+  assert.deepEqual(played,['center']);
+  arms = ['left','right'];
+  context.handleTileClick({id:'tile'},true,false);
+  assert.deepEqual(played,['center']);
 });

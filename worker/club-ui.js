@@ -841,7 +841,7 @@
         else showReaction(kind, key, reactionCaption(kind, key, item.caption), account?.nickname || localStorage.getItem('cafe-guest-name') || tr('أنت', 'You'));
       }
 
-      const moveDuration = event => event.type === "GIVE" ? 430 : 310;
+      const moveDuration = event => event.type === "GIVE" ? 300 : 160;
 
       function replayMoves(animate = true) {
         const round = onlineState.active ? onlineState.roomData?.roundKey : engine.roundNumber;
@@ -854,10 +854,10 @@
         if (animate && !document.hidden && fresh.some(e=>e.type==='BLOCKED')) SoundFX.playSkip();
         const added = fresh.filter(event => isBoardMove(event) || event.type === 'GIVE');
         movesSeen = events.length;
-        if (!animate || !added.length || document.hidden) return moveRunning ? 430 : 0;
+        if (!animate || !added.length || document.hidden) return moveRunning ? 300 : 0;
         moveQueue.push(...added.slice(-3));
         if (moveQueue.length > 4) moveQueue = moveQueue.slice(-4);
-        const wait = moveQueue.reduce((ms, event) => ms + moveDuration(event), moveRunning ? 430 : 0);
+        const wait = moveQueue.reduce((ms, event) => ms + moveDuration(event), moveRunning ? 300 : 0);
         if (!moveRunning) playMoveQueue(moveSequence);
         return wait;
       }
@@ -907,7 +907,9 @@
         origin?.classList.add('played-this-move');
         const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-        if (start && end && !reduced && typeof Element.prototype.animate === 'function') {
+        const mySeat = onlineState.active ? onlineState.mySeat : 0;
+        const ownPlacement = !gift && seat === mySeat && !onlineState.watchKey;
+        if (start && end && !ownPlacement && !reduced && typeof Element.prototype.animate === 'function') {
           const flight = document.createElement('div');
           flight.className = 'move-flight';
           if (gift) {

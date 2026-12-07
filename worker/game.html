@@ -202,6 +202,7 @@
       animation: targetPulse 1.25s infinite ease-in-out;
       cursor: pointer;
       z-index: 25;
+      touch-action: manipulation;
       transition: background 0.15s ease;
     }
 
@@ -3245,10 +3246,9 @@
         if (move) {
           session.pendingMove = moveFields.moveId;
           selectedTileId = null;
-          renderAll();
         }
         try {
-          const data = await roomRequest(session.roomCode, action, {
+          const request = roomRequest(session.roomCode, action, {
             gameRevision: state.gameRevision,
             roundKey: state.roundKey,
             ...details,
@@ -3256,6 +3256,8 @@
           }, action === 'join' ? null : session.revision, {
             turnVersion: state.turnVersion
           });
+          if (move) renderAll();
+          const data = await request;
           if (onlineState !== session) return;
           if (moveStarted !== null) {
             performanceReport.confirmed++;
@@ -3507,6 +3509,22 @@
 
       let boardPreview;
 
+      function closestBoardTarget(targets, x, y, padding = 0) {
+        let best = null;
+        let bestDistance = Infinity;
+        for (const target of targets) {
+          const rect = cafeRect(target);
+          if (x < rect.left - padding || x > rect.right + padding ||
+              y < rect.top - padding || y > rect.bottom + padding) continue;
+          const distance = Math.hypot(x - (rect.left + rect.width / 2), y - (rect.top + rect.height / 2));
+          if (distance < bestDistance) {
+            best = target;
+            bestDistance = distance;
+          }
+        }
+        return best;
+      }
+
       function renderBoard() {
         const boardEl = document.getElementById('felt-board');
         const tilesLayer = document.getElementById('board-tiles-layer');
@@ -3529,9 +3547,9 @@
           if (boardPreview) tilesLayer.replaceChildren();
           boardPreview = undefined;
           const halfSize = preferredSize;
-          if (isHumanActingTurn() && engine.turnState === 'OPENING') {
-            const targetW = halfSize + 14;
-            const targetH = halfSize * 2 + 16;
+          if (isHumanActingTurn() && engine.turnState === 'OPENING' && selectedTileId) {
+            const targetW = Math.max(48, halfSize + 20);
+            const targetH = Math.max(48, halfSize * 2 + 20);
             const btn = document.createElement('div');
             btn.className = 'board-drop-target';
             btn.style.left = `${cx}px`;
@@ -3614,10 +3632,13 @@
             targetEl.className = 'board-drop-target';
             targetEl.style.left = `${pos.cx * scale}px`;
             targetEl.style.top = `${pos.cy * scale}px`;
-            targetEl.style.width = `${pos.w * scale}px`;
-            targetEl.style.height = `${pos.h * scale}px`;
+            targetEl.style.width = `${Math.max(48, pos.w * scale + 12)}px`;
+            targetEl.style.height = `${Math.max(48, pos.h * scale + 12)}px`;
             targetEl.dataset.arm = arm;
-            targetEl.onclick = () => handleTargetClick(arm);
+            targetEl.onclick = event => {
+              const target = closestBoardTarget(targetsLayer.children, event.clientX, event.clientY) || targetEl;
+              handleTargetClick(target.dataset.arm);
+            };
             targetsLayer.appendChild(targetEl);
           });
         }
@@ -3779,9 +3800,6 @@
         const playableIds = new Set(legalMoves.map(m => m.tileId));
         const giveableIds = new Set(!reorderMode && isPrevDec && prevOpts?.canGive ? prevOpts.giveableTileIds : []);
 
-        if (myTurn && playableIds.size === 1 && !selectedTileId) {
-          selectedTileId = [...playableIds][0];
-        }
         if (selectedTileId && !hand.some(t => t.id === selectedTileId)) {
           selectedTileId = null;
         }
@@ -3953,19 +3971,7 @@
 
             if (mode === 'PLAY') {
               const targets = [...document.querySelectorAll('.board-drop-target')];
-              let bestTarget = null;
-              let bestDist = Infinity;
-              for (const t of targets) {
-                const r = cafeRect(t);
-                const tcx = r.left + r.width / 2;
-                const tcy = r.top + r.height / 2;
-                const dist = Math.hypot(x - tcx, y - tcy);
-                const insideBox = x >= r.left - 28 && x <= r.right + 28 && y >= r.top - 28 && y <= r.bottom + 28;
-                if (insideBox && dist < bestDist) {
-                  bestDist = dist;
-                  bestTarget = t;
-                }
-              }
+              const bestTarget = closestBoardTarget(targets, x, y, 20);
 
               if (bestTarget) {
                 handleTargetClick(bestTarget.dataset.arm);
@@ -4021,22 +4027,23 @@
           return;
         }
 
-        selectedTileId = (selectedTileId === tile.id) ? null : tile.id;
+        if (selectedTileId === tile.id) {
+          const mySeat = onlineState.active ? onlineState.mySeat : 0;
+          const legalMoves = engine.turnState === 'PREV_DECISION'
+            ? (engine.getPrevDecisionOptions()?.legalSubstituteMoves || [])
+            : engine.getLegalMovesForPlayer(mySeat);
+          const arms = new Set(legalMoves.filter(move => move.tileId === tile.id).map(move => move.arm));
+          if (arms.size === 1) {
+            handleTargetClick(arms.values().next().value);
+            return;
+          }
+          selectedTileId = null;
+        } else {
+          selectedTileId = tile.id;
+        }
         renderHand();
         renderBoard();
         updateDecisionBar();
-
-        if (selectedTileId) {
-          const mySeat = onlineState.active ? onlineState.mySeat : 0;
-          const isSub = engine.turnState === 'PREV_DECISION';
-          const legalMoves = isSub
-            ? (engine.getPrevDecisionOptions()?.legalSubstituteMoves || [])
-            : engine.getLegalMovesForPlayer(mySeat);
-          const arms = legalMoves.filter(m => m.tileId === selectedTileId).map(m => m.arm);
-          if (arms.length === 1 && arms[0] === 'center') {
-            handleTargetClick('center');
-          }
-        }
       }
 
       function handleTargetClick(arm) {
