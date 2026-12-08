@@ -5008,7 +5008,7 @@
         window.addEventListener('focus', syncState);
         window.addEventListener('online', () => { renderHeaderUser(); syncState(); });
         window.addEventListener('offline', renderHeaderUser);
-        setInterval(refreshFriendBadge, 8000);
+        setInterval(refreshFriendBadge, 20000);
         accountReady = refreshAccount(true);
         accountReady.then(cafeLoadProfile);
         document.documentElement.style.setProperty("--navy-art","url("+cafeArt.navy+")");

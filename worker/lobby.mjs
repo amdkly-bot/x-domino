@@ -89,7 +89,7 @@ async function queryGlobalLeaderboard(db, currentAccountId, now, variant) {
     if (!prev || prev.levelPoints !== row.levelPoints || prev.wins !== row.wins) {
       rank = index + 1;
     }
-    const online = Boolean(row.seenAt && row.seenAt > now - 65000);
+    const online = Boolean(row.seenAt && row.seenAt > now - clubPresenceOnlineMs);
     return {
       rank,
       uid: 'u_' + row.id,

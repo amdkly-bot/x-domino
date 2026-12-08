@@ -54,11 +54,21 @@ function restoreEngine(room) {
   return Object.assign(createDominoEngine(room), room.engine);
 }
 
-const heartbeatMs = 5000;
+const heartbeatMs = 8000;
 const disconnectMs = 15000;
 
 function computerSeat(seat) {
   return seat.isBot || seat.away;
+}
+
+function tracksSeatHeartbeat(room) {
+  return !room.solo && !room.engine?.matchOver && (room.status === 'PLAYING' || room.visibility === 'public');
+}
+
+function refreshHumanHeartbeats(room, now) {
+  for (const seat of room.seats) {
+    if (!computerSeat(seat)) seat.lastSeenAt = now;
+  }
 }
 
 function syncClock(room, now, restart = false) {
@@ -125,6 +135,7 @@ function upgradeThreeSeatRoom(room) {
 
 function startMatch(room, now) {
   upgradeThreeSeatRoom(room);
+  refreshHumanHeartbeats(room, now);
   const engine = createDominoEngine({ ...room, playerNames: room.seats.map(member => member.name) });
   room.matchId = crypto.randomUUID();
   captureRankedPlayers(room);
@@ -138,6 +149,7 @@ function classicVoters(room, poll) {
 }
 
 function beginClassicMatch(room, now) {
+  refreshHumanHeartbeats(room, now);
   const voters = room.seats.filter(seat => !computerSeat(seat)).map(seat => seat.uid);
   if (voters.length < 2) {
     room.classicScoring = 'individual';
@@ -221,6 +233,7 @@ function advanceIfReady(room, now) {
     engine.resetMatch();
     engine.playerNames = room.seats.map(seat => seat.name);
     room.matchId = crypto.randomUUID();
+    refreshHumanHeartbeats(room, now);
     captureRankedPlayers(room);
   }
   startRound(room, engine, now);
@@ -228,28 +241,30 @@ function advanceIfReady(room, now) {
 }
 
 function updatePresence(room, uid, now) {
-  let changed = false;
+  let stateChanged = false;
+  let heartbeatChanged = false;
+  const trackPresence = tracksSeatHeartbeat(room);
   for (const [index, seat] of room.seats.entries()) {
     if (computerSeat(seat)) continue;
-    if (seat.lastSeenAt != null && now - seat.lastSeenAt >= disconnectMs && room.status === 'PLAYING') {
+    if (trackPresence && seat.lastSeenAt != null && now - seat.lastSeenAt >= disconnectMs && room.status === 'PLAYING') {
       seat.away = true;
       if (index === room.engine?.currentTurn && room.engine.turnState !== 'ROUND_OVER') {
         syncClock(room, now, true);
         room.botDueAt = now;
       }
-      changed = true;
-    } else if (seat.lastSeenAt == null || (seat.uid === uid && now - seat.lastSeenAt >= heartbeatMs)) {
+      stateChanged = true;
+    } else if (trackPresence && (seat.lastSeenAt == null || (seat.uid === uid && now - seat.lastSeenAt >= heartbeatMs))) {
       seat.lastSeenAt = now;
-      changed = true;
+      heartbeatChanged = true;
     }
   }
   if (room.engine && !room.roundKey) {
     room.roundKey = crypto.randomUUID();
     room.readyUids = [];
-    changed = true;
+    stateChanged = true;
   }
-  if (room.engine && syncClock(room, now)) changed = true;
-  return changed;
+  if (room.engine && syncClock(room, now)) stateChanged = true;
+  return stateChanged ? 'state' : heartbeatChanged ? 'heartbeat' : false;
 }
 
 function resumeSeat(room, uid, now) {
@@ -536,6 +551,7 @@ function applyAction(room, body, identity, now) {
     return;
   }
   check(seat >= 0, 403, 'انضم للغرفة الأول.');
+  if (!room.seats[seat].away && body.action !== 'leave') room.seats[seat].lastSeenAt = now;
   if (body.action === 'classicVote') {
     const poll = room.classicVote;
     check(poll && body.voteId === poll.id && now < poll.endsAt && poll.voters.includes(uid) && !room.seats[seat].isBot,
@@ -700,8 +716,16 @@ function effectiveRoomExpiry(room, storedExpiry) {
 }
 
 function roomExpiry(room, previous, expiresAt, now) {
-  if (room.status === 'LOBBY') return now + lobbyLifetime;
-  if (!room.engine?.matchOver) return now + lifetime;
+  if (room.status === 'LOBBY') {
+    const target = now + lobbyLifetime;
+    return previous.status === 'LOBBY' && previous.expiryVersion && expiresAt > now && target - expiresAt < 2 * 60 * 1000
+      ? expiresAt : target;
+  }
+  if (!room.engine?.matchOver) {
+    const target = now + lifetime;
+    return previous.status === 'PLAYING' && !previous.engine?.matchOver && previous.expiryVersion && expiresAt > now && target - expiresAt < 60 * 60 * 1000
+      ? expiresAt : target;
+  }
   if (room.finishedAt) return room.finishedAt + finishedLifetime;
   if (previous.engine?.matchOver) return effectiveRoomExpiry(previous, expiresAt);
   return now + finishedLifetime;
@@ -719,7 +743,7 @@ async function cleanupRooms(db, now) {
         ORDER BY expires_at LIMIT 100
       )
     `.trim()).bind(now + lifetime - finishedLifetime, now + lifetime - lobbyLifetime, now + lifetime - finishedLifetime),
-    db.prepare('DELETE FROM club_presence WHERE account_id IN (SELECT account_id FROM club_presence WHERE seen_at <= ? ORDER BY seen_at LIMIT 100)').bind(now - 65000),
+    db.prepare('DELETE FROM club_presence WHERE account_id IN (SELECT account_id FROM club_presence WHERE seen_at <= ? ORDER BY seen_at LIMIT 100)').bind(now - clubPresenceOnlineMs),
     db.prepare('DELETE FROM room_creation_limits WHERE rowid IN (SELECT rowid FROM room_creation_limits WHERE window_end <= ? ORDER BY window_end LIMIT 100)').bind(now)
   ]);
 }
@@ -733,6 +757,16 @@ async function runRoomCleanup(db, now, context) {
   });
   if (context?.waitUntil) context.waitUntil(cleanup);
   else await cleanup;
+}
+
+async function commitHeartbeat(db, room, row, now) {
+  const previous = JSON.parse(row.payload);
+  room.expiryVersion = 1;
+  const nextExpiry = roomExpiry(room, previous, row.expires_at, now);
+  const updated = await db.prepare(
+    'UPDATE rooms SET expires_at = ?, payload = ? WHERE code = ? AND revision = ?'
+  ).bind(nextExpiry, JSON.stringify(room), room.roomCode, row.revision).run();
+  return updated.meta.changes;
 }
 
 async function commitRoom(db, room, row, now, { moveId, departingAccount, charge } = {}) {
@@ -854,7 +888,9 @@ async function handleRoom(request, env, code) {
     if (!body && !joined && params.get('pending') === '1') return pendingJoinResponse(room, uid, now);
     if (!body || move) check(joined, 403, 'انضم للغرفة الأول.');
     const upgraded = Boolean((joined || body?.action === 'join') && room.status === 'LOBBY' && upgradeThreeSeatRoom(room));
-    let changed = joined && updatePresence(room, uid, now);
+    const presenceChange = joined ? updatePresence(room, uid, now) : false;
+    let changed = presenceChange === 'state';
+    const heartbeatOnly = presenceChange === 'heartbeat';
     const resumed = joined && resumeAfterStoredGift(room, now);
     const autoPlayed = joined && advanceExpiredTurn(room, now);
     const expiredMove = move && (resumed || autoPlayed);
@@ -869,6 +905,7 @@ async function handleRoom(request, env, code) {
     }
     const advanced = advanceIfReady(room, now);
     if (!upgraded && !changed && !resumed && !autoPlayed && !advanced) {
+      if (heartbeatOnly && !(await commitHeartbeat(db, room, row, now))) continue;
       return syncRoomResponse(room, uid, row.revision, params, now);
     }
 

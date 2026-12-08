@@ -1,3 +1,6 @@
+const clubPresenceWriteMs = 45000;
+const clubPresenceOnlineMs = 120000;
+
 function isRoomCode(code) {
   return typeof code === 'string' && /^[A-HJ-NP-Z2-9]{8}$/.test(code);
 }
@@ -37,7 +40,7 @@ async function clubBadges(db, accountId, now) {
         WHERE i.recipient_id = ? AND i.expires_at > ? AND r.expires_at > ?) AS count,
       (SELECT count(*) FROM friendships f JOIN club_presence p ON p.account_id = f.friend_id
         WHERE f.owner_id = ? AND p.seen_at > ?) AS onlineCount
-  `).bind(accountId, accountId, now, now, accountId, now - 65000).first();
+  `).bind(accountId, accountId, now, now, accountId, now - clubPresenceOnlineMs).first();
 }
 
 async function noteClubPresence(db, me, code, now) {
@@ -51,7 +54,7 @@ async function noteClubPresence(db, me, code, now) {
   await db.prepare(`
     INSERT INTO club_presence(account_id, seen_at, playing, room_code) VALUES (?, ?, ?, ?)
     ON CONFLICT(account_id) DO UPDATE SET seen_at = excluded.seen_at, playing = excluded.playing, room_code = excluded.room_code
-    WHERE club_presence.seen_at <= excluded.seen_at - 5000 OR club_presence.playing <> excluded.playing
+    WHERE club_presence.seen_at <= excluded.seen_at - ${clubPresenceWriteMs} OR club_presence.playing <> excluded.playing
       OR club_presence.room_code IS NOT excluded.room_code
   `).bind(me.id, now, Number(Boolean(playing)), roomCode).run();
 }
@@ -94,7 +97,7 @@ async function friendsOverview(db, me, status) {
       FROM friendships f JOIN club_presence p ON p.account_id = f.friend_id
       LEFT JOIN rooms r ON r.code = p.room_code AND r.expires_at > ?
       WHERE f.owner_id = ? AND p.seen_at > ?
-    `).bind(now, me.id, now - 65000).all(),
+    `).bind(now, me.id, now - clubPresenceOnlineMs).all(),
     db.prepare(`
       SELECT i.room_code AS roomCode, a.nickname FROM game_invites i JOIN accounts a ON a.id = i.sender_id
       JOIN rooms r ON r.code = i.room_code
@@ -253,7 +256,7 @@ async function findFriendRoom(db, accountId, target, now) {
     JOIN club_presence p ON p.account_id = f.friend_id
     JOIN rooms r ON r.code = p.room_code
     WHERE f.owner_id = ? AND f.friend_id = ? AND p.seen_at > ? AND r.expires_at > ?
-  `).bind(accountId, target, now - 65000, now).first();
+  `).bind(accountId, target, now - clubPresenceOnlineMs, now).first();
   if (!row) return null;
   const room = JSON.parse(row.payload);
   return friendIsInGame(room, target, now) ? { row, room } : null;
