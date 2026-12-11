@@ -325,8 +325,6 @@ body.at-table #app-update-notice:not([hidden]) { display: none; }
   :is(.club-dialog, #lobby-modal, #setup-modal, #classic-vote, #chat-drawer, #result-modal) button {
     min-inline-size: 40px;
   }
-  #app > header > div:last-child { min-width: 0; flex-wrap: wrap; }
-  #app > header #turn-status-text { min-width: 0; }
   .club-friend-summary, #setup-modal label:has(input:is([type="radio"], [type="checkbox"])) { align-content: center; }
 }
 .club-seat-avatar { position: relative; isolation: isolate; display: inline-grid; place-items: center; flex: none; border-radius: 0; }

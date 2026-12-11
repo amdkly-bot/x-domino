@@ -246,11 +246,6 @@
 
     /* Hide scrollbars cleanly */
     input { user-select: text; }
-    @media (max-width: 640px) {
-      #app > header { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-      #app > header > :first-child { grid-column: 1 / -1; flex-wrap: wrap; }
-      #turn-banner { min-width: 0; max-width: 100%; }
-    }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     #player-hand-container {
@@ -490,7 +485,7 @@
   <div id="app" class="w-full h-full flex flex-col justify-between overflow-hidden relative">
 
     <!-- Top Compact Cafe HUD Bar -->
-    <header class="w-full px-2 sm:px-4 py-1 sm:py-1.5 bg-stone-950/90 border-b border-amber-800/40 flex items-center justify-between gap-1.5 z-30 shrink-0">
+    <header id="table-hud" class="w-full px-2 sm:px-4 py-1 sm:py-1.5 bg-stone-950/90 border-b border-amber-800/40 flex items-center justify-between gap-1.5 z-30 shrink-0">
       <div hidden aria-hidden="true" id="legacy-table-badges">
         <span id="spectators-active"></span>
         <button id="badge-room" onclick="UI.copyRoomInvite()" title="اضغط لنسخ كود الغرفة ورابط الدعوة" class="hidden px-2 py-0.5 rounded-full bg-sky-900/90 hover:bg-sky-800 border border-sky-400/50 text-[10px] sm:text-xs font-black text-sky-200 shrink-0 flex items-center gap-1 transition" data-i18n-title="copyRoomLink">
@@ -507,12 +502,12 @@
         <span id="timer-pill" class="hidden" aria-label="الوقت المتبقي" data-i18n-aria="timeRemaining"><span data-i18n="initialTimer">20ث</span></span>
       </div>
 
-      <!-- Right Controls: Quick Zoom + Mute + Fullscreen + Menu -->
-      <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
-        <div class="flex items-center bg-stone-900 border border-amber-700/50 rounded-lg overflow-hidden text-amber-200 text-xs font-black">
-          <button onclick="UI.adjustTileScale(-0.1)" title="تصغير الكروت" class="px-2 py-1 hover:bg-stone-800 active:bg-stone-700 transition" data-i18n-title="zoomOutTiles">−</button>
+      <!-- Table controls -->
+      <div id="table-hud-actions" class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        <div id="table-hud-zoom" class="flex items-center bg-stone-900 border border-amber-700/50 rounded-lg overflow-hidden text-amber-200 text-xs font-black">
+          <button onclick="UI.adjustTileScale(-0.1)" title="تصغير الكروت" class="px-2 py-1 hover:bg-stone-800 active:bg-stone-700 transition" data-i18n-title="zoomOutTiles" aria-label="تصغير الكروت" data-i18n-aria="zoomOutTiles">−</button>
           <span id="header-zoom-label" class="px-1 text-[10px] sm:text-xs tabular-nums text-amber-300">115%</span>
-          <button onclick="UI.adjustTileScale(0.1)" title="تكبير الكروت" class="px-2 py-1 hover:bg-stone-800 active:bg-stone-700 transition" data-i18n-title="zoomInTiles">+</button>
+          <button onclick="UI.adjustTileScale(0.1)" title="تكبير الكروت" class="px-2 py-1 hover:bg-stone-800 active:bg-stone-700 transition" data-i18n-title="zoomInTiles" aria-label="تكبير الكروت" data-i18n-aria="zoomInTiles">+</button>
         </div>
         <button id="btn-chat-toggle" onclick="UI.toggleChatDrawer()" title="دردشة القعدة" aria-label="دردشة القعدة" class="hidden relative px-2 py-1 rounded-lg bg-sky-900/80 hover:bg-sky-800 border border-sky-500/40 text-sky-200 text-xs font-bold transition" data-i18n-title="tableChat" data-i18n-aria="tableChat">
           💬
@@ -526,9 +521,11 @@
         <button id="btn-fullscreen" onclick="UI.toggleFullscreenLandscape()" title="ملء الشاشة" aria-label="ملء الشاشة" class="px-2 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-600/50 text-amber-200 text-xs font-bold transition" data-i18n-title="fullscreen" data-i18n-aria="fullscreen">
           ⛶
         </button>
-        <button id="btn-table-exit" class="table-exit" type="button" onclick="UI.exitTable()" data-i18n="exitBtn">خروج</button>
-        <button id="btn-menu" onclick="UI.openSetupModal()" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-amber-950 font-extrabold text-xs shadow transition">
-          <span data-i18n="menuBtnLabel">القائمة</span><span id="menu-friend-count" class="notification-count friend-count hidden"></span>
+        <button id="btn-table-exit" class="table-exit" type="button" onclick="UI.exitTable()" title="خروج" aria-label="خروج" data-i18n-title="exitBtn" data-i18n-aria="exitBtn">
+          <span class="table-hud-icon" aria-hidden="true">🚪</span><span class="table-hud-label" data-i18n="exitBtn">خروج</span>
+        </button>
+        <button id="btn-menu" type="button" onclick="UI.openSetupModal()" title="القائمة" aria-label="القائمة" data-i18n-title="menuBtnLabel" data-i18n-aria="menuBtnLabel" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-amber-950 font-extrabold text-xs shadow transition">
+          <span class="table-hud-icon" aria-hidden="true">☰</span><span class="table-hud-label" data-i18n="menuBtnLabel">القائمة</span><span id="menu-friend-count" class="notification-count friend-count hidden"></span>
         </button>
       </div>
     </header>
@@ -941,9 +938,11 @@
           <p id="table-orientation-status" role="status" class="mt-1 text-xs text-amber-200/80"></p>
         </div>
 
+        <button id="menu-table-fullscreen" data-setup="settings" type="button" class="secondary-action" onclick="UI.toggleFullscreenLandscape()" data-i18n="fullscreen">ملء الشاشة</button>
+
         <!-- Tile Scale Slider -->
         <div data-setup="settings" class="bg-stone-950/80 border border-amber-800/50 rounded-2xl px-3 py-2 flex items-center justify-between gap-3">
-          <span class="text-xs font-bold text-amber-300" data-i18n="tileScaleLabel">حجم كروت الطاولة:</span>
+          <label for="input-tile-scale" class="text-xs font-bold text-amber-300" data-i18n="tileScaleLabel">حجم كروت الطاولة:</label>
           <input id="input-tile-scale" type="range" min="0.85" max="1.5" step="0.05" value="1.15" oninput="UI.setTileScale(this.value)" class="flex-1 accent-amber-500" />
           <span id="tile-scale-label" class="text-xs font-extrabold text-amber-200 w-10 text-left">115%</span>
         </div>
@@ -4699,7 +4698,9 @@
       function setChatUnread(count) {
         onlineState.chatUnread = count;
         setNotificationCount('chat-unread-count', count);
-        const label = count ? `دردشة القعدة، رسائل جديدة (${count})` : 'دردشة القعدة';
+        const label = count
+          ? tr(`دردشة القعدة، رسائل جديدة (${count})`, `Table Chat, ${count} unread messages`)
+          : t('tableChat');
         document.getElementById('btn-chat-toggle').setAttribute('aria-label', label);
       }
 

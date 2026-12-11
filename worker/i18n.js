@@ -388,6 +388,7 @@
         siteLang = normalized;
         try { localStorage.setItem(langStorageKey, normalized); } catch {}
         applyDomTranslations();
+        if (typeof setChatUnread === 'function') setChatUnread(onlineState.chatUnread || 0);
         const mode = document.getElementById('setup-modal')?.dataset.mode;
         if (mode) document.getElementById('club-setup-title').textContent = getSetupTitle(mode);
         if (onlineState.active && onlineState.roomData) {

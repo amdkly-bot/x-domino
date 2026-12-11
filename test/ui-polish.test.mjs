@@ -87,3 +87,48 @@ test('leaderboard controls expose three translated seasons and ranked player act
   assert.match(social, /profile\.variant[\s\S]{0,120}friendsRequest\('requestRanked'/);
   assert.match(html, /id="bot-difficulty"[\s\S]*value="easy"[\s\S]*value="professional"/);
 });
+
+test('compact table HUD keeps the clock and touch actions in the same single-row header', () => {
+  const table = source('table-view.css');
+  const header = html.match(/<header id="table-hud"[^>]*>([\s\S]*?)<\/header>/)?.[1];
+  assert.ok(header);
+  const status = header.slice(header.indexOf('id="turn-banner"'), header.indexOf('id="table-hud-actions"'));
+  assert.match(status, /id="turn-status-text"[\s\S]*id="timer-pill"/);
+  const actions = header.slice(header.indexOf('id="table-hud-actions"'));
+  for (const id of ['btn-menu', 'btn-mute', 'btn-reactions', 'btn-chat-toggle', 'chat-unread-count', 'btn-table-exit']) {
+    assert.ok(actions.includes('id="' + id + '"'), id);
+  }
+  assert.match(header, /id="table-hud-zoom"[\s\S]*UI\.adjustTileScale/);
+  const compact = table.slice(table.indexOf('@media (max-width: 700px), (max-height: 520px)'));
+  assert.match(compact, /#table-hud\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) auto/);
+  assert.match(compact, /#table-hud-actions\s*\{[^}]*flex-wrap:\s*nowrap/);
+  assert.match(compact, /#table-hud-actions\s*>\s*button\s*\{[^}]*inline-size:\s*40px[^}]*block-size:\s*40px/);
+  assert.match(compact, /#table-hud :is\(#table-hud-zoom, #btn-fullscreen\)\s*\{\s*display:\s*none/);
+  assert.match(html, /id="input-tile-scale"[^>]*oninput="UI\.setTileScale/);
+  assert.match(html, /id="menu-table-fullscreen"[^>]*data-setup="settings"[^>]*onclick="UI\.toggleFullscreenLandscape/);
+  assert.match(html, /<main id="arena" class="flex-1/);
+  assert.doesNotMatch(table, /#turn-banner\s*\{[^}]*flex:\s*1 1 100%/);
+});
+
+test('chat HUD keeps the unread badge and an accessible label in both languages', () => {
+  let english = false;
+  const values = {};
+  const button = {setAttribute: (key, value) => { values[key] = value; }};
+  const context = vm.createContext({
+    onlineState: {},
+    t: () => english ? 'Table Chat' : 'دردشة القعدة',
+    tr: (ar, en) => english ? en : ar,
+    document: {getElementById: id => { assert.equal(id,'btn-chat-toggle'); return button; }},
+    setNotificationCount: (id, value) => { values[id] = value; }
+  });
+  vm.runInContext(html.slice(html.indexOf('function setChatUnread('), html.indexOf('function countNewChatMessages(')), context);
+  context.setChatUnread(3);
+  assert.equal(values['chat-unread-count'],3);
+  assert.match(values['aria-label'], /رسائل جديدة.*3/);
+  english = true;
+  context.setChatUnread(3);
+  assert.equal(values['aria-label'],'Table Chat, 3 unread messages');
+  context.setChatUnread(0);
+  assert.equal(values['chat-unread-count'],0);
+  assert.equal(values['aria-label'],'Table Chat');
+});

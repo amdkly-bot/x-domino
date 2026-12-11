@@ -74,6 +74,8 @@ body.at-table #app > header {
   padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
 }
 
+#table-hud .table-hud-icon { display: none; }
+
 body.at-table #app > footer {
   background: linear-gradient(180deg, rgba(16, 10, 6, 0.56), rgba(12, 8, 5, 0.92));
   border-top: 1px solid var(--hud-border);
@@ -904,32 +906,71 @@ html[data-cafe-theme="navy"] .at-table #player-hand-strip::before {
   touch-action: none;
 }
 
-/* Mobile Landscape: maximize board area (~75-80% viewport height) */
-@container (max-height: 520px) {
-  #app > header {
-    padding-block: 1px;
-    gap: 3px;
-    min-height: 0;
+/* Keep one HUD row in narrow portrait and short landscape viewports. */
+@media (max-width: 700px), (max-height: 520px) {
+  body.at-table #table-hud {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px;
+    padding: max(2px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right))
+      2px max(4px, env(safe-area-inset-left));
   }
-  #app > header > div:first-child {
+  #table-hud-actions {
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+  #table-hud-actions > button {
+    flex: none;
+    inline-size: 40px;
+    block-size: 40px;
+    padding: 0;
+    font-size: 16px;
+  }
+  #app #table-hud :is(#btn-menu, #btn-table-exit) {
+    position: relative;
+    padding-inline: 0;
+    font-size: 16px;
+  }
+  #table-hud :is(#table-hud-zoom, #btn-fullscreen) { display: none; }
+  #table-hud .table-hud-label { display: none; }
+  #table-hud .table-hud-icon { display: inline; }
+  #table-hud .notification-count {
+    position: absolute;
+    top: 0;
+    inset-inline-end: 0;
+    margin: 0;
+  }
+  body.at-table #turn-banner {
     min-width: 0;
-    overflow: auto;
-    scrollbar-width: none;
+    max-width: none;
+    min-block-size: 30px;
+    padding: 2px 5px;
+    gap: 4px;
+    font-size: 11px;
+    line-height: 1.15;
   }
-  #app > header #badge-phase { display: none; }
-  #app > header #turn-banner {
-    padding-block: 1px;
+  #turn-status-text { flex: 1 1 auto; }
+  #turn-indicator-dot { inline-size: 5px; block-size: 5px; }
+  #table-hud #timer-pill {
+    min-inline-size: 30px;
+    padding: 1px 3px;
     font-size: 11px;
   }
-  #app > header button {
-    padding-block: 2px;
-    font-size: 11px;
+}
+
+@media (max-width: 380px) {
+  body.at-table #turn-banner {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
   }
-  #app header :is(#btn-menu, #btn-table-exit) {
-    min-height: 26px;
-    padding-block: 1px;
-    font-size: 11px;
-  }
+  #turn-indicator-dot { display: none; }
+  #turn-status-text { max-width: 100%; flex: none; }
+}
+
+/* Trim unused gaps around the seats on short screens. */
+@container (max-height: 520px) {
   body.at-table #arena {
     padding-block: 1px;
   }
@@ -969,7 +1010,6 @@ html[data-cafe-theme="navy"] .at-table #player-hand-strip::before {
 }
 
 @media (max-height: 520px) and (orientation: landscape) {
-  body.at-table #app > header,
   body.at-table #app > footer {
     padding-block: 1px;
   }
@@ -981,27 +1021,6 @@ html[data-cafe-theme="navy"] .at-table #player-hand-strip::before {
 
 /* Mobile Portrait: balanced centered table, clean non-overlapping seats, effortless drag */
 @media (orientation: portrait) {
-  .at-table #app > header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 3px;
-    padding-block: max(4px, env(safe-area-inset-top)) 4px;
-  }
-  .at-table #app > header #turn-banner {
-    order: 2;
-    flex: 1 1 100%;
-    max-width: none;
-    min-width: 0;
-    justify-content: center;
-    padding-block: 2px;
-  }
-  .at-table #app > header > div:last-child {
-    order: 1;
-    width: 100%;
-    justify-content: space-between;
-  }
   .at-table #arena {
     padding-inline: 3px;
   }
