@@ -1,12 +1,16 @@
 (() => {
   let installPrompt = null;
-  let updatePending = false;
+  let availableBuild;
+  let dismissedBuild;
   let lastVersionCheck = 0;
-  let reloadingForUpdate = false;
+  let registration;
+  let applyingUpdate = false;
   const tr = (ar, en) => document.documentElement.lang === 'en' ? en : ar;
   const displayMode = matchMedia('(display-mode: standalone)');
   const appUrl = new URL('/', location.origin).href;
+  if (/\bXDominoAndroid\/1\b/.test(navigator.userAgent)) window.AndroidApp = true;
   const isNativeApk = () => Boolean(window.AndroidApp) || location.hostname === 'appassets.androidplatform.net';
+  const atTable = () => document.body?.classList.contains('at-table');
 
   function updateInstallControls() {
     const nativeApk = isNativeApk();
@@ -19,23 +23,47 @@
     if (dialogButton) dialogButton.hidden = installed || nativeApk || !installPrompt;
   }
 
-  function safeReloadForUpdate() {
-    updatePending = true;
-    if (reloadingForUpdate || document.body?.classList.contains('at-table')) return;
-    reloadingForUpdate = true;
-    location.reload();
+  function renderUpdatePrompt() {
+    const notice = document.getElementById('app-update-notice');
+    notice.hidden = !availableBuild || availableBuild === dismissedBuild || atTable();
   }
 
-  async function checkLatestBuild() {
-    if (isNativeApk() || !navigator.onLine) return;
+  async function applyUpdate() {
+    if (atTable() || applyingUpdate || !availableBuild) return;
+    applyingUpdate = true;
+    const waiting = registration?.waiting;
+    if (waiting) {
+      await new Promise(resolve => {
+        const activated = () => {
+          if (['activated', 'redundant'].includes(waiting.state)) done();
+        };
+        const done = () => {
+          clearTimeout(timeout);
+          waiting.removeEventListener('statechange', activated);
+          resolve();
+        };
+        const timeout = setTimeout(done, 4000);
+        waiting.addEventListener('statechange', activated);
+        waiting.postMessage({type:'ACTIVATE_UPDATE'});
+      });
+    }
+    applyingUpdate = false;
+    if (!atTable()) location.reload();
+  }
+
+  async function checkLatestBuild(force = false) {
+    if (isNativeApk() || !window.isSecureContext || !navigator.onLine) return;
     const now = Date.now();
-    if (now - lastVersionCheck < 30000) return;
+    if (!force && now - lastVersionCheck < 30000) return;
     lastVersionCheck = now;
     try {
       const res = await fetch('/', { method: 'HEAD', cache: 'no-cache' });
       const running = document.querySelector('meta[name="x-domino-build"]')?.content;
       const latest = res.headers.get('x-domino-build');
-      if (running && latest && latest !== running) safeReloadForUpdate();
+      if (res.ok && running && latest && latest !== running) {
+        availableBuild = latest;
+        renderUpdatePrompt();
+      }
     } catch {
       // Ignore transient network failures during background sync check.
     }
@@ -120,20 +148,24 @@
     document.getElementById('install-copy-link')?.addEventListener('click', copyAppLink);
     updateInstallControls();
 
+    document.getElementById('app-update-now')?.addEventListener('click', applyUpdate);
+    document.getElementById('app-update-later')?.addEventListener('click', () => {
+      dismissedBuild = availableBuild;
+      renderUpdatePrompt();
+    });
     window.addEventListener('x-domino-home', () => {
-      if (updatePending) safeReloadForUpdate();
-      else checkLatestBuild();
+      renderUpdatePrompt();
+      checkLatestBuild();
     });
     if ('serviceWorker' in navigator && !isNativeApk()) {
-      let hadController = Boolean(navigator.serviceWorker.controller);
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (hadController) safeReloadForUpdate();
-        hadController = true;
-      });
-      navigator.serviceWorker.addEventListener('message', event => {
-        if (event.data?.type === 'SW_UPDATED' && hadController) safeReloadForUpdate();
-      });
       navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(reg => {
+        registration = reg;
+        reg.addEventListener('updatefound', () => {
+          const installing = reg.installing;
+          installing?.addEventListener('statechange', () => {
+            if (installing.state === 'installed') checkLatestBuild(true);
+          });
+        });
         reg.update().catch(() => {});
         window.addEventListener('focus', () => {
           reg.update().catch(() => {});
@@ -150,7 +182,7 @@
       });
       checkLatestBuild();
     } else if (!isNativeApk()) {
-      window.addEventListener('focus', checkLatestBuild);
+      window.addEventListener('focus', () => checkLatestBuild());
       checkLatestBuild();
     }
   });

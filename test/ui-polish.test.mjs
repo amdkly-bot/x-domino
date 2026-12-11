@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import worker from '../dist/server/index.js';
+import {localAssets} from '../scripts/local-assets.mjs';
 
 const source = name => readFileSync(new URL(`../worker/${name}`, import.meta.url), 'utf8');
 const html = source('game.html');
@@ -47,7 +48,7 @@ test('an invite response includes OpenGraph title, description and a served abso
   for (const key of ['title', 'description', 'image']) assert.match(head, new RegExp(`property="og:${key}" content="[^\"]+"`));
   const image = new URL(head.match(/property="og:image" content="([^"]+)"/)[1]);
   assert.equal(image.origin, 'https://play.x-domino.com');
-  const artwork = await worker.fetch(new Request(image));
+  const artwork = await worker.fetch(new Request(image), {ASSETS:localAssets});
   assert.equal(artwork.status, 200);
   assert.match(artwork.headers.get('Content-Type'), /^image\//);
 });

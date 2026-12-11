@@ -263,7 +263,10 @@
         endWatchBtn: { ar: 'إنهاء المشاهدة', en: 'Stop Watching' },
         momentDismissTitle: { ar: 'اضغط للإخفاء', en: 'Tap to dismiss' },
         enableMomentAudio: { ar: 'تشغيل الصوت', en: 'Enable sound' },
-        clubHubLabel: { ar: 'نادي إكس دومينو', en: 'X Domino Club' }
+        clubHubLabel: { ar: 'نادي إكس دومينو', en: 'X Domino Club' },
+        appUpdateAvailable: { ar: 'فيه تحديث جديد للعبة.', en: 'A game update is available.' },
+        appUpdateNow: { ar: 'حدّث دلوقتي', en: 'Update now' },
+        appUpdateLater: { ar: 'لاحقًا', en: 'Later' }
       };
 
       const rulesListHTML = {

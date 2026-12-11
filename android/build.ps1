@@ -3,7 +3,8 @@ param(
     [string]$Jdk = 'C:\Users\first\Documents\Codex\x-domino-android-tools\jdk\jdk-17.0.21.1+2',
     [string]$PlatformJar = 'C:\Users\first\Documents\Codex\x-domino-android-tools\platforms-android-36\android-36\android.jar',
     [string]$BuildTools = 'C:\Users\first\Documents\Codex\x-domino-android-tools\build-tools-36.0.0\android-16',
-    [string]$Website = ''
+    [string]$Website = '',
+    [switch]$NoReleaseCopy
 )
 
 $ErrorActionPreference = 'Stop'
@@ -61,7 +62,9 @@ try {
     $manifestText = Get-Content -LiteralPath 'AndroidManifest.xml' -Raw
     $verMatch = [regex]::Match($manifestText, 'versionName="([^"]+)"')
     $verName = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { '0.11' }
-    Copy-Item -Force $apk (Join-Path $releaseDir "X-Domino-$verName.apk")
+    if (!$NoReleaseCopy) {
+        Copy-Item -Force $apk (Join-Path $releaseDir "X-Domino-$verName.apk")
+    }
     Write-Output $apk
 } finally {
     Pop-Location

@@ -23,6 +23,7 @@ import org.json.JSONObject;
 /** Serves only the offline game shell and the invited room on the private network. */
 final class BrowserLan implements AutoCloseable {
     interface Page { byte[] html() throws IOException; }
+    interface Assets { GameAssets.PublicAsset load(String path, String range) throws IOException; }
     interface Room { String dispatch(String envelope, String code) throws Exception; }
 
     private final ServerSocket server = new ServerSocket();
@@ -32,7 +33,7 @@ final class BrowserLan implements AutoCloseable {
     private final String address;
     private volatile String roomCode;
 
-    BrowserLan(InetAddress ip, Page page, Room room) throws IOException {
+    BrowserLan(InetAddress ip, Page page, Assets assets, Room room) throws IOException {
         address = ip.getHostAddress();
         if (!LanConnection.privateAddress(address)) {
             server.close();
@@ -45,7 +46,7 @@ final class BrowserLan implements AutoCloseable {
         token = hex.toString();
         try { server.bind(new InetSocketAddress(ip, 0), 16); }
         catch (IOException error) { server.close(); throw error; }
-        Thread listener = new Thread(() -> accept(page, room), "Domino browser LAN");
+        Thread listener = new Thread(() -> accept(page, assets, room), "Domino browser LAN");
         listener.setDaemon(true);
         listener.start();
     }
@@ -57,17 +58,17 @@ final class BrowserLan implements AutoCloseable {
 
     private String authority() { return address + ":" + server.getLocalPort(); }
 
-    private void accept(Page page, Room room) {
+    private void accept(Page page, Assets assets, Room room) {
         while (!server.isClosed()) {
             try {
                 Socket peer = server.accept();
-                try { workers.execute(() -> serve(peer, page, room)); }
+                try { workers.execute(() -> serve(peer, page, assets, room)); }
                 catch (RejectedExecutionException busy) { peer.close(); }
             } catch (IOException closed) { return; }
         }
     }
 
-    private void serve(Socket peer, Page page, Room room) {
+    private void serve(Socket peer, Page page, Assets assets, Room room) {
         try (Socket socket = peer) {
             socket.setSoTimeout(5000);
             BufferedInputStream in = new BufferedInputStream(socket.getInputStream());
@@ -87,8 +88,18 @@ final class BrowserLan implements AutoCloseable {
             String origin = headers.get("origin");
             if (origin != null && !origin.equals("http://" + authority())) return;
             String method = request[0], path = request[1];
-            if (method.equals("GET") && path.split("[?]", 2)[0].equals("/")) {
+            String pathname = path.split("[?]", 2)[0];
+            if (method.equals("GET") && pathname.equals("/")) {
                 reply(out, 200, "text/html", page.html());
+                return;
+            }
+            if (method.equals("GET") && GameAssets.publicMime(pathname) != null) {
+                try {
+                    GameAssets.PublicAsset resource = assets.load(pathname, headers.get("range"));
+                    reply(out, resource.status, resource.mime, resource.bytes, resource.headers);
+                } catch (IOException absent) {
+                    reply(out, 404, "text/plain", new byte[0]);
+                }
                 return;
             }
             String key = headers.get("x-domino-lan");
@@ -138,11 +149,20 @@ final class BrowserLan implements AutoCloseable {
     }
 
     private static void reply(OutputStream out, int status, String type, byte[] content) throws IOException {
+        reply(out, status, type + "; charset=utf-8", content, java.util.Collections.emptyMap());
+    }
+
+    private static void reply(OutputStream out, int status, String type, byte[] content, Map<String, String> headers) throws IOException {
+        StringBuilder metadata = new StringBuilder();
+        for (Map.Entry<String, String> entry : headers.entrySet()) {
+            metadata.append(entry.getKey()).append(": ").append(entry.getValue()).append("\r\n");
+        }
+        if (!headers.containsKey("Cache-Control")) metadata.append("Cache-Control: no-store\r\n");
         out.write(bytes("HTTP/1.1 " + status + " Response\r\n"
-            + "Content-Length: " + content.length + "\r\nContent-Type: " + type + "; charset=utf-8\r\n"
-            + "Connection: close\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\n"
-            + "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
-            + "connect-src 'self'; img-src data: 'self'; media-src data:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'\r\n\r\n"));
+            + "Content-Length: " + content.length + "\r\nContent-Type: " + type + "\r\n"
+            + "Connection: close\r\nReferrer-Policy: no-referrer\r\n" + metadata
+            + "Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+            + "connect-src 'self'; img-src data: 'self'; media-src 'self' data:; manifest-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'\r\n\r\n"));
         out.write(content);
     }
 

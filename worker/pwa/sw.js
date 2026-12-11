@@ -1,5 +1,6 @@
 const reactionClip = /* REACTION_CLIP */ null;
-const offlineCache = 'x-domino-offline-v2-' + reactionClip;
+const buildVersion = /* BUILD_VERSION */ null;
+const offlineCache = 'x-domino-offline-' + buildVersion;
 const offlinePage = '/app-offline.html';
 
 self.addEventListener('install', event => {
@@ -7,8 +8,11 @@ self.addEventListener('install', event => {
     const cache = await caches.open(offlineCache);
     await cache.add(new Request(offlinePage, { cache: 'reload' }));
     if (reactionClip) await cache.add(reactionClip).catch(() => {});
-    await self.skipWaiting();
   })());
+});
+
+self.addEventListener('message', event => {
+  if (event.data?.type === 'ACTIVATE_UPDATE') event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener('activate', event => {
@@ -17,11 +21,6 @@ self.addEventListener('activate', event => {
     await Promise.all(keys
       .filter(key => key.startsWith('x-domino-offline-') && key !== offlineCache)
       .map(key => caches.delete(key)));
-    await self.clients.claim();
-    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const client of clients) {
-      client.postMessage({ type: 'SW_UPDATED', version: offlineCache });
-    }
   })());
 });
 

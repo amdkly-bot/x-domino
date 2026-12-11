@@ -201,7 +201,8 @@ public final class MainActivity extends Activity {
                                 .replace("<script src=\"/android-client.js\"></script>", "")
                                 .getBytes(java.nio.charset.StandardCharsets.UTF_8);
                         }
-                    }, (input, code) -> localEngine.dispatch(validatedRequest(input, code)));
+                    }, (path, range) -> GameAssets.openPublicAsset(this, path, range),
+                       (input, code) -> localEngine.dispatch(validatedRequest(input, code)));
                 } catch (java.io.IOException unavailable) {
                     server.close();
                     throw unavailable;
@@ -292,6 +293,7 @@ public final class MainActivity extends Activity {
         game.getSettings().setMediaPlaybackRequiresUserGesture(false);
         outer.addView(game, new LinearLayout.LayoutParams(-1, 0, 1));
         if ("online".equals(mode) || "account".equals(mode)) {
+            GameAssets.markOnlineApp(game);
             game.setWebViewClient(new WebViewClient() {
                 @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                     Uri uri = request.getUrl();
@@ -302,7 +304,9 @@ public final class MainActivity extends Activity {
                     return true;
                 }
                 @Override public void onPageFinished(WebView view, String url) {
-                    view.evaluateJavascript("document.getElementById('install-app-btn')?.setAttribute('hidden','');document.getElementById('club-install-btn')?.setAttribute('hidden','')", null);
+                    if (Uri.parse(ONLINE).getHost().equals(Uri.parse(url).getHost())) {
+                        view.evaluateJavascript("window.AndroidApp = true;document.getElementById('install-app-btn')?.setAttribute('hidden','');document.getElementById('club-install-btn')?.setAttribute('hidden','')", null);
+                    }
                 }
             });
             game.loadUrl(ONLINE + "?section=" + mode);

@@ -221,6 +221,4 @@ test('entry point revalidates and versioned assets are immutable and stay out of
   const partial = await worker.fetch(new Request(origin + video, { headers: { Range: 'bytes=0-31' } }), env);
   assert.equal(partial.status, 206);
   assert.equal((await partial.arrayBuffer()).byteLength, 32);
-  const bundled = await worker.fetch(new Request('https://appassets.androidplatform.net/'));
-  assert.match(await bundled.text(), /data:video\/mp4;base64,/);
 });

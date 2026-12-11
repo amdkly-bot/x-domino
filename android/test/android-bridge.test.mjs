@@ -5,6 +5,25 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import vm from 'node:vm';
 
+test('the Android shell loads one copy of each game asset without embedded media or APKs', async () => {
+  const assets = new URL('../out/assets/', import.meta.url);
+  const html = await readFile(new URL('game.html', assets), 'utf8');
+  const engine = await readFile(new URL('engine.js', assets), 'utf8');
+  assert.doesNotMatch(html, /data:video\/mp4;base64,|X-Domino-[\d.]+\.apk/);
+  assert.doesNotMatch(engine, /data:video\/mp4;base64,|<!DOCTYPE html>/i);
+  const script = html.match(/src="\/(assets\/game\.[a-f\d]+\.js)"/)[1];
+  const style = html.match(/href="\/(assets\/game\.[a-f\d]+\.css)"/)[1];
+  const module = await readFile(new URL(script, assets), 'utf8');
+  const css = await readFile(new URL(style, assets), 'utf8');
+  assert.match(css, /#timer-pill/);
+  const videos = [...new Set([...module.matchAll(/\/(assets\/[\w.-]+\.mp4)/g)].map(match => match[1]))];
+  assert.ok(videos.length >= 3);
+  for (const path of videos) {
+    const file = await readFile(new URL(path, assets));
+    assert.equal(file.toString('ascii', 4, 8), 'ftyp');
+  }
+});
+
 test('Android host processes a two-player room through the bundled engine and SQL bridge', async t => {
   const db = new DatabaseSync(':memory:');
   const schema = JSON.parse(await readFile(new URL('../out/assets/schema.json', import.meta.url)));

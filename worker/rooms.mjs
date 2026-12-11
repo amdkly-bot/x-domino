@@ -931,47 +931,36 @@ async function handleRoom(request, env, code) {
   throw new RequestError(409, 'الغرفة اتحدّثت. جرب تاني.');
 }
 
-function decodeAsset(path) {
-  return Uint8Array.from(atob(pwaAssets[path].content), char => char.charCodeAt(0));
-}
-
-function nativeGameHTML() {
-  const { script, styles, icons, media } = offlineBundle;
-  const decoder = new TextDecoder();
-  let code = decoder.decode(decodeAsset(script));
-  for (const path of media) {
-    const { type, content } = pwaAssets[path];
-    code = code.replaceAll(path, 'data:' + type + ';base64,' + content);
-  }
-  let html = gameHTML
-    .replace(`<script type="module" src="${script}"></script>`, () => `<script type="module">${code}</script>`)
-    .replace(`<link rel="stylesheet" href="${styles}">`, () => '<style>' + decoder.decode(decodeAsset(styles)) + '</style>');
-  for (const [original, versioned] of Object.entries(icons)) html = html.replaceAll(`"${versioned}"`, `"${original}"`);
-  return html;
-}
-
-function servePwaAsset(path, request) {
+async function servePwaAsset(path, request, env) {
+  if (!env?.ASSETS) return new Response('Asset binding unavailable', {status:503});
+  const asset = await env.ASSETS.fetch(request);
+  if (asset.status !== 304 && !asset.ok && asset.status !== 416) return asset;
   const { type, immutable } = pwaAssets[path];
-  const headers = {
-    'Content-Type': type,
-    'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
-    'X-Content-Type-Options': 'nosniff',
-  };
-  const body = request.method === 'HEAD' ? null : decodeAsset(path);
-  if (type.startsWith('video/') || type.startsWith('audio/')) {
-    headers['Accept-Ranges'] = 'bytes';
+  const headers = new Headers(asset.headers);
+  headers.set('Content-Type', type);
+  headers.set('Cache-Control', immutable && asset.status !== 416 ? 'public, max-age=31536000, immutable' : 'no-cache');
+  headers.set('X-Content-Type-Options', 'nosniff');
+  if (type.startsWith('video/')) {
+    headers.set('Accept-Ranges', 'bytes');
     const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('Range') ?? '');
-    if (body && range && (range[1] || range[2])) {
-      const start = range[1] ? Number(range[1]) : Math.max(0, body.length - Number(range[2]));
-      const end = range[1] && range[2] ? Math.min(body.length - 1, Number(range[2])) : body.length - 1;
+    const ifRange = request.headers.get('If-Range');
+    if (request.method === 'GET' && asset.status === 200 && range && (range[1] || range[2]) &&
+        (!ifRange || ifRange === headers.get('ETag'))) {
+      const bytes = new Uint8Array(await asset.arrayBuffer());
+      const start = range[1] ? Number(range[1]) : Math.max(0, bytes.length - Number(range[2]));
+      const end = range[1] && range[2] ? Math.min(bytes.length - 1, Number(range[2])) : bytes.length - 1;
       if (start > end) {
-        return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + body.length } });
+        headers.set('Cache-Control', 'no-cache');
+        headers.set('Content-Range', 'bytes */' + bytes.length);
+        headers.delete('Content-Length');
+        return new Response(null, {status:416, headers});
       }
-      headers['Content-Range'] = `bytes ${start}-${end}/${body.length}`;
-      return new Response(body.subarray(start, end + 1), { status: 206, headers });
+      headers.set('Content-Range', `bytes ${start}-${end}/${bytes.length}`);
+      headers.set('Content-Length', String(end - start + 1));
+      return new Response(bytes.subarray(start, end + 1), {status:206, headers});
     }
   }
-  return new Response(body, { headers });
+  return new Response(asset.body, { status: asset.status, headers });
 }
 
 export default {
@@ -982,16 +971,15 @@ export default {
     const url = new URL(request.url);
     const { pathname } = url;
     if (Object.hasOwn(pwaAssets, pathname) && ['GET', 'HEAD'].includes(request.method)) {
-      return servePwaAsset(pathname, request);
+      return servePwaAsset(pathname, request, env);
     }
     if (['/', '/index.html'].includes(pathname) && ['GET', 'HEAD'].includes(request.method)) {
       const publicOrigin = configuredGameOrigin(env);
       if (url.hostname === 'x-domino-friends.autumnalforum16.chatgpt.site' && publicOrigin && publicOrigin !== url.origin) {
         return Response.redirect(new URL(url.pathname + url.search, publicOrigin), 302);
       }
-      const native = url.hostname === 'appassets.androidplatform.net';
-      const unchanged = !native && request.headers.get('If-None-Match') === gameEtag;
-      return new Response(request.method === 'HEAD' || unchanged ? null : native ? nativeGameHTML() : gameHTML, {
+      const unchanged = request.headers.get('If-None-Match') === gameEtag;
+      return new Response(request.method === 'HEAD' || unchanged ? null : gameHTML, {
         status: unchanged ? 304 : 200,
         headers: {
           'Content-Type': 'text/html; charset=utf-8',

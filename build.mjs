@@ -1,15 +1,16 @@
-import { readFile, writeFile, mkdir, readdir, stat } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, readdir, stat, unlink } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import vm from 'node:vm';
 import { roomReactions } from './worker/reactions.mjs';
 const pwaAssets = {};
+const native = new URL(import.meta.url).searchParams.has('native');
 const hash = bytes => createHash('sha256').update(bytes).digest('hex').slice(0, 20);
 
 function hashedAsset(name, type, source) {
   const bytes = Buffer.from(source);
   const dot = name.lastIndexOf('.');
   const path = '/assets/' + name.slice(0, dot) + '.' + hash(bytes) + name.slice(dot);
-  pwaAssets[path] = { type, content: bytes.toString('base64'), immutable: true };
+  pwaAssets[path] = { type, bytes, immutable: true };
   return path;
 }
 
@@ -59,7 +60,7 @@ function compareApkVersions(a, b) {
   }
   return b.mtimeMs - a.mtimeMs;
 }
-if (!new URL(import.meta.url).searchParams.has('native')) {
+if (!native) {
   try {
     const releaseUrl = new URL('./release/', import.meta.url);
     const entries = await readdir(releaseUrl);
@@ -74,6 +75,9 @@ if (!new URL(import.meta.url).searchParams.has('native')) {
       const latest = apks[0];
       const apk = await readFile(new URL(latest.name, releaseUrl));
       const path = hashedAsset(latest.name, 'application/vnd.android.package-archive', apk);
+      for (const previous of apks.slice(1).filter((entry, index) => index === 0 || entry.name === 'X-Domino-0.15.apk')) {
+        hashedAsset(previous.name, 'application/vnd.android.package-archive', await readFile(new URL(previous.name, releaseUrl)));
+      }
       const versionMatch = latest.name.match(/(\d+(?:\.\d+)*)/);
       const versionLabel = versionMatch ? versionMatch[1] : '';
       androidLink = `<a id="install-apk-link" class="install-apk-btn" data-apk-version="${versionLabel}" href="${path}" download="${latest.name}">تحميل تطبيق أندرويد ${versionLabel} (APK)</a>`;
@@ -123,24 +127,43 @@ for (const [name, type] of Object.entries(assetTypes)) {
   if (name === 'sw.js') {
     bytes = Buffer.from(bytes.toString('utf8').replace('/* REACTION_CLIP */ null', JSON.stringify(momentClips.laugh)));
   }
-  pwaAssets['/' + name] = { type, content: bytes.toString('base64') };
+  pwaAssets['/' + name] = { type, bytes };
   if (type === 'image/png') icons['/' + name] = hashedAsset(name, type, bytes);
 }
-const manifest = JSON.parse(Buffer.from(pwaAssets['/app.webmanifest'].content, 'base64'));
+const manifest = JSON.parse(pwaAssets['/app.webmanifest'].bytes);
 for (const icon of manifest.icons) icon.src = icons[icon.src] ?? icon.src;
-pwaAssets['/app.webmanifest'].content = Buffer.from(JSON.stringify(manifest)).toString('base64');
+pwaAssets['/app.webmanifest'].bytes = Buffer.from(JSON.stringify(manifest));
 
 const script = hashedAsset('game.js', 'text/javascript; charset=utf-8', code);
 const styles = hashedAsset('game.css', 'text/css; charset=utf-8', utilities + '\n' + clubStyles + '\n' + tableStyles);
-const offlineBundle = { script, styles, icons, media: [...Object.values(cafeArt), ...Object.values(momentClips), ...Object.values(memeArtwork)] };
 let html = assembled.replace(moduleScript, `<script type="module" src="${script}"></script>`)
   .replace('<!-- GAME_UTILITIES -->', `<link rel="stylesheet" href="${styles}">`)
   .replace('<!-- CLUB_STYLES -->', '');
 for (const [original, versioned] of Object.entries(icons)) html = html.replaceAll(`"${original}"`, `"${versioned}"`);
-const buildVersion = hash(Buffer.from(script + styles + html)).slice(0, 12);
+const swSource = pwaAssets['/sw.js'].bytes.toString('utf8');
+const buildInputs = [html, swSource, pwaAssets['/app-offline.html'].bytes, pwaAssets['/app.webmanifest'].bytes];
+const buildVersion = hash(Buffer.concat(buildInputs.map(input => Buffer.from(input)))).slice(0, 12);
 html = html.replace('<!-- GAME_BUILD -->', '<meta name="x-domino-build" content="' + buildVersion + '">');
-const swSource = Buffer.from(pwaAssets['/sw.js'].content, 'base64').toString('utf8');
-pwaAssets['/sw.js'].content = Buffer.from(swSource.replace('x-domino-offline-v1', 'x-domino-offline-' + buildVersion)).toString('base64');
+pwaAssets['/sw.js'].bytes = Buffer.from(swSource.replace('/* BUILD_VERSION */ null', JSON.stringify(buildVersion)));
 
-await mkdir(new URL('./dist/server', import.meta.url), { recursive: true });
-await writeFile(new URL('./dist/server/index.js', import.meta.url), `const gameHTML = ${JSON.stringify(html)};\nconst buildVersion = ${JSON.stringify(buildVersion)};\nconst gameEtag = ${JSON.stringify('"' + hash(html) + '"')};\nconst offlineBundle = ${JSON.stringify(offlineBundle)};\nconst pwaAssets = ${JSON.stringify(pwaAssets)};\nconst roomReactions = ${JSON.stringify(roomReactions)};\n${rules}\n${accounts}\n${recovery}\n${social}\n${lobby}\n${roomSync}\n${cafeCatalog}\n${economy}\n${server}`);
+const output = new URL(native ? './android/out/game-build/' : './dist/', import.meta.url);
+const publicDir = new URL('public/', output);
+const binaries = new URL('assets/', publicDir);
+await mkdir(binaries, { recursive: true });
+// Remove only stale files produced by this build in the hashed asset directory.
+for (const entry of await readdir(binaries, { withFileTypes: true })) {
+  if (entry.isFile() && /\.[a-f0-9]{20}\.[a-z0-9]+$/.test(entry.name) && !pwaAssets['/assets/' + entry.name]) {
+    await unlink(new URL(entry.name, binaries));
+  }
+}
+for (const [path, {bytes}] of Object.entries(pwaAssets)) {
+  if (native && path !== '/app.webmanifest' && !path.startsWith('/assets/')) continue;
+  await writeFile(new URL(path.slice(1), publicDir), bytes);
+}
+const assetMetadata = native ? {} : Object.fromEntries(Object.entries(pwaAssets).map(([path, {type, immutable}]) => [path, {type, immutable}]));
+if (native) {
+  html = html.replace('<head>', '<head><script src="/android-client.js"></script>');
+  await writeFile(new URL('game.html', output), html);
+}
+await mkdir(new URL('server/', output), { recursive: true });
+await writeFile(new URL('server/index.js', output), `const gameHTML = ${JSON.stringify(native ? '' : html)};\nconst buildVersion = ${JSON.stringify(buildVersion)};\nconst gameEtag = ${JSON.stringify('"' + hash(html) + '"')};\nconst pwaAssets = ${JSON.stringify(assetMetadata)};\nconst roomReactions = ${JSON.stringify(roomReactions)};\n${rules}\n${accounts}\n${recovery}\n${social}\n${lobby}\n${roomSync}\n${cafeCatalog}\n${economy}\n${server}`);

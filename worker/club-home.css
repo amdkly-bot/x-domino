@@ -302,6 +302,25 @@
 }
 #decision-buttons:empty { display: none; }
 
+#app-update-notice:not([hidden]) {
+  position: fixed;
+  inset-inline-end: max(12px, env(safe-area-inset-right));
+  inset-block-end: max(12px, env(safe-area-inset-bottom));
+  z-index: 43;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 24px);
+  padding: 8px 12px;
+  border: 1px solid #b48a48;
+  border-radius: 12px;
+  background: #24170f;
+  color: #fff1cf;
+}
+#app-update-notice button { min-block-size: 40px; }
+body.at-table #app-update-notice:not([hidden]) { display: none; }
+
 @media (any-pointer: coarse) {
   body #app > header button,
   body #app header :is(#btn-menu, #btn-table-exit),

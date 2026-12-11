@@ -601,6 +601,12 @@
     </footer>
   </div>
 
+  <aside id="app-update-notice" hidden aria-labelledby="app-update-label">
+    <p id="app-update-label" role="status" data-i18n="appUpdateAvailable">فيه تحديث جديد للعبة.</p>
+    <button type="button" id="app-update-now" class="primary-action" data-i18n="appUpdateNow">حدّث دلوقتي</button>
+    <button type="button" id="app-update-later" class="secondary-action" data-i18n="appUpdateLater">لاحقًا</button>
+  </aside>
+
   <aside id="moment-clip" class="moment-clip" data-kind="clip" hidden tabindex="0" onclick="UI.dismissMomentClip()" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); UI.dismissMomentClip(); }" title="اضغط للإخفاء" data-i18n-title="momentDismissTitle">
     <video id="moment-video" muted playsinline preload="none" disablepictureinpicture></video>
     <div id="moment-meme"></div>
