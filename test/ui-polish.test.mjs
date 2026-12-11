@@ -142,7 +142,7 @@ test('hand action highlights distinguish legal moves from dimmed tiles', () => {
 test('online exit dialog selects the ten-loss action only in multiplayer', () => {
   const method = html.slice(html.indexOf('exitTable() {'), html.indexOf('confirmTableExit() {'));
   const button = {dataset:{}};
-  const context = vm.createContext({onlineState:{active:true,roomData:{}}, t:key=>key,
+  const context = vm.createContext({onlineState:{active:true,roomData:{}}, engine:{matchOver:false,turnState:'ROUND_OVER'}, t:key=>key,
     document:{getElementById:id=>id==='table-exit-dialog'?{showModal(){}}:button}});
   vm.runInContext('const ui = {' + method + '}; ui.exitTable()', context);
   assert.equal(button.dataset.i18n, 'onlineExitBtn');
@@ -182,4 +182,27 @@ test('a confirmed online play paints the authoritative table only once with inpu
   assert.equal(await context.onlineAction('play',{tileId:'tile'}),true);
   assert.equal(lockedAtApply,false);
   assert.equal(paints,1);
+});
+
+test('finished matches leave immediately through the common exit control', () => {
+  const method = html.slice(html.indexOf('exitTable() {'), html.indexOf('confirmTableExit() {'));
+  for (const active of [true,false]) {
+    const calls = [];
+    const context = vm.createContext({engine:{matchOver:true},onlineState:{active},
+      leaveOnlineRoom:()=>calls.push('online'), leaveLocalMatch:()=>calls.push('local')});
+    vm.runInContext('const ui = {' + method + '}; ui.exitTable()',context);
+    assert.deepEqual(calls,[active?'online':'local']);
+  }
+});
+
+test('both final result views offer exit during the new-match countdown', () => {
+  const exits = [{hidden:true},{hidden:true}];
+  const next = {};
+  const context = vm.createContext({engine:{turnState:'ROUND_OVER',matchOver:true},
+    onlineState:{active:true,mySeat:0,roomData:{seats:[{}],roundReadyAt:Date.now()+10000}},
+    document:{querySelectorAll:()=>exits},cafeId:()=>next,tr:ar=>ar});
+  vm.runInContext(html.slice(html.indexOf('function refreshRoundCountdown('),html.indexOf('function renderRoundReadiness(')),context);
+  context.refreshRoundCountdown();
+  assert.deepEqual(exits.map(exit=>exit.hidden),[false,false]);
+  assert.equal(next.disabled,true);
 });

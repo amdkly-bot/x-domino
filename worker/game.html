@@ -4465,8 +4465,9 @@
         const deadline=onlineState.active ? room?.roundReadyAt : localResultDeadline;
         const seconds=deadline ? Math.max(0,Math.ceil((deadline-Date.now()-(onlineState.resultClockOffset || 0))/1000)) : 0;
         const ready=Boolean(room?.seats[onlineState.mySeat]?.ready);
-        const choice=engine.matchOver && seconds===0 && !onlineState.watchKey;
-        for(const exit of document.querySelectorAll('.result-exit')) exit.hidden=!choice;
+        const finished=engine.matchOver && !onlineState.watchKey;
+        const choice=finished && seconds===0;
+        for(const exit of document.querySelectorAll('.result-exit')) exit.hidden=!finished;
         for(const id of ['btn-result-action','btn-next-from-board']) {
           const button=cafeId(id);
           button.disabled=ready || (engine.matchOver && seconds>0);
@@ -5069,6 +5070,7 @@
         leaveOnlineRoom,
         openHotspot: () => window.AndroidGame?.startHotspot ? window.AndroidGame.startHotspot() : roomStatus('افتح وضع هوتسبوت من تطبيق أندرويد عشان تستضيف. للدخول اطلب رابط الغرفة من صاحب الهوتسبوت.'),
         exitTable() {
+          if (engine?.matchOver) return onlineState.active ? leaveOnlineRoom() : leaveLocalMatch();
           const button = document.getElementById('confirm-table-exit');
           button.dataset.i18n = onlineState.active && !onlineState.roomData?.solo && !onlineState.roomData?.spectator
             ? 'onlineExitBtn' : 'confirmExitBtn';
