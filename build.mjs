@@ -14,13 +14,15 @@ function hashedAsset(name, type, source) {
   return path;
 }
 
-const template = await readFile(new URL('./worker/game.html', import.meta.url), 'utf8');
-const utilities = await readFile(new URL('./worker/utilities.css', import.meta.url), 'utf8');
-const client = await readFile(new URL('./worker/club-ui.js', import.meta.url), 'utf8');
-const clubHome = await readFile(new URL('./worker/club-home.js', import.meta.url), 'utf8');
-const siteI18n = await readFile(new URL('./worker/i18n.js', import.meta.url), 'utf8');
-const clubStyles = await readFile(new URL('./worker/club-home.css', import.meta.url), 'utf8');
-const install = await readFile(new URL('./worker/pwa/install-ui.js', import.meta.url), 'utf8');
+const readWorkerText = file => readFile(new URL('./worker/' + file, import.meta.url), 'utf8');
+
+const template = await readWorkerText('game.html');
+const utilities = await readWorkerText('utilities.css');
+const client = await readWorkerText('club-ui.js');
+const clubHome = await readWorkerText('club-home.js');
+const siteI18n = await readWorkerText('i18n.js');
+const clubStyles = await readWorkerText('club-home.css');
+const install = await readWorkerText('pwa/install-ui.js');
 const momentClips = Object.fromEntries(await Promise.all(Object.entries(roomReactions.clip).map(async ([name, entry]) => {
   const filename = entry.file ?? name + '.mp4';
   const clip = await readFile(new URL('./worker/media/' + filename, import.meta.url));
@@ -31,18 +33,17 @@ const memeArtwork = Object.fromEntries(await Promise.all(faceNames.map(async nam
   const image = await readFile(new URL('./worker/media/memes/' + name + '.jpg', import.meta.url));
   return [name, hashedAsset(name + '.jpg', 'image/jpeg', image)];
 })));
-const cafeSource = file => readFile(new URL('./worker/' + file, import.meta.url), 'utf8');
 const cafeArt = {};
 for (const name of ['cafe', 'navy', 'captain', 'beats', 'afandi', 'uncle', 'layla', 'sailor', 'saidi', 'bald']) {
   const bytes = await readFile(new URL('./worker/media/cafe/' + name + '.jpg', import.meta.url));
   cafeArt[name] = hashedAsset(name + '.jpg', 'image/jpeg', bytes);
 }
-cafeArt.interior = hashedAsset('cafe-interior.svg', 'image/svg+xml', await cafeSource('media/cafe/cafe.svg'));
-const cafeCatalog = await cafeSource('cafe-catalog.js');
-const cafeView = await cafeSource('table-view.js');
-const audio = await cafeSource('audio-manager.js');
-const economy = await cafeSource('economy.mjs');
-const tableStyles = await cafeSource('table-view.css');
+cafeArt.interior = hashedAsset('cafe-interior.svg', 'image/svg+xml', await readWorkerText('media/cafe/cafe.svg'));
+const cafeCatalog = await readWorkerText('cafe-catalog.js');
+const cafeView = await readWorkerText('table-view.js');
+const audio = await readWorkerText('audio-manager.js');
+const economy = await readWorkerText('economy.mjs');
+const tableStyles = await readWorkerText('table-view.css');
 // The native build omits the installer so the APK never contains a copy of itself.
 let androidLink = '';
 function parseApkVersion(name) {
@@ -85,7 +86,7 @@ if (!native) {
     if (err?.code !== 'ENOENT') throw err;
   }
 }
-const variants = await cafeSource('standard-domino.js');
+const variants = await readWorkerText('standard-domino.js');
 const assembled = template
   .replace('    // STANDARD_DOMINO', () => variants)
   .replace('<!-- ANDROID_PACKAGE_LINK -->', androidLink)
@@ -105,11 +106,11 @@ if (!rules.includes('const XDominoAI')) throw new Error('Missing domino rules');
 new vm.Script(code);
 new vm.Script(install);
 
-const accounts = await readFile(new URL('./worker/accounts.mjs', import.meta.url), 'utf8');
-const social = await readFile(new URL('./worker/social.mjs', import.meta.url), 'utf8');
-const lobby = await readFile(new URL('./worker/lobby.mjs', import.meta.url), 'utf8');
-const server = await readFile(new URL('./worker/rooms.mjs', import.meta.url), 'utf8');
-const roomSync = await readFile(new URL('./worker/room-sync.mjs', import.meta.url), 'utf8');
+const accounts = await readWorkerText('accounts.mjs');
+const social = await readWorkerText('social.mjs');
+const lobby = await readWorkerText('lobby.mjs');
+const server = await readWorkerText('rooms.mjs');
+const roomSync = await readWorkerText('room-sync.mjs');
 const assetTypes = {
   'app.webmanifest': 'application/manifest+json; charset=utf-8',
   'sw.js': 'text/javascript; charset=utf-8',

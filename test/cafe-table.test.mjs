@@ -740,3 +740,29 @@ test('the crown marker identifies the king even when another seat has fewer poin
   assert.match(context.scoreMarker(0),/score-crown/);
   assert.doesNotMatch(context.scoreMarker(2),/score-crown/);
 });
+
+test('audio initialization retries with a fresh context after setup fails', async () => {
+  const source = readFileSync(new URL('../worker/audio-manager.js',import.meta.url),'utf8');
+  let attempts = 0;
+  let closed = 0;
+  class AudioContext {
+    constructor() { this.attempt = ++attempts; }
+    state = 'running';
+    createGain() {
+      if (this.attempt === 1) throw new Error('gain unavailable');
+      return {gain:{setTargetAtTime(){}},connect(){}};
+    }
+    createBuffer() { return {getChannelData:()=>new Float32Array(1)}; }
+    async close() { closed++; }
+  }
+  const context = vm.createContext({window:{AudioContext},document:{hidden:false,addEventListener(){}},
+    localStorage:{getItem:()=>null},clearTimeout});
+  vm.runInContext(source,context);
+  const audio = vm.runInContext('CafeAudio',context);
+  await audio.unlock();
+  assert.equal(audio.unlocked,false);
+  assert.equal(closed,1);
+  await audio.unlock();
+  assert.equal(attempts,2);
+  assert.equal(audio.unlocked,true);
+});

@@ -348,7 +348,6 @@ function claimAwaySeat(room, body, identity, now) {
   engine.playerNames[index] = member.name;
   updateEngine(room, engine, now, engine.currentTurn === index);
   addMessage(room, 'القهوجي ☕', `${member.name} استلم مكان ${previous.name}.`);
-  return previous.accountId;
 }
 
 function publicRoom(room, uid, revision, spectator = false, now = Date.now()) {
@@ -943,8 +942,8 @@ async function handleRoom(request, env, code) {
     }
     if (claim) {
       checkWatchAccess(room, watchKey, uid, identity.account, now);
-      const departingAccount = claimAwaySeat(room, body, identity, now);
-      if (await commitRoom(db, room, row, now, { departingAccount })) {
+      claimAwaySeat(room, body, identity, now);
+      if (await commitRoom(db, room, row, now)) {
         return json(publicRoom(room, uid, row.revision + 1, false, now));
       }
       continue;

@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
 import {localAssets} from './local-assets.mjs';
@@ -33,5 +34,6 @@ export function localDatabase() {
       }
     }
   };
-  return { sqlite, env: { DB, ASSETS: localAssets, DOMINO_PASSWORD_PEPPER: 'x-domino-local-preview-only-no-production-secrets' } };
+  const localPepper = randomBytes(32).toString('hex');
+  return { sqlite, env: { DB, ASSETS: localAssets, DOMINO_PASSWORD_PEPPER: localPepper } };
 }

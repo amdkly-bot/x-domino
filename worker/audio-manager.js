@@ -58,11 +58,12 @@ class AudioManager {
 
   async unlock() {
     if (typeof window === 'undefined' || document.hidden) return;
+    let initializingContext;
     try {
       if (!this.context) {
         const Context = window.AudioContext || window.webkitAudioContext;
         if (!Context) return;
-        const ctx = this.context = new Context();
+        const ctx = initializingContext = this.context = new Context();
         for (const channel of Object.keys(this.channels)) {
           this.buses[channel] = ctx.createGain();
           this.buses[channel].gain.value = 0;
@@ -74,10 +75,18 @@ class AudioManager {
         const samples = this.noise.getChannelData(0);
         for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
       }
+      initializingContext = null;
       if (this.context.state !== 'running') await this.context.resume();
       this.unlocked = this.context.state === 'running';
       if (this.unlocked) this.syncAmbience();
-    } catch {}
+    } catch {
+      this.unlocked = false;
+      if (initializingContext) {
+        this.context = null;
+        this.buses = {};
+        await initializingContext.close().catch(() => {});
+      }
+    }
   }
 
   active(value) {

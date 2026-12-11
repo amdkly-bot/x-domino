@@ -2,6 +2,10 @@
 node_modules/
 dist/
 
+# Desloppify local state and tooling
+.desloppify/
+.desloppify-*/
+
 # Cloudflare Wrangler local state & secrets
 .wrangler/
 .dev.vars
