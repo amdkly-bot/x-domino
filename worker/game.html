@@ -782,6 +782,12 @@
         </div>
         <button type="button" class="secondary-action" onclick="UI.refreshClubLobby(true)" data-i18n="refreshBtn">تحديث</button>
       </div>
+      <div class="club-leaderboard-seasons" role="group" aria-labelledby="leaderboard-season-label">
+        <span id="leaderboard-season-label" data-i18n="leaderboardSeason">فترة الترتيب</span>
+        <button type="button" class="secondary-action" data-leaderboard-season="all" aria-pressed="true" onclick="UI.selectLeaderboardSeason('all')" data-i18n="leaderboardAllTime">كل الوقت</button>
+        <button type="button" class="secondary-action" data-leaderboard-season="weekly" aria-pressed="false" onclick="UI.selectLeaderboardSeason('weekly')" data-i18n="leaderboardWeekly">الأسبوع الحالي</button>
+        <button type="button" class="secondary-action" data-leaderboard-season="monthly" aria-pressed="false" onclick="UI.selectLeaderboardSeason('monthly')" data-i18n="leaderboardMonthly">الشهر الحالي</button>
+      </div>
       <div id="club-leaderboard-list" class="club-leaderboard-table"></div>
     </section>
 
@@ -916,6 +922,13 @@
           </div>
         </div>
 
+        <label id="bot-difficulty-setting" data-setup="solo" class="grid gap-1.5 rounded-2xl border border-amber-800/50 bg-stone-950/80 p-2.5 text-amber-300">
+          <span data-i18n="botDifficulty">مستوى الكمبيوتر</span>
+          <select id="bot-difficulty" class="setting-control rounded-lg px-2 text-sm">
+            <option value="easy" data-i18n="botDifficultyEasy">سهل</option>
+            <option value="professional" data-i18n="botDifficultyProfessional" selected>محترف</option>
+          </select>
+        </label>
         <p data-setup="quick" class="text-xs text-amber-200/80" data-i18n="quickAllHint">«الكل» بتقبل أي قيمة عند البحث عن طاولة.</p>
         <p data-setup="quick private solo settings" class="text-xs text-amber-200/80" data-i18n="startAllHint">عند بدء ماتش، «الكل» بتختار قيمة من الاختيارات تلقائيًا.</p>
 
@@ -3117,6 +3130,7 @@
             variant: selectedVariant || 'x',
             targetLimit: config.targetLimit,
             turnSeconds: configuredTurnSeconds(selectedVariant),
+            ...(solo ? { botDifficulty: document.getElementById('bot-difficulty').value } : {}),
             ...roomOptions()
           });
           if (data.pending) beginJoinWait(code);
@@ -4842,7 +4856,8 @@
         engine = createDominoEngine({
           variant: selectedVariant || 'x',
           targetLimit: resolveMatchSetting(config.targetLimit, matchLimits, 101),
-          playerNames: names
+          playerNames: names,
+          botDifficulty: document.getElementById('bot-difficulty').value
         });
 
         document.getElementById('setup-modal').classList.add('hidden');
@@ -4866,6 +4881,7 @@
         document.getElementById('fives-match-limit').hidden = !fives;
         for (const panel of modal.querySelectorAll('[data-setup]')) panel.hidden = !panel.dataset.setup.split(' ').includes(mode);
         if (!engine) document.getElementById('table-orientation').hidden = true;
+        document.getElementById('bot-difficulty-setting').hidden = mode !== 'solo' || dominoVariant(selectedVariant) === 'x';
         document.getElementById('club-setup-title').textContent = (typeof getSetupTitle === 'function' ? getSetupTitle(mode) : setupTitles[mode]);
         document.getElementById('leave-current-room').classList.toggle('hidden', !onlineState.active);
         document.getElementById('leave-local-match').classList.toggle('hidden', mode !== 'settings' || !engine || onlineState.active);
@@ -4984,7 +5000,7 @@
       return {
         cafeShop, cafeSoundMenu, openPerformanceReport, dismissMomentClip: stopMomentClip,
         enableMomentAudio,
-        setSiteLanguage, toggleSiteLanguage, selectClubSection, refreshClubLobby, claimDailyChallenge,
+        setSiteLanguage, toggleSiteLanguage, selectClubSection, refreshClubLobby, claimDailyChallenge, selectLeaderboardSeason, openRankedPlayer,
         joinPublicLobbyRoom, quickJoinByCode, togglePresenceMode, chooseLobbySeat,
         computeOrientedVisualTile,
         selectCharacter,

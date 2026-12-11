@@ -74,3 +74,16 @@ test('the friends drawer reports a missing username in the selected language', a
   english = true;
   await assert.rejects(context.friendsRequest('request', {username:'missing'}), /No account found with that username/);
 });
+
+test('leaderboard controls expose three translated seasons and ranked player actions', () => {
+  const html = readFileSync(new URL('../worker/game.html', import.meta.url), 'utf8');
+  const home = readFileSync(new URL('../worker/club-home.js', import.meta.url), 'utf8');
+  const social = readFileSync(new URL('../worker/club-ui.js', import.meta.url), 'utf8');
+  for (const season of ['all','weekly','monthly']) {
+    assert.match(html, new RegExp('data-leaderboard-season="'+season+'"'));
+  }
+  assert.match(home, /searchParams|URLSearchParams/);
+  assert.match(home, /UI\.openRankedPlayer\(this\.dataset\.player\)/);
+  assert.match(social, /profile\.variant[\s\S]{0,120}friendsRequest\('requestRanked'/);
+  assert.match(html, /id="bot-difficulty"[\s\S]*value="easy"[\s\S]*value="professional"/);
+});

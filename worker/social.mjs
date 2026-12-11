@@ -130,7 +130,10 @@ function friendAccountId(uid) {
 
 async function sendFriendRequest(db, me, body) {
   let target;
-  if (body.username !== undefined) {
+  if (body.action === 'requestRanked') {
+    target = friendAccountId(body.uid);
+    await queryRankedPlayer(db, target, dominoVariant(body.variant), Date.now());
+  } else if (body.username !== undefined) {
     const account = await db.prepare('SELECT id FROM accounts WHERE username = ?').bind(readUsername(body.username)).first();
     check(account, 404, 'مفيش حساب باليوزر نيم ده.');
     target = account.id;
@@ -220,8 +223,8 @@ async function handleFriends(request, db) {
       .bind(me.id, body.roomCode).run();
     return json(await friendsOverview(db, me));
   }
-  if (body.action === 'request' || body.action === 'add') {
-    if (body.username !== undefined) {
+  if (['request', 'add', 'requestRanked'].includes(body.action)) {
+    if (body.username !== undefined || body.action === 'requestRanked') {
       const limited = await limitAction(db, 'friendSearch', me.id, Date.now());
       if (limited) return limited;
     }

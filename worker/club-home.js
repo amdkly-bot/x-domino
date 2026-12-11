@@ -57,6 +57,7 @@
       let clubHistory = null;
       let clubHistoryUser = null;
       let activeClubSection = 'home';
+      let leaderboardSeason = 'all';
       let clubLobbyState = { leaderboard: [], rooms: [], challenges: [], dayKey: '' };
       let clubLobbyBusy = false;
       let clubLobbyPollTimer = null;
@@ -232,11 +233,13 @@
         }
         clubLobbyBusy = true;
         const variant = selectedVariant || 'x';
+        const season = leaderboardSeason;
+        const params = new URLSearchParams({ variant, season });
         try {
-          const response = await fetch('/api/lobby?variant=' + variant, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+          const response = await fetch('/api/lobby?' + params, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
           if (response.ok) {
             const data = await response.json();
-            if (variant !== (selectedVariant || 'x')) return;
+            if (variant !== (selectedVariant || 'x') || season !== leaderboardSeason) return;
             clubLobbyState = {
               leaderboard: Array.isArray(data.leaderboard) ? data.leaderboard : [],
               rooms: Array.isArray(data.rooms) ? data.rooms : [],
@@ -252,7 +255,7 @@
         } finally {
           clubLobbyBusy = false;
           renderClubLobbyHub();
-          if (variant !== (selectedVariant || 'x')) void refreshClubLobby();
+          if (variant !== (selectedVariant || 'x') || season !== leaderboardSeason) void refreshClubLobby();
         }
       }
 
@@ -350,11 +353,22 @@
         }).join('');
       }
 
+      function selectLeaderboardSeason(season) {
+        if (season === leaderboardSeason || !['all', 'weekly', 'monthly'].includes(season)) return;
+        leaderboardSeason = season;
+        clubLobbyState.leaderboard = [];
+        for (const button of document.querySelectorAll('[data-leaderboard-season]')) {
+          button.setAttribute('aria-pressed', String(button.dataset.leaderboardSeason === season));
+        }
+        void refreshClubLobby();
+        renderGlobalLeaderboard();
+      }
+
       function renderGlobalLeaderboard() {
         const list = document.getElementById('club-leaderboard-list');
         if (!list) return;
         if (!clubLobbyState.leaderboard.length) {
-          list.innerHTML = `<div class="club-empty-box"><p>${tr('لا يوجد لاعبون مسجلون في لوحة المتصدرين بعد.', 'No ranked players on the leaderboard yet.')}</p></div>`;
+          list.innerHTML = `<div class="club-empty-box"><p>${clubLobbyBusy ? tr('جاري تحميل الترتيب…', 'Loading rankings…') : tr('لا توجد نتائج مصنفة في الفترة دي.', 'No ranked results for this period.')}</p></div>`;
           return;
         }
         const statusLabels = isEn()
@@ -363,23 +377,23 @@
         list.innerHTML = clubLobbyState.leaderboard.map(entry => {
           const char = CHARACTERS.find(c => c.id === entry.avatar) || CHARACTERS[0];
           const medal = entry.rank === 1 ? '🥇' : entry.rank === 2 ? '🥈' : entry.rank === 3 ? '🥉' : `#${entry.rank}`;
-          return `<div class="club-leader-row ${entry.mine ? 'club-leader-mine' : ''}" data-rank="${entry.rank}">
-            <div class="club-leader-rank">${medal}</div>
-            <div class="club-leader-user">
+          return `<button type="button" data-player="${escapeHTML(entry.uid)}" onclick="UI.openRankedPlayer(this.dataset.player)" class="club-leader-row ${entry.mine ? 'club-leader-mine' : ''}" data-rank="${entry.rank}">
+            <span class="club-leader-rank">${medal}</span>
+            <span class="club-leader-user">
               ${renderAvatarSVG(char, 38)}
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5">
+              <span class="min-w-0">
+                <span class="flex items-center gap-1.5">
                   <strong class="truncate">${escapeHTML(entry.nickname)}</strong>
                   ${entry.mine ? `<span class="club-you-pill">${tr('أنت', 'You')}</span>` : ''}
-                </div>
-                <small><bdi dir="ltr">lvl ${entry.level}</bdi> · ${entry.wins} ${tr('فوز', 'wins')}</small>
-              </div>
-            </div>
-            <div class="club-leader-score">
+                </span>
+                <small>${leaderboardSeason === 'all' ? `<bdi dir="ltr">lvl ${entry.level}</bdi> · ` : ''}${entry.wins} ${tr('فوز', 'wins')}</small>
+              </span>
+            </span>
+            <span class="club-leader-score">
               <span class="club-friend-status" data-presence="${entry.presence}"><span class="club-status-dot" aria-hidden="true"></span>${statusLabels[entry.presence] || statusLabels.offline}</span>
               <strong class="club-points-pill">${entry.levelPoints} ${tr('نقطة', 'pts')}</strong>
-            </div>
-          </div>`;
+            </span>
+          </button>`;
         }).join('');
       }
 

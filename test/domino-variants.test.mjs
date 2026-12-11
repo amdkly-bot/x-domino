@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
+import {createHash, randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
@@ -244,13 +244,13 @@ test('reaching 51 waits for a player to empty their hand before deciding the mat
   engine.currentTurn = 1;
   engine.scores[1] = 46;
   engine.hands[1] = [{id:'double',a:5,b:5},{id:'spare',a:0,b:1}];
+  engine.hands[2] = [{id:'last-five',a:0,b:5}];
   assert.equal(engine.playTile(1,'double','left').ok,true);
   assert.equal(engine.scores[1],51);
   assert.equal(engine.hands[1].length,1);
   assert.equal(engine.turnState,'NORMAL');
   assert.equal(engine.matchOver,false);
   assert.equal(engine.currentTurn,2);
-  engine.hands[2] = [{id:'last-five',a:0,b:5}];
   assert.equal(engine.playTile(2,'last-five','right').ok,true);
   assert.equal(engine.roundSummary.finisherSeat,2);
   assert.equal(engine.matchOver,true);
@@ -380,4 +380,57 @@ test('a stalled fourth American arm can be opened by a player who already filled
   assert.deepEqual([...engine.getAllowedArms()],['top']);
   assert.ok(engine.playTile(0,'extra-six','top').ok);
   assert.equal(engine.scores[0],4);
+});
+
+test('American professional bots score the fourth arm while easy bots shed the heaviest tile', () => {
+  const engine = createEngine({variant:'fives', numPlayers:4, botDifficulty:'professional'});
+  engine.startRound();
+  engine.board.center = {tile:{a:6,b:6}, player:0};
+  for (const [arm, pip, player] of [['left',2,1],['right',3,2],['top',4,0]]) {
+    engine.board.arms[arm] = {openValue:pip, tiles:[{tile:{a:6,b:pip}, player}], sealed:false};
+  }
+  engine.board.arms.bottom.openValue = 6;
+  engine.currentTurn = 3;
+  engine.turnState = 'NORMAL';
+  engine.hands[3] = [{id:'heavy',a:5,b:6},{id:'scores',a:1,b:6}];
+  assert.equal(engine.chooseBotMove(3).tileId, 'scores');
+  engine.botDifficulty = 'easy';
+  assert.equal(engine.chooseBotMove(3).tileId, 'heavy');
+  engine.botDifficulty = 'professional';
+  assert.equal(engine.playBotAction(3), true);
+  assert.equal(engine.scores[3], 2);
+});
+
+test('Classic professional partners avoid feeding an opponent who already passed on both ends', () => {
+  const engine = createEngine({variant:'classic', classicScoring:'pairs', numPlayers:4});
+  engine.startRound();
+  engine.currentTurn = 0;
+  engine.turnState = 'NORMAL';
+  engine.board.center = {tile:{a:1,b:2},player:3};
+  engine.board.arms.left.openValue = 1;
+  engine.board.arms.right.openValue = 2;
+  engine.publicEvents = [{type:'PASS',player:1},{type:'PASS',player:2},{type:'PASS',player:3}];
+  engine.hands = [[{id:'blocks',a:1,b:1},{id:'opens',a:1,b:6},{id:'reserve',a:3,b:4}], [{}], [{},{}], [{},{}]];
+  assert.equal(engine.chooseBotMove(0).tileId, 'blocks');
+  engine.botDifficulty = 'easy';
+  assert.equal(engine.chooseBotMove(0).tileId, 'opens');
+});
+
+test('training rooms retain the requested bot difficulty in the engine', async t => {
+  const {env, sqlite} = localDatabase();
+  t.after(() => sqlite.close());
+  const id = randomUUID();
+  const token = 'a'.repeat(64);
+  sqlite.prepare('INSERT INTO accounts(id,username,nickname,avatar,password_hash,password_salt) VALUES (?,?,?,?,?,?)')
+    .run(id,'training','Training','moallem','','');
+  sqlite.prepare('INSERT INTO account_sessions VALUES (?,?,?)')
+    .run(createHash('sha256').update(token).digest('hex'),id,Date.now()+60000);
+  const response = await worker.fetch(new Request('https://domino.test/api/rooms', {
+    method:'POST',headers:{Cookie:'__Host-domino_session='+token,'Content-Type':'application/json'},
+    body:JSON.stringify({action:'solo',variant:'fives',botDifficulty:'easy'})
+  }),env);
+  assert.equal(response.status, 201);
+  const room = await response.json();
+  assert.equal(room.botDifficulty, 'easy');
+  assert.equal(JSON.parse(sqlite.prepare('SELECT payload FROM rooms').get().payload).engine.botDifficulty, 'easy');
 });

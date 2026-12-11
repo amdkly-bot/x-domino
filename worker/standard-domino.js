@@ -3,6 +3,8 @@ const fivesMatchLimit = 51;
 const fivesArms = ['left', 'right', 'top', 'bottom'];
 const dominoVariant = value => dominoVariants.includes(value) ? value : 'x';
 
+const normalizeBotDifficulty = value => value === 'easy' ? 'easy' : 'professional';
+
 function createDominoEngine(config) {
   return dominoVariant(config.variant) === 'x' ? new XDominoEngine(config) : new StandardDominoEngine(config);
 }
@@ -19,6 +21,7 @@ class StandardDominoEngine extends XDominoEngine {
   constructor(config) {
     super(config);
     this.variant = config.variant;
+    this.botDifficulty = normalizeBotDifficulty(config.botDifficulty);
     if (this.variant === 'classic') this.classicScoring = config.classicScoring === 'pairs' ? 'pairs' : 'individual';
     if (this.variant === 'fives') this.targetLimit = fivesMatchLimit;
   }
@@ -140,17 +143,29 @@ class StandardDominoEngine extends XDominoEngine {
     return {ok: true};
   }
 
-  scoreOpenEnds(seat) {
-    if (this.variant !== 'fives') return 0;
+  openEnds(move, tile) {
     const arms = this.usesFourArms ? fivesArms : ['left', 'right'];
-    if (this.usesFourArms && arms.some(arm => !this.board.arms[arm].tiles.length)) return 0;
-    const pips = arms.reduce((sum, side) => {
-      const end = this.board.arms[side];
-      return sum + end.openValue * (end.tiles.at(-1)?.isDouble ? 2 : 1);
-    }, 0);
-    if (pips <= 0 || pips % 5 !== 0) return 0;
-    const points = this.usesFourArms ? pips / 5 : pips;
-    this.award(seat, points);
+    return arms.map(arm => {
+      const end = this.board.arms[arm];
+      if (move?.arm === 'center') {
+        return { pip: arm === 'right' ? tile.b : tile.a, played: false, double: false };
+      }
+      if (move?.arm === arm) {
+        return { pip: tile.a === end.openValue ? tile.b : tile.a, played: true, double: tile.a === tile.b };
+      }
+      return { pip: end.openValue, played: Boolean(end.tiles.length), double: end.tiles.at(-1)?.isDouble };
+    });
+  }
+
+  openEndPoints(ends) {
+    if (this.variant !== 'fives' || (this.usesFourArms && ends.some(end => !end.played))) return 0;
+    const pips = ends.reduce((sum, end) => sum + end.pip * (end.double ? 2 : 1), 0);
+    return pips > 0 && pips % 5 === 0 ? (this.usesFourArms ? pips / 5 : pips) : 0;
+  }
+
+  scoreOpenEnds(seat) {
+    const points = this.openEndPoints(this.openEnds());
+    if (points) this.award(seat, points);
     return points;
   }
 
@@ -196,14 +211,68 @@ class StandardDominoEngine extends XDominoEngine {
     return {ok: true};
   }
 
-  playBotAction(seat) {
+  chooseBotMove(seat) {
     const moves = this.getLegalMovesForPlayer(seat);
-    if (!moves.length) return this.drawOrPass(seat).ok;
-    const move = moves.reduce((best, candidate) => {
-      const points = option => XDominoEngine.tilePoints(this.hands[seat].find(tile => tile.id === option.tileId));
-      return points(candidate) > points(best) ? candidate : best;
-    });
-    return this.playTile(seat, move.tileId, move.arm).ok;
+    if (moves.length <= 1) return moves[0] ?? null;
+    const hand = this.hands[seat];
+    const byId = new Map(hand.map(tile => [tile.id, tile]));
+    const pips = move => XDominoEngine.tilePoints(byId.get(move.tileId));
+    if (this.botDifficulty === 'easy') {
+      return moves.reduce((best, move) => pips(move) > pips(best) ? move : best);
+    }
+
+    if (hand.length === 1) {
+      return moves.reduce((best, move) =>
+        this.openEndPoints(this.openEnds(move, hand[0])) > this.openEndPoints(this.openEnds(best, hand[0]))
+          ? move : best);
+    }
+
+    const tileKey = tile => Math.min(tile.a, tile.b) * 7 + Math.max(tile.a, tile.b);
+    const seen = new Set(hand.map(tileKey));
+    if (this.board.center) seen.add(tileKey(this.board.center.tile));
+    for (const arm of Object.values(this.board.arms)) {
+      for (const placement of arm.tiles) seen.add(tileKey(placement.tile));
+    }
+    const unseen = XDominoEngine.createFullDeck().filter(tile => !seen.has(tileKey(tile)));
+    const previousEnds = this.openEnds();
+    const passed = new Set();
+    // An opening-arm pass can come from the one-arm limit even when the player holds a match.
+    if (!this.usesFourArms || previousEnds.every(end => end.played)) {
+      for (let i = this.publicEvents.length - 1; i >= 0 && this.publicEvents[i].type === 'PASS'; i--) {
+        passed.add(this.publicEvents[i].player);
+      }
+    }
+    const previousPips = previousEnds.map(end => end.pip);
+    const next = this.nextSeat(seat);
+    const partner = this.usesPartners ? this.nextSeat(next) : null;
+
+    const score = move => {
+      const ends = this.openEnds(move, byId.get(move.tileId));
+      const values = [...new Set(ends.map(end => end.pip))];
+      const follows = hand.filter(tile => tile.id !== move.tileId && (values.includes(tile.a) || values.includes(tile.b))).length;
+      const support = player => {
+        const available = passed.has(player) ? values.filter(value => !previousPips.includes(value)) : values;
+        return unseen.filter(tile => available.includes(tile.a) || available.includes(tile.b)).length;
+      };
+      const nextOptions = support(next);
+      const opponentPressure = this.hands[next].length <= 2 ? 2.5 : 0.6;
+      const partnerSupport = partner === null ? 0 : support(partner) * (this.hands[partner].length <= 2 ? 1.3 : 0.35);
+      const block = nextOptions === 0 && (follows || partnerSupport) ? 5 : 0;
+      return 12 * this.openEndPoints(ends) + pips(move) * 0.5 + follows * 2
+        - nextOptions * opponentPressure + partnerSupport + block;
+    };
+    let best = moves[0];
+    let bestScore = score(best);
+    for (const move of moves.slice(1)) {
+      const value = score(move);
+      if (value > bestScore) { best = move; bestScore = value; }
+    }
+    return best;
+  }
+
+  playBotAction(seat) {
+    const move = this.chooseBotMove(seat);
+    return move ? this.playTile(seat, move.tileId, move.arm).ok : this.drawOrPass(seat).ok;
   }
 
   award(seat, points) {

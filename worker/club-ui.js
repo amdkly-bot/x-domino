@@ -416,6 +416,40 @@
         if (!dialog.open) dialog.showModal();
       }
 
+      async function openRankedPlayer(uid) {
+        const profile = { uid, variant: selectedVariant || 'x' };
+        selectedProfile = profile;
+        const dialog = document.getElementById('player-dialog');
+        const card = document.getElementById('player-card');
+        const status = document.getElementById('player-card-status');
+        card.replaceChildren();
+        status.textContent = tr('جاري تحميل إحصائيات اللاعب…', 'Loading player stats…');
+        if (!dialog.open) dialog.showModal();
+        try {
+          const params = new URLSearchParams({ profile: uid, variant: profile.variant });
+          const response = await fetch('/api/lobby?' + params, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+          if (!response.ok) throw new Error('Profile unavailable');
+          const { player } = await response.json();
+          if (selectedProfile !== profile || !dialog.open) return;
+          const character = CHARACTERS.find(item => item.id === player.avatar) || CHARACTERS[0];
+          const winRate = Math.round(100 * player.wins / player.matches);
+          status.textContent = account || player.mine ? '' : tr('سجّل دخولك عشان تضيفه للأصدقاء.', 'Sign in to add this player as a friend.');
+          card.innerHTML = `
+            <div class="flex items-center gap-3">${renderAvatarSVG(character, 48)}<strong>${escapeHTML(player.nickname)}</strong></div>
+            <p>${dominoVariantName(profile.variant)} · ${tr('كل الوقت', 'All time')}</p>
+            <dl class="club-kpi-grid">
+              <div class="club-kpi-card"><dt>${tr('مباريات مصنفة', 'Ranked matches')}</dt><dd>${player.matches}</dd></div>
+              <div class="club-kpi-card"><dt>${tr('الفوز', 'Wins')}</dt><dd>${player.wins} · ${winRate}%</dd></div>
+              <div class="club-kpi-card"><dt>${tr('نقاط المستوى', 'Level points')}</dt><dd>${player.levelPoints}</dd></div>
+            </dl>
+            ${account && !player.mine ? `<button id="add-friend-btn" type="button" class="primary-action" onclick="UI.addSelectedFriend()">${tr('ابعت طلب صداقة', 'Send friend request')}</button>` : ''}`;
+        } catch {
+          if (selectedProfile === profile && dialog.open) {
+            status.textContent = tr('تعذّر تحميل إحصائيات اللاعب.', 'Could not load player stats.');
+          }
+        }
+      }
+
       function updateMuteButton() {
         const button = document.getElementById('mute-player-btn');
         if (button) button.textContent = mutedPlayers.has(selectedProfile?.uid) ? tr('إلغاء كتم الدردشة', 'Unmute chat') : tr('كتم الدردشة', 'Mute chat');
@@ -435,9 +469,12 @@
         if (!profile) return;
         const status = document.getElementById('player-card-status');
         const button = document.getElementById('add-friend-btn');
+        if (!button || button.disabled) return;
         button.disabled = true;
         try {
-          const data = await friendsRequest('request', { uid: profile.uid, roomCode: profile.roomCode });
+          const data = profile.variant
+            ? await friendsRequest('requestRanked', { uid: profile.uid, variant: profile.variant })
+            : await friendsRequest('request', { uid: profile.uid, roomCode: profile.roomCode });
           renderFriendBadge(data.incoming.length + data.invites.length, data.onlineCount);
           if (selectedProfile === profile) status.textContent = friendRequestMessage(data.status);
         } catch (error) {

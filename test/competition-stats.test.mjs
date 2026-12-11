@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {createHash, randomBytes} from 'node:crypto';
 import test from 'node:test';
@@ -52,4 +53,75 @@ test('all three variants count toward progress while only ranked online results 
   assert.deepEqual(players.map(row=>[row.nickname,row.levelPoints]),[['alice',16],['bob',2]]);
   const receipts = await Promise.all([call('lobby',{action:'claimDaily',challengeId:'points_15'}),call('lobby',{action:'claimDaily',challengeId:'points_15'})]);
   assert.deepEqual(receipts.map(row=>row.wallet.coins),[25,25]);
+});
+
+test('leaderboard seasons count only ranked games inside UTC calendar periods and expose safe profiles', async t => {
+  const now = Date.UTC(2026,11,11,12);
+  t.mock.timers.enable({apis:['Date'],now});
+  const {sqlite,env} = localDatabase();
+  t.after(() => sqlite.close());
+  const alice = 'f0000000-0000-4000-8000-000000000001';
+  const bob = 'f0000000-0000-4000-8000-000000000002';
+  const solo = 'f0000000-0000-4000-8000-000000000003';
+  const add = sqlite.prepare('INSERT INTO accounts(id,username,nickname,avatar,password_hash,password_salt) VALUES (?,?,?,?,?,?)');
+  for (const [id,name] of [[alice,'alice'],[bob,'bob'],[solo,'solo']]) add.run(id,name,name.toUpperCase(),'moallem','private','private');
+  const result = sqlite.prepare('INSERT INTO match_results VALUES (?,?,?,?,?,?)');
+  const details = sqlite.prepare('INSERT INTO match_details VALUES (?,?,?,?,?,?)');
+  const seed = (id, match, when, points, mode='online', variant='classic') => {
+    result.run(id,match,1,points,when,variant);
+    details.run(id,match,mode,1,100,101);
+  };
+  seed(bob,'old',Date.UTC(2026,10,30,23,59,59,999),40);
+  seed(bob,'month-start',Date.UTC(2026,11,1),9);
+  seed(bob,'pre-week',Date.UTC(2026,11,6,23,59,59,999),3);
+  seed(bob,'week-start',Date.UTC(2026,11,7),5);
+  seed(bob,'future',now+1,100);
+  seed(bob,'other-mode',now,80,'online','x');
+  seed(solo,'training-only',now,90,'solo');
+  const session = randomBytes(32).toString('hex');
+  sqlite.prepare('INSERT INTO account_sessions VALUES (?,?,?)').run(createHash('sha256').update(session).digest('hex'),alice,now+60000);
+  const call = (path, body, signedIn=true) => worker.fetch(new Request('https://domino.test/api/'+path,{
+    method:body?'POST':'GET',
+    headers:{'Content-Type':'application/json',Cookie:signedIn?'__Host-domino_session='+session:''},
+    body:body&&JSON.stringify(body)
+  }),env);
+  for (const [season, points] of [['all',57],['weekly',5],['monthly',17]]) {
+    const {leaderboard} = await (await call('lobby?variant=classic&season='+season)).json();
+    assert.deepEqual(leaderboard.map(row=>[row.uid,row.levelPoints]),[['u_'+bob,points]]);
+    assert.equal(Object.hasOwn(leaderboard[0],'username'),false);
+  }
+  const profile = await call('lobby?variant=classic&profile=u_'+bob, undefined, false);
+  assert.equal(profile.status,200);
+  const {player} = await profile.json();
+  assert.equal(player.nickname,'BOB');
+  assert.equal(player.matches,4);
+  assert.equal(player.levelPoints,57);
+  assert.equal(Object.hasOwn(player,'username'),false);
+  assert.equal(Object.hasOwn(player,'password_hash'),false);
+  assert.equal((await call('lobby?variant=classic&profile=u_'+solo)).status,404);
+  assert.equal((await call('friends',{action:'requestRanked',uid:'u_'+bob,variant:'classic'},false)).status,401);
+  assert.equal((await call('friends',{action:'requestRanked',uid:'u_'+solo,variant:'classic'})).status,404);
+  const added = await call('friends',{action:'requestRanked',uid:'u_'+bob,variant:'classic'});
+  assert.equal(added.status,200);
+  assert.equal((await added.json()).status,'sent');
+  assert.equal(sqlite.prepare('SELECT count(*) AS count FROM friend_requests').get().count,1);
+});
+
+test('the additional D1 indexes can be applied twice and cover the new lookup paths', t => {
+  const {sqlite} = localDatabase();
+  t.after(() => sqlite.close());
+  const routes = [
+    ['game_invites','game_invites_recipient_expiry',['recipient_id','expires_at']],
+    ['game_invites','game_invites_room',['room_code']],
+    ['game_invites','game_invites_sender',['sender_id']],
+    ['account_sessions','account_sessions_account',['account_id']],
+    ['match_results','match_results_variant_finished',['variant','finished_at']],
+    ['match_results','match_results_account_finished',['account_id','finished_at']]
+  ];
+  for (const [table,index,columns] of routes) {
+    assert.ok(sqlite.prepare('SELECT name FROM pragma_index_list(?) WHERE name = ?').get(table,index),index);
+    assert.deepEqual(sqlite.prepare('SELECT name FROM pragma_index_info(?) ORDER BY seqno').all(index).map(row=>row.name),columns);
+  }
+  const migration = readFileSync(new URL('../drizzle/0014_competition_indexes.sql',import.meta.url),'utf8');
+  sqlite.exec(migration);
 });

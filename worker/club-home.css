@@ -520,6 +520,11 @@ dialog.club-hub-modal::backdrop {
 .club-progress-track { height: 7px; overflow: hidden; border-radius: 99px; background: #3b2c1d; }
 .club-progress-track span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #d99b38, #ffd478); transition: width .25s ease; }
 .club-leaderboard-table { display: grid; gap: 7px; }
+.club-leaderboard-seasons { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.club-leaderboard-seasons button, #bot-difficulty { min-height: 44px; }
+.club-leaderboard-seasons button[aria-pressed="true"] { border-color: #efb959; color: #ffe09e; }
+button.club-leader-row { width: 100%; text-align: start; color: inherit; cursor: pointer; }
+button.club-leader-row:focus-visible { outline: 2px solid #efb959; outline-offset: 2px; }
 .club-leader-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
 .club-leader-rank { text-align: center; font-size: 1rem; font-weight: 900; color: #ffd481; }
 .club-leader-user { flex-wrap: nowrap; justify-content: start; gap: 10px; }

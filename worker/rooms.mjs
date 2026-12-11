@@ -490,6 +490,7 @@ async function createRoom(request, env, body, identity) {
       variant: dominoVariant(body.variant),
       targetLimit,
       turnSeconds,
+      ...(solo && dominoVariant(body.variant) !== 'x' ? { botDifficulty: normalizeBotDifficulty(body.botDifficulty) } : {}),
       status: 'LOBBY',
       visibility: body.action === 'createPublic' ? 'public' : 'private',
       admission: body.action !== 'createPublic' && body.admission === 'approval' ? 'approval' : 'open',

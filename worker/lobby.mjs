@@ -68,7 +68,30 @@ async function queryDailyProgress(db, accountId, now) {
   };
 }
 
-async function queryGlobalLeaderboard(db, currentAccountId, now, variant) {
+function leaderboardStart(season, now) {
+  const date = new Date(now);
+  if (season === 'monthly') return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
+  if (season === 'weekly') {
+    const { dayStart } = utcDayBounds(now);
+    return dayStart - ((date.getUTCDay() + 6) % 7) * 86400000;
+  }
+  return 0;
+}
+
+async function queryRankedPlayer(db, id, variant, now) {
+  const player = await db.prepare(`
+    SELECT a.nickname, a.avatar, COUNT(*) AS matches, SUM(r.place = 1) AS wins, SUM(r.level_points) AS levelPoints
+    FROM accounts a JOIN match_results r ON r.account_id = a.id
+    JOIN match_details d ON d.account_id = r.account_id AND d.match_id = r.match_id
+      AND d.mode = 'online' AND d.ranked = 1
+    WHERE a.id = ? AND r.variant = ? AND r.finished_at <= ?
+    GROUP BY a.id
+  `).bind(id, variant, now).first();
+  check(player, 404, 'اللاعب مش موجود في ترتيب اللعبة دي.');
+  return player;
+}
+
+async function queryGlobalLeaderboard(db, currentAccountId, now, variant, season) {
   const rows = await db.prepare(`
     SELECT a.id, a.nickname, a.avatar,
       COUNT(r.match_id) AS matches,
@@ -81,10 +104,11 @@ async function queryGlobalLeaderboard(db, currentAccountId, now, variant) {
     JOIN match_details d ON d.account_id = r.account_id AND d.match_id = r.match_id
       AND d.mode = 'online' AND d.ranked = 1
     LEFT JOIN club_presence p ON p.account_id = a.id
+    WHERE r.finished_at BETWEEN ? AND ?
     GROUP BY a.id
     ORDER BY levelPoints DESC, wins DESC, matches DESC, a.nickname, a.id
     LIMIT 30
-  `).bind(variant).all();
+  `).bind(variant, leaderboardStart(season, now), now).all();
   let rank = 0;
   return rows.results.map((row, index) => {
     const prev = rows.results[index - 1];
@@ -142,12 +166,21 @@ async function handleLobby(request, env) {
   const now = Date.now();
   const account = await authenticatedAccount(request, db);
   if (request.method === 'GET') {
+    const params = new URL(request.url).searchParams;
+    const variant = dominoVariant(params.get('variant'));
+    if (params.has('profile')) {
+      const id = friendAccountId(params.get('profile'));
+      const player = await queryRankedPlayer(db, id, variant, now);
+      return json({ player: { ...player, mine: account?.id === id } });
+    }
+    const requestedSeason = params.get('season');
+    const season = ['weekly', 'monthly'].includes(requestedSeason) ? requestedSeason : 'all';
     const [leaderboard, rooms, daily] = await Promise.all([
-      queryGlobalLeaderboard(db, account?.id || null, now, dominoVariant(new URL(request.url).searchParams.get('variant'))),
+      queryGlobalLeaderboard(db, account?.id || null, now, variant, season),
       queryPublicRooms(db, now),
       queryDailyProgress(db, account?.id || null, now)
     ]);
-    return json({ leaderboard, rooms, challenges: daily.items, dayKey: daily.dayKey });
+    return json({ leaderboard, season, rooms, challenges: daily.items, dayKey: daily.dayKey });
   }
   check(request.method === 'POST', 405, 'الطلب غير صالح.');
   check(account, 401, 'سجّل دخولك الأول عشان تستلم مكافأة التحدي.');
