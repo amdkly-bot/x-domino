@@ -3031,9 +3031,13 @@
           pollTimer = setTimeout(() => pollRoom(session), session.connectionLost ? 500 : 0);
           return;
         }
+        const room = session.roomData;
+        const waitingForPlayer = room?.timerKind === 'player' &&
+          (room.spectator || room.engineState?.currentTurn !== room.mySeat);
+        const pollInterval = waitingForPlayer ? 350 : 1000;
         const wait = session.connectionLost ? Math.min(8000, 1100 * 2 ** Math.min(3, session.pollFailures - 1))
           : session.nextActionAt == null ? 1700
-          : Math.max(180, Math.min(1000, session.nextActionAt - performance.now()));
+          : Math.max(180, Math.min(pollInterval, session.nextActionAt - performance.now()));
         pollTimer = setTimeout(() => pollRoom(session), wait + Math.random() * 90);
       }
 
@@ -3220,7 +3224,12 @@
           }, action === 'join' ? null : session.revision, {
             turnVersion: state.turnVersion
           });
-          if (move) renderAll();
+          if (move) {
+            renderHand();
+            renderBoard();
+            updateDecisionBar();
+            updateStatusHeader();
+          }
           if (playStarted !== null && !document.hidden) {
             requestAnimationFrame(() => requestAnimationFrame(() => {
               if (onlineState !== session || document.hidden) return;
@@ -3237,6 +3246,12 @@
           }
           if (action === 'leave') resetOnlineRoom();
           else {
+            if (move && data && data.revision > session.revision &&
+                (!data.changes || data.baseRevision === session.revision) &&
+                data.turnVersion !== state.turnVersion && !data.more) {
+              session.pendingMove = null;
+              session.pendingPlayTile = null;
+            }
             applyRoom(data);
             scheduleRoomPoll(session);
           }
@@ -3253,7 +3268,7 @@
           }
         } finally {
           onlineBusy = false;
-          if (move && onlineState === session) {
+          if (move && onlineState === session && session.pendingMove) {
             session.pendingMove = null;
             session.pendingPlayTile = null;
             renderAll();
@@ -3761,8 +3776,6 @@
         if (onlineState.watchKey) return;
         const container = document.getElementById('player-hand-container');
         if (!container || !engine) return;
-        container.innerHTML = '';
-
         const mySeat = onlineState.active ? onlineState.mySeat : 0;
         const giftIds = onlineState.active ? onlineState.roomData?.receivedTileIds || [] : engine.receivedTiles?.[mySeat] || [];
         const roundKey = onlineState.active ? onlineState.roomData?.roundKey : engine.roundNumber;
@@ -3784,6 +3797,12 @@
           selectedTileId = null;
         }
 
+        const appHeight = cafeId('app').clientHeight;
+        const handBase = appHeight <= 520
+          ? Math.max(15, Math.min(20, Math.floor(appHeight * 0.048)))
+          : Math.max(19, Math.min(29, Math.floor(appHeight * 0.057)));
+        const handHalfSize = Math.round(handBase * Math.min(1.2, Math.max(1, config.tileScale * 0.92)));
+        const tiles = document.createDocumentFragment();
         hand.forEach((tile, idx) => {
           const isPlayable = playableIds.has(tile.id);
           const isGiveable = giveableIds.has(tile.id) && !isPlayable;
@@ -3801,11 +3820,6 @@
           wrapper.className = 'relative shrink-0';
           wrapper.dataset.index = idx;
           wrapper.dataset.tileId = tile.id;
-          const appHeight = cafeId('app').clientHeight;
-          const handBase = appHeight <= 520
-            ? Math.max(15, Math.min(20, Math.floor(appHeight * 0.048)))
-            : Math.max(19, Math.min(29, Math.floor(appHeight * 0.057)));
-          const handHalfSize = Math.round(handBase * Math.min(1.2, Math.max(1, config.tileScale * 0.92)));
           wrapper.innerHTML = createTileHTML(tile, {
             orientation: 'vertical',
             halfSize: handHalfSize,
@@ -3817,8 +3831,9 @@
             wrapper.insertAdjacentHTML('beforeend', `<span class="gift-marker" title="${gift}" aria-label="${gift}">🎁</span>`);
           }
           attachTileInteractions(wrapper, tile, idx, isPlayable, giveableIds.has(tile.id));
-          container.appendChild(wrapper);
+          tiles.appendChild(wrapper);
         });
+        container.replaceChildren(tiles);
       }
 
       function attachTileInteractions(el, tile, idx, isPlayable, isGiveable) {

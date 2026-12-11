@@ -674,6 +674,7 @@ test('online placement shows pending feedback before confirmation and clears it 
       performance:{now:()=>++now}, document:{hidden:false}, requestAnimationFrame:fn=>frames.push(fn),
       paintPerformanceReport(){}, isHumanActingTurn:()=>true, clientUUID:()=> 'move-id',
       roomRequest:()=>{ requests++; return response; },
+      renderHand:()=>rendered.push(session.pendingPlayTile), renderBoard(){}, updateDecisionBar(){}, updateStatusHeader(){},
       renderAll:()=>rendered.push(session.pendingPlayTile),
       applyRoom(){}, scheduleRoomPoll(){}, roomStatus(){}, showBoardToast:text=>toasts.push(text), syncState(){}
     });

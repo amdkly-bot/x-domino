@@ -151,3 +151,35 @@ test('online exit dialog selects the ten-loss action only in multiplayer', () =>
   vm.runInContext('ui.exitTable()', context);
   assert.equal(button.dataset.i18n, 'confirmExitBtn');
 });
+
+test('waiting for a human opponent checks for moves promptly without accelerating idle rooms or retries', () => {
+  const session = {roomData:{status:'PLAYING', mySeat:0, timerKind:'player', engineState:{currentTurn:1}}, nextActionAt:20000};
+  let delay;
+  const context = vm.createContext({onlineState:session, document:{hidden:false}, navigator:{onLine:true},
+    pollTimer:null, performance:{now:()=>100}, clearTimeout(){}, setTimeout:(_,ms)=>{delay=ms;}});
+  vm.runInContext(html.slice(html.indexOf('function scheduleRoomPoll('),html.indexOf('function syncState(')),context);
+  context.scheduleRoomPoll(session);
+  assert.ok(delay <= 450, 'remote turn detection delay was ' + delay);
+  session.roomData.engineState.currentTurn = 0;
+  context.scheduleRoomPoll(session);
+  assert.ok(delay >= 900);
+  session.connectionLost = true;
+  session.pollFailures = 3;
+  context.scheduleRoomPoll(session);
+  assert.ok(delay >= 4000);
+});
+
+test('a confirmed online play paints the authoritative table only once with input unlocked', async () => {
+  const session = {active:true,roomCode:'ABCD',revision:1,roomData:{engineState:{roundNumber:1},turnVersion:1}};
+  let paints = 0;
+  let lockedAtApply;
+  const context = vm.createContext({onlineState:session, onlineBusy:false, networkMoveActions:new Set(['play']),
+    isHumanActingTurn:()=>true, performanceReport:null, selectedTileId:'tile', clientUUID:()=> 'move',
+    document:{hidden:false}, renderBoard(){},renderHand(){},updateDecisionBar(){},updateStatusHeader(){},
+    renderAll(){paints++;},roomRequest:async()=>({revision:2,turnVersion:2}),
+    applyRoom(data){lockedAtApply=Boolean(session.pendingMove);session.revision=data.revision;paints++;},scheduleRoomPoll(){}});
+  vm.runInContext(html.slice(html.indexOf('async function onlineAction('),html.indexOf('function toAbsoluteSeat(')),context);
+  assert.equal(await context.onlineAction('play',{tileId:'tile'}),true);
+  assert.equal(lockedAtApply,false);
+  assert.equal(paints,1);
+});
