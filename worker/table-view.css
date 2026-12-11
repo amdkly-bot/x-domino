@@ -472,13 +472,13 @@ html[data-tile-color="graphite"]:not([data-cafe-skin="gold"]) .domino-tile svg c
 
 /* Playable, Selected, Dragged & Last-Played Tile States */
 body.at-table #player-hand-container .domino-tile.playable {
-  border-color: #fbbf24;
+  border-color: var(--playable-rim);
   box-shadow:
     var(--tile-bevel),
     0 3.5px 0 var(--tile-edge-3d),
     0 5px 0 var(--tile-edge-dark),
-    0 0 0 1.5px rgba(253, 224, 71, 0.8),
-    0 6px 14px rgba(245, 158, 11, 0.42);
+    0 0 0 1px var(--playable-rim),
+    0 4px 10px var(--playable-glow);
   cursor: pointer;
 }
 

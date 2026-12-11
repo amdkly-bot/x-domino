@@ -269,7 +269,55 @@
 .club-stat-grid strong { display: block; color: #f3c96e; font-size: 1.1rem; }
 .club-profile-stats h3, .club-rank, .club-muted { margin-top: 7px; }
 .club-profile-stats li { display: flex; justify-content: space-between; gap: 6px; padding-block: 4px; border-bottom: 1px solid #584127; }
-#decision-bar { top: 50%; bottom: auto; transform: translate(-50%, -50%); max-width: min(80vw, 360px); text-align: center; }
+:root { --playable-rim: #efcf88; --playable-glow: #e4ad4f45; }
+[data-cafe-theme="navy"] { --playable-rim: #91e1f2; --playable-glow: #43bad84d; }
+[data-cafe-skin="noir"] { --playable-rim: #b4e1ff; --playable-glow: #82bde742; }
+[data-cafe-skin="gold"] { --playable-rim: #fff2ca; --playable-glow: #ffda783f; }
+
+#timer-pill {
+  flex: none;
+  min-inline-size: 42px;
+  padding: 1px 7px;
+  border: 1px solid #ffe5a4;
+  border-radius: 999px;
+  background: #ffdf94;
+  color: #291700;
+  text-align: center;
+  font-size: 0.85rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+#timer-pill.timer-urgent { border-color: #ff9ea8; background: #a32135; color: #fff; }
+
+#decision-bar {
+  flex: none;
+  gap: 4px 8px;
+  width: min(calc(100% - 12px), 48rem);
+  align-self: center;
+  padding: 3px 8px;
+  border: 1px solid #b48a48;
+  border-radius: 12px;
+  background: #21150f;
+  text-align: center;
+}
+#decision-buttons:empty { display: none; }
+
+@media (any-pointer: coarse) {
+  body #app > header button,
+  body #app header :is(#btn-menu, #btn-table-exit),
+  #app :is(#hand-order-btn, #player-hand-strip > button, #decision-bar button, .player-name-button, button.club-seat-avatar),
+  :is(.club-dialog, #lobby-modal, #setup-modal, #classic-vote, #chat-drawer, #result-modal, #result-tabs, #result-board-bar) :is(button, summary, select, input:not([type="radio"]):not([type="checkbox"]):not([type="range"])),
+  :is(.club-friends-drawer, #lobby-modal, #setup-modal) :is(label:has(input[type="radio"]), label:has(input[type="checkbox"])) {
+    min-block-size: 40px;
+  }
+  #app > header button, #app :is(#player-hand-strip > button, button.club-seat-avatar, #decision-bar button, .player-name-button),
+  :is(.club-dialog, #lobby-modal, #setup-modal, #classic-vote, #chat-drawer, #result-modal) button {
+    min-inline-size: 40px;
+  }
+  #app > header > div:last-child { min-width: 0; flex-wrap: wrap; }
+  #app > header #turn-status-text { min-width: 0; }
+  .club-friend-summary, #setup-modal label:has(input:is([type="radio"], [type="checkbox"])) { align-content: center; }
+}
 .club-seat-avatar { position: relative; isolation: isolate; display: inline-grid; place-items: center; flex: none; border-radius: 0; }
 .club-seat-avatar[data-countdown]::before {
   content: "";

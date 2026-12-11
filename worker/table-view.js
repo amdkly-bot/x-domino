@@ -364,24 +364,25 @@ function cafeInteract(seat) {
   const dialog=cafeId('cafe-dialog');
   const rel=(seat-cafeIdentitySeat()+4)%4;
   dialog.dataset.position=['bottom','right','top','left'][rel];
-  const address=cafeGroup(root,'إرسال إلى');
+  const address=cafeGroup(root,tr('إرسال إلى', 'Send to'));
   let target=seat;
-  const choices=[seat,'all'].map(value=>cafeButton(value==='all'?'الكل':engine.playerNames[seat],()=>{
+  const choices=[seat,'all'].map(value=>cafeButton(value==='all'?tr('الكل', 'Everyone'):engine.playerNames[seat],()=>{
     target=value;choices.forEach((b,i)=>b.setAttribute('aria-pressed',String([seat,'all'][i]===target)));
   }));
   choices[0].setAttribute('aria-pressed','true'); address.append(...choices);
   for (const paid of [false,true]) {
-    const row=cafeGroup(root,paid?'رميات القهوة':'إيموجي');
+    const row=cafeGroup(root,paid?tr('رميات القهوة', 'Cafe throwables'):tr('إيموجي', 'Emoji'));
+    const english = { laugh:'Laugh', angry:'Angry', clap:'Clap', shock:'Surprised', wink:'Wink', tea:'Tea glass', tomato:'Tomato', rose:'Rose', tarboosh:'Tarboosh', applause:'Applause' };
     for (const [key,[glyph,label,cost]] of Object.entries(cafeThrows).filter(([,v])=>Boolean(v[2])===paid)) {
-      const button=cafeButton(label+(cost?' · '+cost+' 🪙':''),async()=>{
+      const button=cafeButton(tr(label, english[key])+(cost?' · '+cost+' 🪙':''),async()=>{
         const status=cafeId('cafe-dialog-status');
-        if (Date.now()-cafeLastThrow<2500) { status.textContent='استنى شوية بين الرميات.'; return; }
+        if (Date.now()-cafeLastThrow<2500) { status.textContent=tr('استنى شوية بين الرميات.', 'Wait a moment between throws.'); return; }
         cafeLastThrow=Date.now();
         if (onlineState.active) {
-          if (!await onlineAction('throw',{key,target,eventId:clientUUID()})) {status.textContent=cafeId('setup-online-status').textContent || 'تعذّر إرسال الرمية.'; return;}
+          if (!await onlineAction('throw',{key,target,eventId:clientUUID()})) {status.textContent=cafeId('setup-online-status').textContent || tr('تعذّر إرسال الرمية.', 'Could not send the reaction.'); return;}
         } else {
           const wallet=cafePractice();
-          if (cost>wallet.coins) {status.textContent='رصيد التدريب مش كفاية.';return;}
+          if (cost>wallet.coins) {status.textContent=tr('رصيد التدريب مش كفاية.', 'Not enough practice coins.');return;}
           wallet.coins-=cost;localStorage.setItem(practiceKey,JSON.stringify(wallet));cafeFlight(0,target,key);
         }
         cafeId('cafe-dialog').close();
@@ -389,7 +390,7 @@ function cafeInteract(seat) {
       button.prepend(cafeThrowArt(key));row.append(button);
     }
   }
-  if (onlineState.roomData?.seats[seat]?.registered) root.append(cafeButton('حساب اللاعب',()=>{cafeId('cafe-dialog').close();openPlayer(seat);}));
+  if (onlineState.roomData?.seats[seat]?.registered) root.append(cafeButton(tr('حساب اللاعب', 'Player profile'),()=>{cafeId('cafe-dialog').close();openPlayer(seat);}));
 }
 function cafeAnchor(el,seat) {
   const node=cafeAvatar(seat);
@@ -451,11 +452,11 @@ function cafeRematch(data, choose = target => onlineAction('cafeSwap',{target}),
     button.insertAdjacentHTML('afterbegin',renderAvatarSVG(character,42));
     row.append(button);
   });
-  row.append(cafeButton('استمر مكاني',()=>choose(null)));
+  row.append(cafeButton(tr('استمر مكاني', 'Keep my seat'),()=>choose(null)));
   const deadline=performance.now()+data.swapEndsAt-data.serverNow;
   const tick=()=>{
     const left=Math.max(0,Math.ceil((deadline-performance.now())/1000));
-    cafeId('cafe-remaining').textContent=left+' ث';
+    cafeId('cafe-remaining').textContent=tr(left+' ث', left+'s');
     if (!left && timeout) timeout();
   };
   tick();clearInterval(cafeSwapTimer);cafeSwapTimer=setInterval(tick,250);dialog.showModal();
@@ -475,7 +476,7 @@ function cafeAnimateSwap(from,to) {
     copy.animate([{transform:'translate(-50%,-50%) translate('+(a.x-b.x)+'px,'+(a.y-b.y)+'px)'},{transform:'translate(-50%,-50%)'}],{duration:650,easing:'ease-in-out'}).finished.finally(()=>copy.remove());
   });
   CafeAudio.play('swap');
-  showBoardToast('البالع غيّر الكرسي عشان العتب!');
+  showBoardToast(tr('البالع غيّر الكرسي عشان العتب!', 'New seat, new luck for the Balaa!'));
 }
 
 function cafeLocalRematch() {

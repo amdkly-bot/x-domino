@@ -261,7 +261,9 @@
         sortHandBtn: { ar: 'ترتيب اليد', en: 'Sort Hand' },
         spectatorStatus: { ar: 'وضع المشاهدة · الكروت بتظهر بعد نهاية الجولة', en: 'Spectator Mode · Hands revealed after each round' },
         endWatchBtn: { ar: 'إنهاء المشاهدة', en: 'Stop Watching' },
-        momentDismissTitle: { ar: 'اضغط للإخفاء', en: 'Tap to dismiss' }
+        momentDismissTitle: { ar: 'اضغط للإخفاء', en: 'Tap to dismiss' },
+        enableMomentAudio: { ar: 'تشغيل الصوت', en: 'Enable sound' },
+        clubHubLabel: { ar: 'نادي إكس دومينو', en: 'X Domino Club' }
       };
 
       const rulesListHTML = {
@@ -381,7 +383,12 @@
         applyDomTranslations();
         const mode = document.getElementById('setup-modal')?.dataset.mode;
         if (mode) document.getElementById('club-setup-title').textContent = getSetupTitle(mode);
-        if (onlineState.active && onlineState.roomData?.status === 'LOBBY') renderLobby(onlineState.roomData);
+        if (onlineState.active && onlineState.roomData) {
+          const room = onlineState.roomData;
+          if (room.status === 'LOBBY') renderLobby(room);
+          else renderHostJoinRequests(room, document.getElementById('game-join-requests'));
+          if (room.classicVote) renderClassicVote(room.classicVote);
+        }
         if (typeof initAvatarPicker === 'function') initAvatarPicker();
         if (typeof refreshAppearanceLabels === 'function') refreshAppearanceLabels();
         if (typeof renderAccount === 'function') renderAccount(false);
@@ -390,9 +397,13 @@
           renderFriends(clubFriendsData);
         }
         if (engine) {
-          if (typeof renderSeats === 'function') renderSeats();
-          if (typeof updateStatusHeader === 'function') updateStatusHeader();
           if (typeof updateDecisionBar === 'function') updateDecisionBar();
+          if (typeof renderSeats === 'function') renderSeats();
+          if (typeof renderBoard === 'function') renderBoard();
+          if (typeof renderHand === 'function') renderHand();
+          if (typeof renderSpectatorHands === 'function') renderSpectatorHands();
+          if (engine.turnState === 'ROUND_OVER' && !document.getElementById('result-modal')?.classList.contains('hidden')) showResultModal(true);
+          if (typeof updateStatusHeader === 'function') updateStatusHeader();
         }
       }
 

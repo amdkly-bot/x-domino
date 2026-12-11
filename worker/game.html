@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>إكس دومينو | X DOMINO</title>
+  <meta property="og:title" content="إكس دومينو | X DOMINO">
+  <meta property="og:description" content="انضم لقعدة أصحابك والعب دومينو أونلاين. Join your friends for a game of dominoes.">
+  <meta property="og:image" content="https://play.x-domino.com/app-icon-512.png">
   <meta name="theme-color" content="#140b05">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -277,26 +280,7 @@
       box-shadow: 0 0 8px #f59e0b90;
     }
 
-    #timer-pill {
-      min-width: 29px;
-      padding: 0 4px;
-      border-radius: 999px;
-      text-align: center;
-      color: #2b1700;
-      background: #fde68a;
-      font-size: 11px;
-      font-weight: 900;
-      font-variant-numeric: tabular-nums;
-    }
-
-    #timer-pill.timer-urgent { background: #b91c1c; color: white; }
-
     #player-hand-container { padding-top: 8px; padding-bottom: 7px; }
-    #player-hand-container .domino-tile.playable {
-      border-color: #d6ff9d;
-      background: linear-gradient(160deg, #fcfff0, #dcfbb8 74%, #bde994);
-      box-shadow: 0 0 0 2px #bef264, 0 0 10px #84cc16ba;
-    }
     #player-hand-container .domino-tile.selected {
       transform: translateY(-4px);
       box-shadow: 0 0 0 2px #34d399, 0 0 12px #34d399b5;
@@ -536,10 +520,10 @@
         </button>
         <button id="btn-reactions" type="button" onclick="UI.openReactions()" aria-label="ميمز وكليبات" aria-haspopup="dialog"
           class="hidden px-2 py-1 rounded-lg bg-amber-950 border border-amber-600/70 text-amber-200 text-sm" data-i18n-aria="reactionMenu">😄</button>
-        <button id="btn-mute" onclick="UI.cafeSoundMenu()" title="الصوت" class="px-2 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-600/50 text-amber-200 text-xs font-bold transition" data-i18n-title="audioMenu">
+        <button id="btn-mute" onclick="UI.cafeSoundMenu()" title="الصوت" aria-label="الصوت" class="px-2 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-600/50 text-amber-200 text-xs font-bold transition" data-i18n-title="audioMenu" data-i18n-aria="audioMenu">
           🔊
         </button>
-        <button id="btn-fullscreen" onclick="UI.toggleFullscreenLandscape()" title="ملء الشاشة" class="px-2 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-600/50 text-amber-200 text-xs font-bold transition" data-i18n-title="fullscreen">
+        <button id="btn-fullscreen" onclick="UI.toggleFullscreenLandscape()" title="ملء الشاشة" aria-label="ملء الشاشة" class="px-2 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-600/50 text-amber-200 text-xs font-bold transition" data-i18n-title="fullscreen" data-i18n-aria="fullscreen">
           ⛶
         </button>
         <button id="btn-table-exit" class="table-exit" type="button" onclick="UI.exitTable()" data-i18n="exitBtn">خروج</button>
@@ -587,12 +571,11 @@
         <div id="seat-right" dir="auto" class="hidden z-20 shrink-0"></div>
       </div>
 
-      <!-- Contextual Decision Floating Bar (Give/Substitute or Tayr Prompt) -->
-      <div id="decision-bar" class="hidden fixed bottom-28 sm:bottom-32 left-1/2 -translate-x-1/2 z-40 bg-stone-950/95 border-2 border-amber-400 rounded-2xl px-3.5 sm:px-5 py-2 shadow-2xl flex flex-wrap items-center justify-center gap-2 max-w-[94vw]">
-        <span id="decision-prompt" class="text-xs sm:text-sm font-extrabold text-amber-200"></span>
-        <div id="decision-buttons" class="flex items-center gap-2"></div>
-      </div>
     </main>
+    <div id="decision-bar" class="hidden flex flex-wrap items-center justify-center">
+      <span id="decision-prompt" class="text-xs sm:text-sm font-extrabold text-amber-200"></span>
+      <div id="decision-buttons" class="flex flex-wrap justify-center items-center gap-2"></div>
+    </div>
 
     <!-- Bottom Local Player Hand & El-Moallem Badge Above Hand -->
     <footer class="w-full bg-gradient-to-t from-stone-950 via-stone-950/95 to-stone-900/80 border-t border-amber-800/50 px-2 sm:px-4 pt-1 pb-1.5 z-30 shrink-0 flex flex-col items-center gap-1">
@@ -622,7 +605,7 @@
     <video id="moment-video" muted playsinline preload="none" disablepictureinpicture></video>
     <div id="moment-meme"></div>
     <p id="moment-sender" class="moment-sender" hidden></p>
-    <button id="moment-enable-audio" type="button" class="secondary-action" hidden onclick="event.stopPropagation(); UI.enableMomentAudio()" onkeydown="event.stopPropagation()">تشغيل الصوت</button>
+    <button id="moment-enable-audio" type="button" class="secondary-action" hidden onclick="event.stopPropagation(); UI.enableMomentAudio()" onkeydown="event.stopPropagation()" data-i18n="enableMomentAudio">تشغيل الصوت</button>
     <p id="moment-caption"></p>
   </aside>
   <div id="cafe-surfaces">
@@ -742,7 +725,7 @@
     </div>
   </main>
 
-  <dialog id="club-hub-dialog" class="club-dialog club-hub-modal" dir="rtl" aria-label="نادي إكس دومينو">
+  <dialog id="club-hub-dialog" class="club-dialog club-hub-modal" dir="rtl" aria-label="نادي إكس دومينو" data-i18n-aria="clubHubLabel">
     <div class="club-hub-top">
       <nav class="club-hub-tabs" aria-label="Club sections">
         <button type="button" class="club-hub-tab" data-club-nav="rooms" aria-pressed="true" onclick="UI.selectClubSection('rooms')">
@@ -1010,7 +993,7 @@
           <button id="leave-local-match" type="button" onclick="UI.leaveLocalMatch()" data-i18n="leaveLocalMatch" class="hidden rounded-xl bg-rose-900 p-2 font-bold">إنهاء الماتش والرجوع للرئيسية</button>
           <!-- Join Existing Room Box -->
           <div data-setup="private join" class="bg-stone-950/90 border border-sky-700/50 rounded-2xl p-2.5 flex items-center gap-2">
-            <input id="input-join-code" type="text" maxlength="8" aria-label="كود الغرفة" placeholder="ادخل كود الغرفة للانضمام..." data-i18n-placeholder="joinCodePlaceholder" class="flex-1 bg-stone-900 border border-stone-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-black text-sky-200 uppercase tracking-widest focus:outline-none focus:border-sky-400" / data-i18n-aria="roomCode">
+            <input id="input-join-code" type="text" maxlength="8" aria-label="كود الغرفة" placeholder="ادخل كود الغرفة للانضمام..." data-i18n-placeholder="joinCodePlaceholder" class="min-w-0 flex-1 bg-stone-900 border border-stone-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-black text-sky-200 uppercase tracking-widest focus:outline-none focus:border-sky-400" data-i18n-aria="roomCode">
             <button onclick="UI.joinOnlineRoom()" data-i18n="joinRoomBtn" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black text-xs sm:text-sm shrink-0 transition">
               انضم لغرفة 🚪
             </button>
@@ -3704,7 +3687,7 @@
           const count = engine.handCounts?.[absIdx] ?? engine.hands[absIdx].length;
           const seatInfo = onlineState.active && onlineState.roomData?.seats?.[absIdx];
           const isBot = onlineState.active ? (!seatInfo || seatInfo.isBot || seatInfo.away) : absIdx !== 0;
-          const turnLabel = isTurn ? '<span class="seat-turn-label">دوره</span>' : '';
+          const turnLabel = isTurn ? `<span class="seat-turn-label">${tr('دوره', 'Turn')}</span>` : '';
           const backsHTML = Array(count).fill(0).map(() =>
             `<span class="mini-tile-back inline-block w-1.5 h-2.5 rounded-[2px] bg-gradient-to-b from-amber-100 to-amber-300 border border-amber-700/70"></span>`
           ).join('');
@@ -3745,9 +3728,9 @@
           <div class="compact-seat-badge ${myTurn ? 'active-turn' : ''} flex items-center gap-1.5 bg-stone-900/90 border ${myTurn ? 'border-amber-400 active-seat-ring' : 'border-amber-700/50'} rounded-xl px-2.5 py-0.5 shadow">
             ${countdownAvatar(myChar, 40, myAbsSeat, myTurn)}
             <span class="max-w-[25vw] truncate text-xs font-black text-amber-200">${classicTeamLabel(myAbsSeat)}${playerDisplay(myAbsSeat, engine.playerNames[myAbsSeat], false)}</span>
-            ${myTurn ? '<span class="seat-turn-label">دورك</span>' : away ? '<span class="seat-turn-label">🤖 بدالك</span>' : ''}
-            <span class="text-xs font-extrabold ${engine.scores[myAbsSeat] < 0 ? 'text-emerald-400' : 'text-amber-300'}">• ${engine.scores[myAbsSeat]} نقطة</span>
-            <span class="text-[11px] text-amber-200/75">(${engine.hands[myAbsSeat].length} كروت)</span>
+            ${myTurn || away ? `<span class="seat-turn-label">${myTurn ? tr('دورك', 'Your turn') : tr('🤖 بدالك', '🤖 Taking over')}</span>` : ''}
+            <span class="text-xs font-extrabold ${engine.scores[myAbsSeat] < 0 ? 'text-emerald-400' : 'text-amber-300'}">• ${engine.scores[myAbsSeat]} ${tr('ن', 'pts')}</span>
+            <span class="text-[11px] text-amber-200/75">(${engine.hands[myAbsSeat].length} ${tr('كروت', 'tiles')})</span>
           </div>
         `;
       }
@@ -3755,7 +3738,8 @@
       function countdownAvatar(character, size, seat, isTurn) {
         const avatar = renderAvatarSVG(character, size, isTurn ? 'happy' : 'neutral');
         if (onlineState.watchKey && onlineState.roomData?.seats[seat]?.canClaim) {
-          return `<button type="button" class="club-seat-avatar rounded-lg ring-2 ring-amber-300" data-clock-seat="${seat}" aria-label="العب مكان اللاعب" title="العب مكانه">${avatar}</button>`;
+          const label = tr('العب مكان اللاعب', 'Take this seat');
+          return `<button type="button" class="club-seat-avatar rounded-lg ring-2 ring-amber-300" data-clock-seat="${seat}" aria-label="${label}" title="${label}">${avatar}</button>`;
         }
         return `<span class="club-seat-avatar" data-clock-seat="${seat}">${avatar}</span>`;
       }
@@ -3859,7 +3843,8 @@
           });
 
           if (shownGifts.has(tile.id)) {
-            wrapper.insertAdjacentHTML('beforeend', '<span class="gift-marker" title="كارت هدية" aria-label="كارت هدية">🎁</span>');
+            const gift = tr('كارت هدية', 'Gift tile');
+            wrapper.insertAdjacentHTML('beforeend', `<span class="gift-marker" title="${gift}" aria-label="${gift}">🎁</span>`);
           }
           attachTileInteractions(wrapper, tile, idx, isPlayable, giveableIds.has(tile.id));
           container.appendChild(wrapper);
@@ -4037,9 +4022,9 @@
         if (!isPlayable) {
           if (engine.turnState === 'PREV_DECISION' && isGiveable) {
             selectedTileId = tile.id;
+            updateDecisionBar();
             renderHand();
             renderBoard();
-            updateDecisionBar();
             updateStatusHeader();
           } else {
             showBoardToast('هذا الكارت غير مطابق للأطراف المتاحة حاليًا');
@@ -4061,9 +4046,9 @@
         } else {
           selectedTileId = tile.id;
         }
+        updateDecisionBar();
         renderHand();
         renderBoard();
-        updateDecisionBar();
         updateStatusHeader();
       }
 
@@ -4328,6 +4313,7 @@
         }
         stopTurnTimer();
         const pill = document.getElementById('timer-pill');
+        pill.classList.remove('hidden');
         const clock = { key, deadline, mine, warned: false, onExpire };
         turnClock = clock;
         if (mine && deadline > performance.now()) {
@@ -4338,6 +4324,7 @@
         function tick() {
           const seconds = Math.max(0, Math.ceil((clock.deadline - performance.now()) / 1000));
           pill.textContent = tr(`${seconds}ث`, `${seconds}s`);
+          pill.classList.toggle('timer-urgent', seconds <= 5);
           const seat = onlineState.active ? onlineState.roomData?.engineState?.currentTurn : engine?.currentTurn;
           const room = onlineState.roomData;
           const duration = room?.botInMs != null ? botDelayMs / 1000 : onlineState.active ? matchTurnSeconds(room?.turnSeconds) : localTurnSeconds;
@@ -4363,7 +4350,10 @@
         clearInterval(timerInterval);
         turnClock = null;
         const pill = document.getElementById('timer-pill');
-        if (pill) pill.classList.add('hidden');
+        if (pill) {
+          pill.classList.add('hidden');
+          pill.classList.remove('timer-urgent');
+        }
         for (const avatar of document.querySelectorAll('[data-clock-seat][data-countdown]')) delete avatar.dataset.countdown;
       }
 
@@ -4457,7 +4447,7 @@
           const delta = sum.roundDeltas[p];
           const tilesHTML = sum.hands[p].length > 0
             ? sum.hands[p].map(t => createTileHTML(t, { orientation: 'vertical', halfSize: 14 })).join('')
-            : '<span class="text-xs text-amber-200/80">إيد فاضية</span>';
+            : `<span class="text-xs text-amber-200/80">${tr('إيد فاضية', 'Empty hand')}</span>`;
 
           const row = document.createElement('div');
           row.className = 'club-result-row';
@@ -4466,9 +4456,9 @@
 
           row.innerHTML = `
             <div class="min-w-0"><strong>${classicTeamLabel(p)}${playerDisplay(p, engine.playerNames[p])}</strong><small data-result-seat="${p}" class="hidden block text-amber-200/75"></small></div>
-            <div class="club-result-tiles" dir="ltr" aria-label="الكروت المتبقية">${tilesHTML}</div>
-            <bdi class="club-result-number" title="نقاط الجولة">${delta > 0 ? '+' + delta : delta}</bdi>
-            <bdi class="club-result-number" title="الإجمالي">${sum.cumulativeScores[p]}</bdi>
+            <div class="club-result-tiles" dir="ltr" aria-label="${tr('الكروت المتبقية', 'Remaining tiles')}">${tilesHTML}</div>
+            <bdi class="club-result-number" title="${tr('نقاط الجولة', 'Round points')}">${delta > 0 ? '+' + delta : delta}</bdi>
+            <bdi class="club-result-number" title="${tr('الإجمالي', 'Total score')}">${sum.cumulativeScores[p]}</bdi>
           `;
           listEl.appendChild(row);
         }
@@ -4516,8 +4506,8 @@
         const waiting = members.filter(seat => !seat.isBot && !seat.away && !seat.ready);
         const othersWaiting = waiting.filter(seat => seat.uid !== mine?.uid);
         let message = '';
-        if (othersWaiting.length) message = `لسه بيقروا النتيجة: ${othersWaiting.map(seat => seat.name).join('، ')}`;
-        else if (mine && !mine.ready) message = 'باقي تأكيدك عشان نكمل.';
+        if (othersWaiting.length) message = tr('لسه بيقروا النتيجة: ', 'Still viewing the results: ') + othersWaiting.map(seat => seat.name).join(tr('، ', ', '));
+        else if (mine && !mine.ready) message = tr('باقي تأكيدك عشان نكمل.', 'Waiting for you to confirm.');
 
         for (const id of ['round-ready-status', 'board-round-ready']) {
           const status = document.getElementById(id);
@@ -4527,8 +4517,8 @@
 
         for (const label of document.querySelectorAll('[data-result-seat]')) {
           const member = members[Number(label.dataset.resultSeat)];
-          const labelText = member?.isBot ? 'كمبيوتر' :
-            member?.away ? 'الكمبيوتر بداله' : member?.ready ? tr('جاهز ✓', 'Ready ✓') : member ? 'بيقرأ النتيجة' : '';
+          const labelText = member?.isBot ? tr('كمبيوتر', 'Bot') :
+            member?.away ? tr('الكمبيوتر بداله', 'Bot taking over') : member?.ready ? tr('جاهز ✓', 'Ready ✓') : member ? tr('بيقرأ النتيجة', 'Viewing results') : '';
           label.textContent = labelText;
           label.classList.toggle('hidden', !labelText);
         }
@@ -4542,18 +4532,19 @@
         const panel = document.getElementById('seat-swap');
         panel.classList.toggle('hidden', !targets.length && !data?.swapTarget);
         const message = document.getElementById('seat-swap-message');
-        if (chosen) message.textContent = `هتبدّل مكانك مع ${chosen.name} لما العشرة الجديدة تبدأ.`;
-        else message.textContent = data?.swapTarget ? 'اللاعب اللي اخترته خرج من القعدة.' : '';
+        if (chosen) message.textContent = tr(`هتبدّل مكانك مع ${chosen.name} لما العشرة الجديدة تبدأ.`, `You’ll swap with ${chosen.name} when the next match starts.`);
+        else message.textContent = data?.swapTarget ? tr('اللاعب اللي اخترته خرج من القعدة.', 'That player left the table.') : '';
         const form = document.getElementById('seat-swap-form');
         form.hidden = !targets.length;
         if (!targets.length) return;
         const select = document.getElementById('seat-swap-player');
         const options = targets.map(uid => [data.seats.find(seat => seat.uid === uid).name, uid]);
-        const label = JSON.stringify(options);
+        const placeholder = tr('اختار لاعب', 'Choose a player');
+        const label = JSON.stringify([placeholder, options]);
         if (select.dataset.options === label) return;
         const previous = select.value;
         select.dataset.options = label;
-        select.replaceChildren(new Option('اختار لاعب', ''), ...options.map(([name, uid]) => new Option(name, uid)));
+        select.replaceChildren(new Option(placeholder, ''), ...options.map(([name, uid]) => new Option(name, uid)));
         select.value = targets.includes(previous) ? previous : '';
       }
 
@@ -4562,7 +4553,7 @@
         const targetUid = document.getElementById('seat-swap-player').value;
         if (!onlineState.roomData?.swapTargets?.includes(targetUid) || onlineBusy) return;
         if (!await onlineAction('swapSeat', { targetUid })) {
-          document.getElementById('seat-swap-message').textContent = 'تعذّر اختيار المكان. جرّب تاني لو الاختيار لسه متاح.';
+          document.getElementById('seat-swap-message').textContent = tr('تعذّر اختيار المكان. جرّب تاني لو الاختيار لسه متاح.', 'Could not choose that seat. Try again if it is still available.');
         }
       }
 
@@ -4613,11 +4604,11 @@
       function renderAll() {
         if (engine && !cafeTableActive) cafeActive(true);
         document.getElementById('btn-reactions').classList.toggle('hidden', Boolean(onlineState.watchKey));
+        updateDecisionBar();
         renderSeats();
         renderBoard();
         renderHand();
         renderSpectatorHands();
-        updateDecisionBar();
         updateStatusHeader();
       }
 
