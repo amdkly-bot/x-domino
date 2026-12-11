@@ -43,5 +43,5 @@
   }
   // Runtime secrets (configure via `npx wrangler secret put <NAME>` or Cloudflare Dashboard):
   // - DOMINO_PASSWORD_PEPPER (required >= 32-char secret for account auth & rate-limit HMAC)
-  // - DOMINO_RECOVERY_ORIGIN, DOMINO_RECOVERY_FROM, DOMINO_BREVO_API_KEY / DOMINO_RESEND_API_KEY (optional email recovery)
+  // - DOMINO_PUBLIC_ORIGIN (optional canonical origin for old invitation links)
 }

@@ -855,11 +855,8 @@
           </div>
           <form id="account-form" class="hidden mt-3 space-y-2" onsubmit="UI.submitAccount(event)">
             <div class="grid gap-2 sm:grid-cols-2">
-              <label class="grid gap-1 text-sm"><span data-i18n="emailLabel">الإيميل</span>
-                <input id="account-email" name="email" type="email" required maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false" dir="ltr" class="min-w-0 rounded-lg border border-stone-600 bg-stone-900 px-3 py-2 text-base">
-              </label>
-              <label class="hidden gap-1 text-sm"><span data-i18n="usernameLabel">اسم المستخدم</span>
-                <input id="account-username" name="username" type="text" disabled minlength="3" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" dir="auto" class="min-w-0 rounded-lg border border-stone-600 bg-stone-900 px-3 py-2 text-base">
+              <label class="grid gap-1 text-sm"><span data-i18n="usernameLabel">اسم المستخدم</span>
+                <input id="account-username" name="username" type="text" required minlength="3" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" dir="auto" class="min-w-0 rounded-lg border border-stone-600 bg-stone-900 px-3 py-2 text-base">
               </label>
               <label class="grid gap-1 text-sm"><span data-i18n="passwordLabel">كلمة المرور</span>
                 <input id="account-password" name="password" type="password" required aria-describedby="account-password-hint" minlength="4" maxlength="128" autocomplete="current-password" class="min-w-0 rounded-lg border border-stone-600 bg-stone-900 px-3 py-2 text-base">
@@ -872,7 +869,6 @@
             <div class="flex gap-2">
               <button id="account-submit" class="rounded-lg bg-amber-500 px-4 py-2 text-sm font-extrabold text-amber-950"><span data-i18n="signIn">تسجيل دخول</span></button>
               <button type="button" onclick="UI.openAccountForm(null)" data-i18n="cancelBtn" class="rounded-lg px-3 py-2 text-sm">إلغاء</button>
-              <button id="account-forgot-password" type="button" onclick="UI.openForgotPassword()" data-i18n="forgotPasswordBtn" class="secondary-action" hidden>نسيت كلمة السر؟</button>
             </div>
           </form>
           <p id="account-status" role="status" class="hidden mt-2 text-sm text-sky-200"></p>
@@ -1207,52 +1203,6 @@
       <button id="my-profile-save" type="submit" class="primary-action" data-i18n="saveChangesBtn">حفظ التعديلات</button>
     </form>
     <div id="my-profile-match-stats" class="mt-3"></div>
-    <details id="profile-recovery-settings" class="club-recovery-settings" hidden>
-      <summary data-i18n="recoverySummary">إيميل الحساب والاسترجاع</summary>
-      <p id="profile-recovery-address" class="text-sm text-amber-100/80"></p>
-      <p id="profile-recovery-verification" class="text-sm text-amber-200"></p>
-      <form class="club-recovery-form" onsubmit="UI.submitRecoveryEmail(event)">
-        <label><span data-i18n="recoveryEmailLabel">إيميل الاسترداد
-          </span><input name="email" type="email" required maxlength="254" autocomplete="email" dir="ltr">
-        </label>
-        <label><span data-i18n="currentPassword">كلمة السر الحالية
-          </span><input name="password" type="password" required minlength="4" maxlength="128" autocomplete="current-password">
-        </label>
-        <button type="submit" class="primary-action"><span data-i18n="sendConfirmation">ابعت رابط التأكيد</span></button>
-        <p id="profile-recovery-status" class="text-sm text-sky-200" role="status"></p>
-      </form>
-    </details>
-  </dialog>
-
-  <dialog id="account-recovery-dialog" class="club-dialog" dir="rtl" aria-labelledby="account-recovery-title">
-    <div class="dialog-top"><h2 id="account-recovery-title"></h2><button type="button" class="secondary-action" onclick="UI.closeClubDialog('account-recovery-dialog')"><span data-i18n="closeDialog">إغلاق</span></button></div>
-    <form id="account-recovery-form" class="club-recovery-form" onsubmit="UI.submitAccountRecovery(event)">
-      <label data-recovery-mode="request"><span data-i18n="verifiedEmail">الإيميل المؤكّد
-        </span><input name="email" type="email" required maxlength="254" autocomplete="email" dir="ltr">
-      </label>
-      <p data-recovery-mode="verify" class="text-sm text-amber-100/80"><span data-i18n="confirmEmailHint">اضغط تأكيد عشان تستخدم الإيميل الجديد للدخول والاسترجاع.</span></p>
-      <div class="club-recovery-form" data-recovery-mode="signup">
-        <label><span data-i18n="friendUsername">اسم المستخدم للأصدقاء
-          </span><input name="signupUsername" type="text" required minlength="3" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" dir="auto">
-        </label>
-        <label><span data-i18n="password">كلمة المرور
-          </span><input name="signupPassword" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
-        </label>
-        <label><span data-i18n="confirmPassword">أكّد كلمة المرور
-          </span><input name="signupConfirmPassword" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
-        </label>
-      </div>
-      <div class="club-recovery-form" data-recovery-mode="reset">
-        <label><span data-i18n="newPassword">كلمة السر الجديدة
-          </span><input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
-        </label>
-        <label><span data-i18n="confirmNewPassword">أكّد كلمة السر الجديدة
-          </span><input name="confirmPassword" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
-        </label>
-      </div>
-      <button id="account-recovery-submit" type="submit" class="primary-action"></button>
-      <p id="account-recovery-status" class="text-sm text-sky-200" role="status"></p>
-    </form>
   </dialog>
 
   <dialog id="player-dialog" class="club-dialog" dir="rtl">
@@ -2641,9 +2591,8 @@
         }
         const response = await fetch('/api/account', options);
         const data = await response.json();
-        if (!response.ok) throw new Error(data.code === 'PASSWORD_LENGTH' && action !== 'login' && action !== 'emailVerifyStart'
+        if (!response.ok) throw new Error(data.code === 'PASSWORD_LENGTH' && action === 'register'
           ? t('newPasswordMinimum') : data.error);
-        if (typeof data.recoveryAvailable === 'boolean') recoveryAvailable = data.recoveryAvailable;
         return data;
       }
 
@@ -2672,7 +2621,6 @@
           config.selectedCharId = account.avatar;
           initAvatarPicker();
         }
-        renderRecoveryControls();
         renderHeaderUser();
         if (typeof updateLobbyTopBalances === 'function') updateLobbyTopBalances();
         if (typeof renderProfileHubPanel === 'function') renderProfileHubPanel();
@@ -2704,19 +2652,16 @@
         const registering = mode === 'register';
         password.autocomplete = registering ? 'new-password' : 'current-password';
         password.minLength = registering ? 8 : 4;
-        for (const field of ['account-username', 'account-password-confirm']) {
-          const input = document.getElementById(field);
-          input.disabled = !registering;
-          input.required = registering;
-          input.value = '';
-          input.closest('label').classList.toggle('hidden', !registering);
-          input.closest('label').classList.toggle('grid', registering);
-        }
+        const confirm = document.getElementById('account-password-confirm');
+        confirm.disabled = !registering;
+        confirm.required = registering;
+        confirm.value = '';
+        confirm.closest('label').classList.toggle('hidden', !registering);
+        confirm.closest('label').classList.toggle('grid', registering);
         validateAccountPassword();
         document.getElementById('account-submit').textContent = registering ? tr('إنشاء الحساب', 'Create account') : tr('تسجيل دخول', 'Sign in');
-        renderRecoveryControls();
         accountStatus('');
-        if (mode) document.getElementById('account-email').focus();
+        if (mode) document.getElementById('account-username').focus();
       }
 
       function validateAccountPassword() {
@@ -2751,12 +2696,11 @@
         const submit = document.getElementById('account-submit');
         submit.disabled = true;
         try {
-          const email = document.getElementById('account-email').value;
-          const details = { email, password: passwordInput.value };
-          if (mode === 'register') {
-            details.username = document.getElementById('account-username').value;
-            details.passwordConfirm = document.getElementById('account-password-confirm').value;
-          }
+          const details = {
+            username: document.getElementById('account-username').value,
+            password: passwordInput.value
+          };
+          if (mode === 'register') details.passwordConfirm = document.getElementById('account-password-confirm').value;
           accountStatus(mode === 'register' ? tr('جاري إنشاء الحساب…', 'Creating account…') : tr('جاري تسجيل الدخول…', 'Signing in…'));
           account = await accountRequest(mode, details);
           openAccountForm(null);
@@ -2779,12 +2723,6 @@
         cafeId('my-profile-name').textContent = account.nickname;
         editMyProfileName(false, false);
         document.getElementById('my-profile-status').textContent = '';
-        const recovery = document.getElementById('profile-recovery-settings');
-        recovery.open = false;
-        recovery.querySelector('form').reset();
-        recovery.querySelector('form').elements.email.value = account.recoveryEmail || '';
-        document.getElementById('profile-recovery-status').textContent = '';
-        renderRecoveryControls();
         renderMyProfileStats();
         profileAvatarDraft = account.avatar;
         renderAvatarPicker('profile-avatar-picker', profileAvatarDraft, 'selectProfileAvatar');
@@ -2861,7 +2799,6 @@
     // CAFE_VIEW
     // CLUB_UI
     // CLUB_HOME
-    // RECOVERY_UI
 
       function escapeHTML(value) {
         const characters = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -5029,7 +4966,6 @@
         accountReady.then(cafeLoadProfile);
         document.documentElement.style.setProperty("--navy-art","url("+cafeArt.navy+")");
         const hash = new URLSearchParams(location.hash.slice(1));
-        if (initRecoveryLink(hash)) return;
         if (hash.has('watch')) openWatchInvite(roomInviteCode(), hash.get('watch'));
         else {
           const params = new URLSearchParams(location.search);
@@ -5082,9 +5018,6 @@
         rejoinRoom,
         openAccountForm,
         submitAccount,
-        openForgotPassword,
-        submitRecoveryEmail,
-        submitAccountRecovery,
         openMyProfile, editMyProfileName,
         selectProfileAvatar,
         submitMyProfile,

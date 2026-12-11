@@ -1005,6 +1005,16 @@ async function servePwaAsset(path, request, env) {
   return new Response(asset.body, { status: asset.status, headers });
 }
 
+function configuredGameOrigin(env) {
+  let origin;
+  try {
+    origin = new URL(env.DOMINO_PUBLIC_ORIGIN ?? env.DOMINO_RECOVERY_ORIGIN);
+  } catch { return null; }
+  if (origin.protocol !== 'https:' || origin.username || origin.password
+    || origin.pathname !== '/' || origin.search || origin.hash) return null;
+  return origin.origin;
+}
+
 export default {
   async scheduled(_event, env) {
     await cleanupRooms(env.DB, Date.now());
@@ -1039,7 +1049,7 @@ export default {
     const route = pathname.match(/^\/api\/rooms(?:\/([A-HJ-NP-Z2-9]{8}))?$/);
     try {
       if (pathname === '/api/cafe') return await handleCafe(request,env);
-      if (pathname === '/api/account') return await handleAccount(request, env, context);
+      if (pathname === '/api/account') return await handleAccount(request, env);
       if (pathname === '/api/lobby') {
         await runRoomCleanup(env.DB, Date.now(), context);
         return await handleLobby(request, env);

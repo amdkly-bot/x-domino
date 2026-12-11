@@ -19,7 +19,6 @@ const utilities = await readFile(new URL('./worker/utilities.css', import.meta.u
 const client = await readFile(new URL('./worker/club-ui.js', import.meta.url), 'utf8');
 const clubHome = await readFile(new URL('./worker/club-home.js', import.meta.url), 'utf8');
 const siteI18n = await readFile(new URL('./worker/i18n.js', import.meta.url), 'utf8');
-const recoveryUI = await readFile(new URL('./worker/recovery-ui.js', import.meta.url), 'utf8');
 const clubStyles = await readFile(new URL('./worker/club-home.css', import.meta.url), 'utf8');
 const install = await readFile(new URL('./worker/pwa/install-ui.js', import.meta.url), 'utf8');
 const momentClips = Object.fromEntries(await Promise.all(Object.entries(roomReactions.clip).map(async ([name, entry]) => {
@@ -95,7 +94,6 @@ const assembled = template
   .replace('// CAFE_VIEW', () => cafeCatalog + '\nconst cafeArt = ' + JSON.stringify(cafeArt) + ';\n' + cafeView)
   .replace('    // CLUB_UI', () => client)
   .replace('    // CLUB_HOME', () => clubHome)
-  .replace('    // RECOVERY_UI', () => recoveryUI)
   .replace('/* GAME_MOMENT_CLIPS */ {}', () => JSON.stringify(momentClips))
   .replace('/* GAME_REACTIONS */ {}', () => JSON.stringify(roomReactions))
   .replace('/* GAME_MEME_ARTWORK */ {}', () => JSON.stringify(memeArtwork))
@@ -108,7 +106,6 @@ new vm.Script(code);
 new vm.Script(install);
 
 const accounts = await readFile(new URL('./worker/accounts.mjs', import.meta.url), 'utf8');
-const recovery = await readFile(new URL('./worker/recovery.mjs', import.meta.url), 'utf8');
 const social = await readFile(new URL('./worker/social.mjs', import.meta.url), 'utf8');
 const lobby = await readFile(new URL('./worker/lobby.mjs', import.meta.url), 'utf8');
 const server = await readFile(new URL('./worker/rooms.mjs', import.meta.url), 'utf8');
@@ -166,4 +163,4 @@ if (native) {
   await writeFile(new URL('game.html', output), html);
 }
 await mkdir(new URL('server/', output), { recursive: true });
-await writeFile(new URL('server/index.js', output), `const gameHTML = ${JSON.stringify(native ? '' : html)};\nconst buildVersion = ${JSON.stringify(buildVersion)};\nconst gameEtag = ${JSON.stringify('"' + hash(html) + '"')};\nconst pwaAssets = ${JSON.stringify(assetMetadata)};\nconst roomReactions = ${JSON.stringify(roomReactions)};\n${rules}\n${accounts}\n${recovery}\n${social}\n${lobby}\n${roomSync}\n${cafeCatalog}\n${economy}\n${server}`);
+await writeFile(new URL('server/index.js', output), `const gameHTML = ${JSON.stringify(native ? '' : html)};\nconst buildVersion = ${JSON.stringify(buildVersion)};\nconst gameEtag = ${JSON.stringify('"' + hash(html) + '"')};\nconst pwaAssets = ${JSON.stringify(assetMetadata)};\nconst roomReactions = ${JSON.stringify(roomReactions)};\n${rules}\n${accounts}\n${social}\n${lobby}\n${roomSync}\n${cafeCatalog}\n${economy}\n${server}`);

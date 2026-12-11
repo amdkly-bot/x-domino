@@ -446,7 +446,6 @@ test('signup password fields show and clear live length and confirmation errors'
     onlineState: { active: false },
     accountMode: null,
     tr: ar => ar,
-    renderRecoveryControls() {},
     accountStatus() {}
   });
   vm.runInContext(formLogic, context);
@@ -455,12 +454,13 @@ test('signup password fields show and clear live length and confirmation errors'
   const hint = node('account-password-hint');
 
   context.openAccountForm('login');
-  assert.equal(node('account-username').disabled, true);
+  assert.doesNotMatch(html, /id="(?:account-email|account-recovery-dialog|account-forgot-password|profile-recovery-settings)"/);
+  assert.notEqual(node('account-username').disabled, true);
+  assert.match(html, /id="account-username"[^>]* required/);
   assert.equal(confirm.disabled, true);
   password.value = '1234';
   assert.equal(context.validateAccountPassword(), true);
   context.openAccountForm('register');
-  assert.equal(node('account-username').required, true);
   assert.equal(confirm.required, true);
   assert.equal(password.autocomplete, 'new-password');
 

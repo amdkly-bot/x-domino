@@ -59,8 +59,7 @@ async function authenticatedAccount(request, db) {
 
 async function accountStats(db, account) {
   if (!account) return null;
-  const [results, address] = await Promise.all([
-    db.prepare(`
+  const results = await db.prepare(`
       SELECT r.variant, COUNT(*) AS matches, SUM(r.place = 1) AS wins,
         SUM(CASE WHEN d.mode = 'online' AND d.ranked = 1 THEN r.level_points ELSE 0 END) AS levelPoints,
         SUM(CASE WHEN d.mode = 'online' AND d.ranked = 1 THEN 1 ELSE 0 END) AS rankedMatches,
@@ -70,15 +69,12 @@ async function accountStats(db, account) {
         SUM(CASE WHEN r.variant = 'x' AND r.level_points = 0 THEN 1 ELSE 0 END) AS balaa
       FROM match_results r LEFT JOIN match_details d USING(account_id, match_id)
       WHERE r.account_id = ? GROUP BY r.variant
-    `).bind(account.id).all(),
-    db.prepare('SELECT email, verified_at FROM account_recovery_addresses WHERE account_id = ?').bind(account.id).first()
-  ]);
+  `).bind(account.id).all();
   const totals = Object.fromEntries(['matches','wins','levelPoints','rankedMatches','rankedWins','soloMatches','soloWins','balaa'].map(key => [key, 0]));
   const byVariant = dominoVariants.map(variant => results.results.find(row => row.variant === variant) ?? {variant, ...totals});
   for (const row of byVariant) for (const key of Object.keys(totals)) totals[key] += row[key];
   return { username: account.username, nickname: account.nickname, avatar: account.avatar,
-    ...totals, byVariant, level: 1 + totals.rankedWins,
-    recoveryEmail: address?.email ?? null, recoveryEmailVerified: (address?.verified_at ?? 0) > 0 };
+    ...totals, byVariant, level: 1 + totals.rankedWins };
 }
 
 async function accountHistory(db, account) {
@@ -126,16 +122,20 @@ const accountAttemptSql = `
     RETURNING attempts
   `;
 
-async function throttleAccount(db, request, email, pepper) {
-  const start = Math.floor(Date.now() / attemptsWindow) * attemptsWindow;
+async function throttleAccount(db, request, action, username, pepper) {
+  const now = Date.now();
+  const start = Math.floor(now / attemptsWindow) * attemptsWindow;
   const address = request.headers.get('CF-Connecting-IP') || 'unknown';
-  const addressKey = hex(await signWithPepper('rate:' + address, pepper));
-  const emailKey = hex(await signWithPepper('login:' + email, pepper));
+  const registering = action === 'register';
+  const addressKey = hex(await signWithPepper((registering ? 'register-rate:' : 'rate:') + address, pepper));
+  const userKey = hex(await signWithPepper(action + ':' + username, pepper));
   const [byUser, byAddress] = await db.batch([
-    db.prepare(accountAttemptSql).bind('login:' + emailKey, start),
-    db.prepare(accountAttemptSql).bind('address:' + addressKey, start)
+    db.prepare(accountAttemptSql).bind(action + ':' + userKey, start),
+    db.prepare(accountAttemptSql).bind('address:' + addressKey, start),
+    db.prepare('DELETE FROM account_attempts WHERE bucket IN (SELECT bucket FROM account_attempts WHERE window_start < ? LIMIT 25)')
+      .bind(now - attemptsWindow)
   ]);
-  check(byUser.results[0].attempts <= 12 && byAddress.results[0].attempts <= 40, 429,
+  check(byUser.results[0].attempts <= (registering ? 5 : 12) && byAddress.results[0].attempts <= (registering ? 25 : 40), 429,
     'محاولات كتير. استنى شوية وجرب تاني.');
 }
 
@@ -181,7 +181,7 @@ function readPassword(value, { legacy = false } = {}) {
   return password;
 }
 
-async function handleAccount(request, env, context) {
+async function handleAccount(request, env) {
   const db = env.DB;
   if (request.method === 'GET') {
     const account = await authenticatedAccount(request, db);
@@ -189,12 +189,10 @@ async function handleAccount(request, env, context) {
       check(account, 401, 'سجّل دخولك عشان تشوف نتائجك.');
       return json({ history: await accountHistory(db, account) });
     }
-    return json({ account: await accountStats(db, account), recoveryAvailable: Boolean(recoveryMailSettings(env)) });
+    return json({ account: await accountStats(db, account) });
   }
   check(request.method === 'POST', 405, 'الطلب غير صالح.');
   const body = await readBody(request);
-  if (recoveryActions.has(body.action)) return handleRecovery(request, env, body, context);
-  if (body.action === 'registerStart') return startEmailRegistration(request, env, body, context);
 
   if (body.action === 'logout') {
     const token = sessionToken(request);
@@ -211,28 +209,31 @@ async function handleAccount(request, env, context) {
     return json({ account: await accountStats(db, { ...account, nickname, avatar: body.avatar }) });
   }
 
-  check(['register', 'registerFinish', 'login'].includes(body.action), 400, 'الطلب غير صالح.');
-  const password = readPassword(body.password, { legacy: body.action === 'login' });
+  const { action } = body;
+  check(action === 'register' || action === 'login', 400, 'الطلب غير صالح.');
+  const username = readUsername(body.username);
+  const password = readPassword(body.password, { legacy: action === 'login' });
+  if (action === 'register') check(password === body.passwordConfirm, 400, 'كلمتا المرور مش متطابقتين.');
+  await throttleAccount(db, request, action, username, env.DOMINO_PASSWORD_PEPPER);
 
   let account;
-  if (body.action === 'register') {
-    account = await registerAccount(request, env, body, password);
-  } else if (body.action === 'registerFinish') {
-    account = await finishEmailRegistration(env, body, password);
-    await db.batch([
-      db.prepare('DELETE FROM account_sessions WHERE secret_hash IN (SELECT secret_hash FROM account_sessions WHERE expires_at <= ? LIMIT 50)').bind(Date.now()),
-      db.prepare('DELETE FROM account_attempts WHERE bucket IN (SELECT bucket FROM account_attempts WHERE window_start < ? LIMIT 50)').bind(Date.now() - attemptsWindow)
-    ]);
+  if (action === 'register') {
+    const id = crypto.randomUUID();
+    const salt = randomHex(16);
+    const hash = await hashPassword(password, salt, env.DOMINO_PASSWORD_PEPPER);
+    const saved = await db.prepare(`
+      INSERT INTO accounts(id, username, password_salt, password_hash, nickname, avatar, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(username) DO NOTHING
+    `).bind(id, username, salt, hash, username, defaultAvatar, Date.now()).run();
+    check(saved.meta.changes, 409, 'اسم المستخدم مستخدم بالفعل.');
+    account = { id, username, nickname: username, avatar: defaultAvatar, password_hash: hash, password_salt: salt };
   } else {
-    const email = readAccountEmail(body.email);
-    await throttleAccount(db, request, email, env.DOMINO_PASSWORD_PEPPER);
     account = await db.prepare(`
-      SELECT a.id, a.username, a.nickname, a.avatar, a.password_salt, a.password_hash
-      FROM accounts a JOIN account_recovery_addresses e ON e.account_id = a.id WHERE e.email = ?
-    `).bind(email).first();
+      SELECT id, username, nickname, avatar, password_salt, password_hash FROM accounts WHERE username = ?
+    `).bind(username).first();
     const hash = await hashPassword(password, account?.password_salt || '00000000000000000000000000000000', env.DOMINO_PASSWORD_PEPPER);
     const matches = equalHashes(hash, account?.password_hash || '0'.repeat(64));
-    check(account && matches, 401, 'الإيميل أو كلمة المرور غلط.');
+    check(account && matches, 401, 'اسم المستخدم أو كلمة المرور غلط.');
   }
 
   const token = randomHex(32);
