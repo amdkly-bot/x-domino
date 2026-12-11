@@ -254,6 +254,7 @@
         copyGameLinkBtn: { ar: 'نسخ رابط اللعبة', en: 'Copy Game Link' },
         exitDialogTitle: { ar: 'تخرج من الطاولة؟', en: 'Leave the Table?' },
         continuePlayBtn: { ar: '✕ أكمل اللعب', en: '✕ Keep Playing' },
+        onlineExitBtn: { ar: 'هتبلع العشرة', en: 'Take the match loss' },
         confirmExitBtn: { ar: '✓ تأكيد الخروج', en: '✓ Confirm Exit' },
         menuBtnLabel: { ar: 'القائمة', en: 'Menu' },
         sortHandBtn: { ar: 'ترتيب اليد', en: 'Sort Hand' },
@@ -274,7 +275,7 @@
       <li>بعد الإعطاء، الدور يعدّي من مستلم الكارت للي بعده. أي لاعب معندوش حركة صالحة بيتخطّى تلقائيًا لحد أول لاعب يقدر ينزّل كارت.</li>
       <li><strong>إكس</strong> لما تخلّص كروتك أو تسيب البلاطة وحدها بعد حركة صالحة. إكس يخصم ٢٥ من بونطك.</li>
       <li><strong>طير</strong> ممكن بعد حركة عادية لو فضل في إيدك ٥ بونط أو أقل. لو مفيش حد يقدر يلعب، الجولة بتتقفل ويتحسب بونط الكروت المتبقية.</li>
-      <li>العشرة بتخلص عند حد ١٠١ أو ١٥١ لما أعلى لاعب ينفرد بالبونط ويبقى البلاعة. أقل بونط يكسب. لو أعلى بونط متعادل، تلعبوا جولة كسر تعادل.</li>
+      <li>العشرة بتخلص عند حد ١٠١ أو ١٥١ لما أعلى لاعب ينفرد بالبونط ويبقى البلاعة. اللي على شمال البلاعة مباشرة هو ملك العشرة. لو أعلى بونط متعادل، تلعبوا جولة كسر تعادل.</li>
       <li>مدة الدور ١٥ أو ٢٠ أو ٢٥ ثانية حسب إعداد المباراة. بعدها الكمبيوتر يلعب بدالك، بالأولوية لإكس ثم طير ثم الاستكمال.</li>`,
         en: `<li>Every match has 4 players, and each player starts with 7 domino tiles.</li>
       <li>Round 1 opens with double 6/6, moving counter-clockwise. During the sealing phase, all 4 arms of the spinner are sealed before open play.</li>
@@ -282,7 +283,7 @@
       <li>After a Give, the turn passes past the recipient. Any player without a valid action is skipped automatically.</li>
       <li><strong>X</strong> triggers when you empty your hand or leave only the 0/0 tile after a legal play, deducting 25 points from your score.</li>
       <li><strong>Tayr</strong> can be declared after a normal move if your remaining hand totals 5 pips or fewer.</li>
-      <li>The match ends at 101 or 151 when one player holds the sole highest score (the Balaa). Lowest total score wins; ties at the top play a tiebreaker round.</li>
+      <li>The match ends at 101 or 151 when one player holds the sole highest score (the Balaa). The player immediately to the Balaa’s left is match king; ties at the top play a tiebreaker round.</li>
       <li>Turn timer is 15, 20, or 25 seconds depending on room settings; on timeout AI plays automatically prioritizing X, Tayr, then legal play.</li>`
       };
 

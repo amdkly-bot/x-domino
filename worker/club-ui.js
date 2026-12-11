@@ -295,12 +295,14 @@
       function scoreMarker(seat) {
         if (!engine || engine.variant) return '';
         const scores = engine.scores;
-        const low = Math.min(...scores);
         const high = Math.max(...scores);
-        if (low === high) return '';
-        const label = scores[seat] === low ? tr('أقل بونط', 'Lowest score')
-          : scores[seat] === high ? tr('أعلى بونط: البلاعة', 'Highest score: Balaa') : '';
-        return label ? `<span class="score-joke ${scores[seat] === low ? 'score-crown' : 'score-drain'}" role="img" aria-label="${label}" title="${label}"></span>` : '';
+        const leaders = scores.flatMap((score, index) => score === high ? [index] : []);
+        if (leaders.length !== 1) return '';
+        const balaa = leaders[0];
+        const king = xKingSeat(balaa, scores.length);
+        const label = seat === king ? tr('ملك العشرة', 'Match king')
+          : seat === balaa ? tr('أعلى بونط: البلاعة', 'Highest score: Balaa') : '';
+        return label ? `<span class="score-joke ${seat === king ? 'score-crown' : 'score-drain'}" role="img" aria-label="${label}" title="${label}"></span>` : '';
       }
 
       function playerDisplay(seat, name, interactive = true) {

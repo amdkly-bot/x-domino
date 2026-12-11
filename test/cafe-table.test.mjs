@@ -518,18 +518,19 @@ test('selecting and dragging tiles keeps the rendered board and recomputes targe
   assert.equal(tiles.children.length,0);
 });
 
-test('a watcher can take an away seat only after three rounds with actual automatic play', async t => {
-  const { path, members, seed, client } = await startTable(t);
+test('a partial absence plus three full rounds forfeits once and opens the seat for a watcher', async t => {
+  const { path, members, seed, client, sqlite } = await startTable(t);
+  sqlite.prepare("INSERT INTO accounts(id,username,nickname,avatar,password_hash,password_salt) VALUES ('away','away','Away','moallem','','')").run();
   const watchKey = randomUUID().replaceAll('-', '');
   const headers = { 'X-Spectator-Key': watchKey };
   const [watcher, otherWatcher] = [client(), client()];
   const seat = 1;
-  const target = seed(room => { room.spectatorKey = watchKey; }).seats[seat];
+  const target = seed(room => { room.spectatorKey = watchKey; room.seats[seat].accountId = 'away'; }).seats[seat];
   const claim = { action: 'claimAwaySeat', seat, expectedUid: target.uid, name: 'Replacement' };
   assert.equal((await watcher(path, claim)).status, 403);
   assert.equal((await watcher(path, claim, { 'X-Spectator-Key': 'a'.repeat(32) })).status, 403);
 
-  for (let round = 1; round <= 3; round++) {
+  for (let round = 1; round <= 4; round++) {
     seed(room => {
       setOpenBoard(room, seat);
       room.engine.roundNumber = round;
@@ -543,10 +544,21 @@ test('a watcher can take an away seat only after three rounds with actual automa
     const ended = await members[0](path);
     assert.equal(ended.data.engineState.turnState, 'ROUND_OVER');
     const watched = await watcher(path, null, headers);
-    assert.equal(watched.data.seats[seat].canClaim, round === 3);
-    if (round < 3) assert.equal((await watcher(path, claim, headers)).status, 409);
+    assert.equal(watched.data.seats[seat].canClaim, round === 4);
+    assert.equal(watched.data.seats[seat].isBot, round === 4);
+    if (round < 4) {
+      assert.equal((await watcher(path, claim, headers)).status, 409);
+      t.mock.timers.tick(10000);
+      assert.equal((await members[0](path)).data.engineState.roundNumber, round + 1);
+      seed(room => room.seats.forEach((s,i) => { if (i !== seat) s.lastSeenAt = Date.now(); }));
+    }
+
   }
 
+  assert.equal((await members[seat](path)).status, 403);
+  assert.equal((await members[seat](path, {action:'join'})).status, 403);
+  assert.deepEqual(sqlite.prepare("SELECT place,level_points FROM match_results WHERE account_id='away'").all().map(Object.values), [[4,0]]);
+  claim.expectedUid = null;
   const live = seed(room => {
     setOpenBoard(room, 0);
     room.engine.roundNumber = 4;
@@ -681,4 +693,49 @@ test('online placement shows pending feedback before confirmation and clears it 
     assert.equal(report.confirmed,accepted ? 1 : 0);
     assert.deepEqual(toasts, accepted ? [] : ['رفضت النقلة']);
   }
+});
+
+test('X king follows the explicit right-to-you and you-to-left examples in all rotations', () => {
+  const html = readFileSync(new URL('../worker/game.html', import.meta.url), 'utf8');
+  const context = vm.createContext({});
+  vm.runInContext(html.slice(html.indexOf('function rankMatch('), html.indexOf('// STANDARD_DOMINO')),context);
+  for (const file of ['standard-domino.js','cafe-catalog.js']) {
+    vm.runInContext(readFileSync(new URL('../worker/'+file,import.meta.url),'utf8').split('class StandardDominoEngine')[0],context);
+  }
+  for (const [balaaSeat,king] of [[1,0],[0,3],[3,2],[2,1]]) {
+    const scores = [0,0,0,0];
+    scores[king] = 80;
+    scores[balaaSeat] = 101;
+    const engine = {scores,balaaSeat,matchOver:true,roundSummary:{finisherSeat:balaaSeat}};
+    assert.equal(context.rankDominoMatch(engine,scores)[king].place,1);
+    assert.equal(context.cafeAwards(engine,king),15);
+  }
+});
+
+test('a returning player can reclaim the seat before the third full round ends', async t => {
+  const {path,members,seed} = await startTable(t);
+  seed(room => {
+    setOpenBoard(room, 1);
+    room.seats[1].away = true;
+    room.seats[1].fullAwayRounds = 2;
+    room.seats[1].fullAwayRound = room.engine.roundNumber;
+    room.engine.hands[1].pop();
+    room.turnDueAt = null;
+    room.botDueAt = clock;
+  });
+  const restored = await members[1](path + '?resume=1');
+  assert.equal(restored.status, 200);
+  assert.equal(restored.data.mySeat, 1);
+  assert.equal(restored.data.engineState.turnState, 'NORMAL');
+  assert.equal(restored.data.seats[1].away, false);
+});
+
+test('the crown marker identifies the king even when another seat has fewer points', () => {
+  const source = readFileSync(new URL('../worker/club-ui.js',import.meta.url),'utf8');
+  const engine = {balaaSeat:1,matchOver:true,scores:[80,101,4,25]};
+  const context = vm.createContext({engine,tr:ar=>ar});
+  vm.runInContext(readFileSync(new URL('../worker/standard-domino.js',import.meta.url),'utf8').split('class StandardDominoEngine')[0],context);
+  vm.runInContext(source.slice(source.indexOf('function scoreMarker('),source.indexOf('function playerDisplay(')),context);
+  assert.match(context.scoreMarker(0),/score-crown/);
+  assert.doesNotMatch(context.scoreMarker(2),/score-crown/);
 });

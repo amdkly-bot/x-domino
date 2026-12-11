@@ -351,6 +351,7 @@ function currentWatchRequests(room, now) {
 }
 
 function placeGuest(room, member, now) {
+  checkEligibleForMatch(room, member.uid);
   check(!room.classicVote, 409, 'استنى التصويت يخلص وبعدين انضم.');
   const seat = room.seats.findIndex(entry => entry.isBot);
   check(seat >= 0, 409, 'الغرفة اكتمل عددها.');

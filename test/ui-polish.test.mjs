@@ -100,10 +100,10 @@ test('compact table HUD keeps the clock and touch actions in the same single-row
   }
   assert.match(header, /id="table-hud-zoom"[\s\S]*UI\.adjustTileScale/);
   const compact = table.slice(table.indexOf('@media (max-width: 700px), (max-height: 520px)'));
-  assert.match(compact, /#table-hud\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) auto/);
+  assert.match(compact, /#table-hud\s*\{[^}]*grid-template-columns:\s*auto minmax\(0, 1fr\) auto/);
   assert.match(compact, /#table-hud-actions\s*\{[^}]*flex-wrap:\s*nowrap/);
   assert.match(compact, /#table-hud-actions\s*>\s*button\s*\{[^}]*inline-size:\s*40px[^}]*block-size:\s*40px/);
-  assert.match(compact, /#table-hud :is\(#table-hud-zoom, #btn-fullscreen\)\s*\{\s*display:\s*none/);
+  assert.doesNotMatch(compact, /#table-hud-zoom[^{}]*\{[^}]*display:\s*none/);
   assert.match(html, /id="input-tile-scale"[^>]*oninput="UI\.setTileScale/);
   assert.match(html, /id="menu-table-fullscreen"[^>]*data-setup="settings"[^>]*onclick="UI\.toggleFullscreenLandscape/);
   assert.match(html, /<main id="arena" class="flex-1/);
@@ -131,4 +131,23 @@ test('chat HUD keeps the unread badge and an accessible label in both languages'
   context.setChatUnread(0);
   assert.equal(values['chat-unread-count'],0);
   assert.equal(values['aria-label'],'Table Chat');
+});
+
+test('hand action highlights distinguish legal moves from dimmed tiles', () => {
+  assert.match(html, /extraClass \+= ' unplayable'/);
+  assert.match(source('table-view.css'), /\.domino-tile\.unplayable\s*\{[^}]*brightness\(0\./);
+  assert.match(source('table-view.css'), /\.domino-tile\.playable\s*\{[^}]*brightness\(1\./);
+});
+
+test('online exit dialog selects the ten-loss action only in multiplayer', () => {
+  const method = html.slice(html.indexOf('exitTable() {'), html.indexOf('confirmTableExit() {'));
+  const button = {dataset:{}};
+  const context = vm.createContext({onlineState:{active:true,roomData:{}}, t:key=>key,
+    document:{getElementById:id=>id==='table-exit-dialog'?{showModal(){}}:button}});
+  vm.runInContext('const ui = {' + method + '}; ui.exitTable()', context);
+  assert.equal(button.dataset.i18n, 'onlineExitBtn');
+  assert.match(source('i18n.js'), /onlineExitBtn: \{ ar: 'هتبلع العشرة'/);
+  context.onlineState.active = false;
+  vm.runInContext('ui.exitTable()', context);
+  assert.equal(button.dataset.i18n, 'confirmExitBtn');
 });

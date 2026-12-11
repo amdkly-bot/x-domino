@@ -19,5 +19,5 @@ function cafeAwards(engine, seat) {
   }
   const wonRound = result.finisherSeat != null ? result.finisherSeat === seat :
     result.roundDeltas[seat] === Math.min(...result.roundDeltas);
-  return (wonRound ? 5 : 0) + (engine.matchOver && engine.scores[seat] === Math.min(...engine.scores) ? 15 : 0);
+  return (wonRound ? 5 : 0) + (engine.matchOver && xKingSeat(engine.balaaSeat, engine.scores.length) === seat ? 15 : 0);
 }

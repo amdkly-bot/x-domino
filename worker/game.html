@@ -495,7 +495,12 @@
         </button>
       </div>
 
-      <!-- Center Turn Status Pill -->
+        <div id="table-hud-zoom" dir="ltr" class="flex items-center bg-stone-900 border border-amber-700/50 rounded-lg overflow-hidden text-amber-200 text-xs font-black">
+          <button onclick="UI.adjustTileScale(-0.1)" title="تصغير الكروت" class="px-2 py-1 hover:bg-stone-800 active:bg-stone-700 transition" data-i18n-title="zoomOutTiles" aria-label="تصغير الكروت" data-i18n-aria="zoomOutTiles">−</button>
+          <span id="header-zoom-label" class="px-1 text-[10px] sm:text-xs tabular-nums text-amber-300">115%</span>
+          <button onclick="UI.adjustTileScale(0.1)" title="تكبير الكروت" class="px-2 py-1 hover:bg-stone-800 active:bg-stone-700 transition" data-i18n-title="zoomInTiles" aria-label="تكبير الكروت" data-i18n-aria="zoomInTiles">+</button>
+        </div>
+
       <div id="turn-banner" class="px-2.5 py-0.5 sm:px-3.5 sm:py-1 rounded-full bg-stone-900 border border-amber-500/50 text-[11px] sm:text-xs font-extrabold text-amber-200 shadow-inner flex items-center gap-1.5 truncate max-w-[36vw]">
         <span id="turn-indicator-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
         <span id="turn-status-text" class="truncate" role="status"><span data-i18n="readyToStart">جاهز للبدء</span></span>
@@ -504,11 +509,6 @@
 
       <!-- Table controls -->
       <div id="table-hud-actions" class="flex items-center gap-1 sm:gap-1.5 shrink-0">
-        <div id="table-hud-zoom" class="flex items-center bg-stone-900 border border-amber-700/50 rounded-lg overflow-hidden text-amber-200 text-xs font-black">
-          <button onclick="UI.adjustTileScale(-0.1)" title="تصغير الكروت" class="px-2 py-1 hover:bg-stone-800 active:bg-stone-700 transition" data-i18n-title="zoomOutTiles" aria-label="تصغير الكروت" data-i18n-aria="zoomOutTiles">−</button>
-          <span id="header-zoom-label" class="px-1 text-[10px] sm:text-xs tabular-nums text-amber-300">115%</span>
-          <button onclick="UI.adjustTileScale(0.1)" title="تكبير الكروت" class="px-2 py-1 hover:bg-stone-800 active:bg-stone-700 transition" data-i18n-title="zoomInTiles" aria-label="تكبير الكروت" data-i18n-aria="zoomInTiles">+</button>
-        </div>
         <button id="btn-chat-toggle" onclick="UI.toggleChatDrawer()" title="دردشة القعدة" aria-label="دردشة القعدة" class="hidden relative px-2 py-1 rounded-lg bg-sky-900/80 hover:bg-sky-800 border border-sky-500/40 text-sky-200 text-xs font-bold transition" data-i18n-title="tableChat" data-i18n-aria="tableChat">
           💬
           <span id="chat-unread-count" class="notification-count hidden" aria-hidden="true"></span>
@@ -617,7 +617,7 @@
     <h2 id="table-exit-title" data-i18n="exitDialogTitle">تخرج من الطاولة؟</h2>
     <div class="exit-choices">
       <button class="secondary-action" type="button" autofocus onclick="this.closest('dialog').close()" data-i18n="continuePlayBtn">✕ أكمل اللعب</button>
-      <button class="table-exit" type="button" onclick="UI.confirmTableExit()" data-i18n="confirmExitBtn">✓ تأكيد الخروج</button>
+      <button id="confirm-table-exit" class="table-exit" type="button" onclick="UI.confirmTableExit()" data-i18n="confirmExitBtn">✓ تأكيد الخروج</button>
     </div>
   </dialog>
   <dialog id="cafe-dialog" class="club-dialog" dir="rtl"><div class="dialog-top"><h2 id="cafe-dialog-title"></h2><button class="secondary-action" onclick="this.closest('dialog').close()"><span data-i18n="closeDialog">إغلاق</span></button></div><div id="cafe-dialog-body"></div><p id="cafe-dialog-status" role="status"></p></dialog>
@@ -1272,7 +1272,7 @@
       <li>بعد الإعطاء، الدور يعدّي من مستلم الكارت للي بعده. أي لاعب معندوش حركة صالحة بيتخطّى تلقائيًا لحد أول لاعب يقدر ينزّل كارت.</li>
       <li><strong>إكس</strong> لما تخلّص كروتك أو تسيب البلاطة وحدها بعد حركة صالحة. إكس يخصم ٢٥ من بونطك.</li>
       <li><strong>طير</strong> ممكن بعد حركة عادية لو فضل في إيدك ٥ بونط أو أقل. لو مفيش حد يقدر يلعب، الجولة بتتقفل ويتحسب بونط الكروت المتبقية.</li>
-      <li>العشرة بتخلص عند حد ١٠١ أو ١٥١ لما أعلى لاعب ينفرد بالبونط ويبقى البلاعة. أقل بونط يكسب. لو أعلى بونط متعادل، تلعبوا جولة كسر تعادل.</li>
+      <li>العشرة بتخلص عند حد ١٠١ أو ١٥١ لما أعلى لاعب ينفرد بالبونط ويبقى البلاعة. اللي على شمال البلاعة مباشرة هو ملك العشرة. لو أعلى بونط متعادل، تلعبوا جولة كسر تعادل.</li>
       <li>مدة الدور ١٥ أو ٢٠ أو ٢٥ ثانية حسب إعداد المباراة. بعدها الكمبيوتر يلعب بدالك، بالأولوية لإكس ثم طير ثم الاستكمال. بعد كل جولة، كل لاعب متصل يضغط «التالي» لما يخلص قراءة النتيجة.</li>
     </ol>
     <button type="button" class="primary-action mt-4" onclick="UI.closeClubDialog('rules-dialog'); UI.openTraining()" data-i18n="tryTrainingBtn">جرّب التدريب</button>
@@ -3793,6 +3793,7 @@
           if (isSelected) extraClass += ' selected';
           if (onlineState.pendingPlayTile === tile.id) extraClass += ' play-pending';
           if (isPlayable) extraClass += ' playable';
+          else if (myTurn && !reorderMode && !isGiveable && engine.turnState !== 'TAYR_PROMPT') extraClass += ' unplayable';
           if (dragState.mode === 'REORDER' && dragState.tileId === tile.id) extraClass += ' dragging-reorder';
           if (isGiveable) extraClass += ' give-candidate';
 
@@ -4185,7 +4186,7 @@
         } else if (engine.turnState === 'TAYR_PROMPT') {
           statusText.textContent = myTurn ? tr('خيار طير متاح لك!', 'Tayr option available!') : tr(`${activeName} يقرر طير...`, `${activeName} deciding Tayr...`);
         } else {
-          statusText.textContent = myTurn ? tr('دورك للعب', 'Your Turn') : tr(`دور ${activeName}`, `${activeName}'s Turn`);
+          statusText.textContent = myTurn ? tr('دورك', 'Your Turn') : tr(`دور ${activeName}`, `${activeName}'s Turn`);
         }
         dot.className = `w-2 h-2 rounded-full ${myTurn ? 'bg-emerald-400 animate-ping' : 'bg-amber-400 animate-pulse'} shrink-0`;
       }
@@ -4399,7 +4400,10 @@
         }
 
         const rank = sum.matchOver ? rankDominoMatch(engine, sum.cumulativeScores) : null;
-        if (rank) {
+        if (rank && !engine.variant) {
+          const king = engine.playerNames[rank.findIndex(entry => entry.place === 1)];
+          nextInfo.textContent = tr(`👑 ملك العشرة: ${king}`, `👑 Match king: ${king}`);
+        } else if (rank) {
           const winners = rank.flatMap(({ place }, i) => place === 1 ? [engine.playerNames[i]] : []);
           nextInfo.textContent = tr(`المركز الأول: ${winners.join('، ')}`, `First place: ${winners.join(', ')}`);
         }
@@ -5050,6 +5054,10 @@
         leaveOnlineRoom,
         openHotspot: () => window.AndroidGame?.startHotspot ? window.AndroidGame.startHotspot() : roomStatus('افتح وضع هوتسبوت من تطبيق أندرويد عشان تستضيف. للدخول اطلب رابط الغرفة من صاحب الهوتسبوت.'),
         exitTable() {
+          const button = document.getElementById('confirm-table-exit');
+          button.dataset.i18n = onlineState.active && !onlineState.roomData?.solo && !onlineState.roomData?.spectator
+            ? 'onlineExitBtn' : 'confirmExitBtn';
+          button.textContent = t(button.dataset.i18n);
           document.getElementById('table-exit-dialog').showModal();
         },
         confirmTableExit() {

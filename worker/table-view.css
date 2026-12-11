@@ -120,8 +120,9 @@ html[data-cafe-theme="navy"] body.at-table #app > footer {
 
 body.at-table #turn-banner {
   flex: 0 1 auto;
-  min-width: min(11em, 36vw);
-  max-width: 44vw;
+  min-width: 0;
+  max-width: 12ch;
+  justify-self: start;
   font-size: 13px;
   background: rgba(18, 12, 8, 0.72);
   border-color: var(--hud-border);
@@ -472,8 +473,13 @@ html[data-tile-color="graphite"]:not([data-cafe-skin="gold"]) .domino-tile svg c
   stroke-width: 1.4;
 }
 
-/* Playable, Selected, Dragged & Last-Played Tile States */
+body.at-table #player-hand-container .domino-tile.unplayable {
+  filter: brightness(0.48) saturate(0.65);
+}
+
 body.at-table #player-hand-container .domino-tile.playable {
+  filter: brightness(1.13);
+  outline: 2px solid var(--playable-rim);
   border-color: var(--playable-rim);
   box-shadow:
     var(--tile-bevel),
@@ -910,7 +916,7 @@ html[data-cafe-theme="navy"] .at-table #player-hand-strip::before {
 @media (max-width: 700px), (max-height: 520px) {
   body.at-table #table-hud {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: 4px;
     padding: max(2px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right))
@@ -932,7 +938,7 @@ html[data-cafe-theme="navy"] .at-table #player-hand-strip::before {
     padding-inline: 0;
     font-size: 16px;
   }
-  #table-hud :is(#table-hud-zoom, #btn-fullscreen) { display: none; }
+  #table-hud #btn-fullscreen { display: none; }
   #table-hud .table-hud-label { display: none; }
   #table-hud .table-hud-icon { display: inline; }
   #table-hud .notification-count {
@@ -943,8 +949,8 @@ html[data-cafe-theme="navy"] .at-table #player-hand-strip::before {
   }
   body.at-table #turn-banner {
     min-width: 0;
-    max-width: none;
-    min-block-size: 30px;
+    max-width: 100%;
+    min-block-size: 24px;
     padding: 2px 5px;
     gap: 4px;
     font-size: 11px;

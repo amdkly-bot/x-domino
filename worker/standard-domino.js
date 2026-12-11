@@ -9,8 +9,15 @@ function createDominoEngine(config) {
   return dominoVariant(config.variant) === 'x' ? new XDominoEngine(config) : new StandardDominoEngine(config);
 }
 
+function xKingSeat(balaaSeat, seatCount) {
+  // Fixed seats run bottom, right, top, left. The right-hand Balaa crowns bottom.
+  return (balaaSeat + seatCount - 1) % seatCount;
+}
+
 function rankDominoMatch(engine, scores) {
-  return rankMatch(engine.variant ? scores.map(score => -score) : scores);
+  if (engine.variant) return rankMatch(scores.map(score => -score));
+  const king = xKingSeat(engine.balaaSeat, scores.length);
+  return rankMatch(scores.map((score, seat) => seat === king ? -Infinity : score));
 }
 
 function openingTileRank(tile) {
