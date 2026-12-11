@@ -4,10 +4,18 @@
 
       function renderRecoveryControls() {
         document.getElementById('account-forgot-password').hidden = !recoveryAvailable || accountMode !== 'login' || Boolean(account);
-        document.getElementById('profile-recovery-settings').hidden = !recoveryAvailable || !account;
+        const recovery = document.getElementById('profile-recovery-settings');
+        recovery.hidden = !account;
+        recovery.querySelector('form').hidden = !recoveryAvailable;
         const email = document.getElementById('profile-recovery-address');
-        email.textContent = account?.recoveryEmail || tr('لسه مفيش إيميل مؤكّد.', 'No verified email yet.');
+        email.textContent = account?.recoveryEmail || tr('لسه مفيش إيميل استرداد.', 'No recovery email yet.');
         email.dir = account?.recoveryEmail ? 'ltr' : document.documentElement.dir;
+        const verification = document.getElementById('profile-recovery-verification');
+        verification.textContent = !recoveryAvailable
+          ? tr('إرسال رسائل الاسترداد غير متاح حاليًا.', 'Recovery email delivery is currently unavailable.')
+          : account?.recoveryEmailVerified
+          ? tr('الإيميل مؤكّد وجاهز للاسترداد.', 'Email verified and ready for recovery.')
+          : tr('أكّد الإيميل عشان تقدر تسترجع كلمة السر.', 'Verify your email to enable password recovery.');
       }
 
       async function submitRecoveryEmail(event) {
@@ -93,6 +101,10 @@
           fields = { token };
         } else if (mode === 'signup') {
           const password = form.elements.signupPassword.value;
+          if (Array.from(password).length < 8) {
+            status.textContent = t('newPasswordMinimum');
+            return;
+          }
           if (password !== form.elements.signupConfirmPassword.value) {
             status.textContent = tr('كلمتا السر مختلفتين.', 'Passwords do not match.');
             return;
@@ -103,6 +115,10 @@
           form.elements.signupConfirmPassword.value = '';
         } else {
           const password = form.elements.password.value;
+          if (Array.from(password).length < 8) {
+            status.textContent = t('newPasswordMinimum');
+            return;
+          }
           if (password !== form.elements.confirmPassword.value) {
             status.textContent = tr('كلمتا السر مختلفتين.', 'Passwords do not match.');
             return;

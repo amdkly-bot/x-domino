@@ -40,21 +40,22 @@
           en: { title: 'Play 1 Match Today', desc: 'Complete 1 full match today while signed in.' }
         },
         win_1: {
-          ar: { title: 'اكسب عشرة اليوم', desc: 'حقق المركز الأول بأقل بونط في مباراة اليوم.' },
-          en: { title: 'Win 1 Match Today', desc: 'Finish 1st with the lowest score in a match today.' }
+          ar: { title: 'اكسب عشرة اليوم', desc: 'اكسب مباراة كاملة النهاردة في إكس أو العادي أو الأمريكاني.' },
+          en: { title: 'Win 1 Match Today', desc: 'Win a full match in X, Classic, or All Fives today.' }
         },
         points_15: {
-          ar: { title: 'اجمع ١٥ نقطة مستوى', desc: 'احصد ١٥ نقطة مستوى أو أكثر من مباريات اليوم.' },
-          en: { title: 'Earn 15+ Level Points', desc: 'Collect 15 or more level points across matches today.' }
+          ar: { title: 'اجمع ١٥ نقطة مستوى', desc: 'احصد ١٥ نقطة مستوى من المباريات الأونلاين المصنّفة النهاردة.' },
+          en: { title: 'Earn 15+ Level Points', desc: 'Earn 15 level points in ranked online matches today.' }
         },
         online_1: {
-          ar: { title: 'ماتش أونلاين مع لاعبين', desc: 'أكمل مباراة أونلاين واحدة اليوم على طاولة عامة أو خاصة.' },
-          en: { title: 'Complete 1 Online Match', desc: 'Finish 1 online multiplayer match today.' }
+          ar: { title: 'ماتش أونلاين مصنّف', desc: 'أكمل مباراة مصنّفة النهاردة في إكس أو العادي أو الأمريكاني.' },
+          en: { title: 'Complete 1 Ranked Match', desc: 'Finish a ranked match in X, Classic, or All Fives today.' }
         }
       };
 
       let suggestedRoom = null;
       let clubHistory = null;
+      let clubHistoryUser = null;
       let activeClubSection = 'home';
       let clubLobbyState = { leaderboard: [], rooms: [], challenges: [], dayKey: '' };
       let clubLobbyBusy = false;
@@ -472,14 +473,10 @@
           </div>`;
           return;
         }
-        const total = (clubHistory?.totals || []).reduce((sum, row) => ({
-          matches: sum.matches + row.matches,
-          wins: sum.wins + row.wins,
-          balaa: sum.balaa + (row.balaa || 0),
-          streak: Math.max(sum.streak, row.longestStreak || 0)
-        }), { matches: account.matches || 0, wins: account.wins || 0, balaa: 0, streak: 0 });
-        const matchesCount = account.matches ?? total.matches;
-        const winsCount = account.wins ?? total.wins;
+        const streak = clubHistoryUser === account.username
+          ? Math.max(0, ...(clubHistory?.totals || []).map(row => row.longestStreak || 0)) : 0;
+        const matchesCount = account.matches || 0;
+        const winsCount = account.wins || 0;
         const winRate = matchesCount ? Math.round((winsCount * 100) / matchesCount) : 0;
 
         container.innerHTML = `<div class="club-profile-overview">
@@ -495,15 +492,32 @@
             <div class="club-kpi-card"><span>${tr('الانتصارات', 'Wins')}</span><strong>${winsCount} (${winRate}%)</strong></div>
             <div class="club-kpi-card"><span>${tr('المباريات الكاملة', 'Matches')}</span><strong>${matchesCount}</strong></div>
             <div class="club-kpi-card"><span>${tr('عملات القهوة', 'Cafe Coins')}</span><strong>🪙 ${cafeWalletState?.coins ?? 0}</strong></div>
-            <div class="club-kpi-card"><span>${tr('أطول سلسلة فوز', 'Best Streak')}</span><strong>🔥 ${total.streak}</strong></div>
-            <div class="club-kpi-card"><span>${tr('مرات البلاعة', 'Balaa Losses')}</span><strong>🚰 ${total.balaa}</strong></div>
+            <div class="club-kpi-card"><span>${tr('أطول سلسلة فوز', 'Best Streak')}</span><strong>🔥 ${streak}</strong></div>
+            <div class="club-kpi-card"><span>${tr('مرات البلاعة في إكس', 'X Domino Balaa Losses')}</span><strong>🚰 ${account.balaa || 0}</strong></div>
           </div>
+          ${profileVariantStats(account)}
           <div class="flex flex-wrap gap-2 mt-3">
             <button type="button" class="secondary-action" onclick="UI.closeClubDialog('club-hub-dialog'); UI.openFriends()">${tr('قائمة الأصدقاء', 'Friends Drawer')}</button>
             <button type="button" class="secondary-action" onclick="UI.closeClubDialog('club-hub-dialog'); UI.cafeShop()">${tr('المتجر والمقتنيات', 'Shop & Items')}</button>
             <button type="button" class="secondary-action" onclick="UI.closeClubDialog('club-hub-dialog'); UI.logoutAccount()">${t('logoutBtn')}</button>
           </div>
         </div>`;
+      }
+
+      function profileVariantStats(profile) {
+        if (!profile?.byVariant?.length) return '';
+        const record = (wins, matches) => tr(`${wins} فوز من ${matches}`, `${wins} wins in ${matches} matches`);
+        return `<ul class="grid gap-2 mt-2">${profile.byVariant.map(row => `
+          <li class="rounded-xl border border-amber-800/60 px-3 py-2 text-sm">
+            <strong>${dominoVariantName(row.variant)}</strong>
+            <div>${tr('الإجمالي', 'Total')} · ${record(row.wins, row.matches)}</div>
+            <div>${tr('أونلاين مصنّف', 'Ranked online')} · ${record(row.rankedWins, row.rankedMatches)}</div>
+            <div>${tr('تدريب مسجّل', 'Saved practice')} · ${record(row.soloWins, row.soloMatches)}</div>
+          </li>`).join('')}</ul>`;
+      }
+
+      function renderMyProfileStats() {
+        document.getElementById('my-profile-match-stats').innerHTML = profileVariantStats(account);
       }
 
       async function joinPublicLobbyRoom(code) {
@@ -717,6 +731,7 @@
           const { history } = await response.json();
           if (account !== currentAccount) return;
           clubHistory = history;
+          clubHistoryUser = currentAccount?.username;
           renderProfileHubPanel();
         } catch {
           // Keep the profile's account summary available if history cannot be loaded.

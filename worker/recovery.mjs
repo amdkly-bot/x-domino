@@ -185,17 +185,17 @@ async function startEmailVerification(request, env, body, settings) {
   const db = env.DB;
   const account = await authenticatedAccount(request, db);
   check(account, 401, 'سجّل دخولك عشان تضيف إيميل الاسترجاع.');
-  const password = readPassword(body.password);
+  const password = readPassword(body.password, { legacy: true });
   const email = readAccountEmail(body.email);
   await throttleRecovery(db, request, 'verify', account.id, env.DOMINO_PASSWORD_PEPPER, 4);
   const credentials = await db.prepare(`
-    SELECT a.password_salt, a.password_hash, r.email
+    SELECT a.password_salt, a.password_hash, r.email, r.verified_at
     FROM accounts a LEFT JOIN account_recovery_addresses r ON r.account_id = a.id WHERE a.id = ?
   `).bind(account.id).first();
   check(credentials, 401, 'سجّل الدخول تاني.');
   const hash = await hashPassword(password, credentials.password_salt, env.DOMINO_PASSWORD_PEPPER);
   check(equalHashes(hash, credentials.password_hash), 401, 'كلمة السر الحالية غلط.');
-  if (credentials.email === email) return json({ alreadyVerified: true });
+  if (credentials.email === email && credentials.verified_at > 0) return json({ alreadyVerified: true });
   await throttleRecovery(db, request, 'verify-email', email, env.DOMINO_PASSWORD_PEPPER, 3);
 
   const token = randomHex(32);
@@ -212,14 +212,15 @@ async function startEmailVerification(request, env, body, settings) {
 }
 
 async function sendPasswordReset(db, settings, email, roomCode) {
-  const address = await db.prepare('SELECT account_id FROM account_recovery_addresses WHERE email = ?').bind(email).first();
+  const address = await db.prepare('SELECT account_id FROM account_recovery_addresses WHERE email = ? AND verified_at > 0').bind(email).first();
   if (!address) return;
   const token = randomHex(32);
   const now = Date.now();
   const [stored] = await db.batch([
     db.prepare(`
       INSERT INTO account_recovery_tokens(token_hash, account_id, kind, email, expires_at)
-      SELECT ?, account_id, 'reset', email, ? FROM account_recovery_addresses WHERE account_id = ? AND email = ?
+      SELECT ?, account_id, 'reset', email, ? FROM account_recovery_addresses
+      WHERE account_id = ? AND email = ? AND verified_at > 0
     `).bind(await hashToken(token), now + resetLifetime, address.account_id, email),
     db.prepare(`
       DELETE FROM account_recovery_tokens WHERE token_hash IN
@@ -278,7 +279,7 @@ async function finishPasswordReset(env, body) {
     db.prepare(`
       UPDATE accounts SET password_hash = ?, password_salt = ? WHERE id = ? AND EXISTS (
         SELECT 1 FROM account_recovery_tokens t JOIN account_recovery_addresses a ON a.account_id = t.account_id
-        WHERE t.token_hash = ? AND t.kind = 'reset' AND t.expires_at > ? AND a.email = t.email
+        WHERE t.token_hash = ? AND t.kind = 'reset' AND t.expires_at > ? AND a.email = t.email AND a.verified_at > 0
       )
     `).bind(hash, salt, token.account_id, token.token_hash, now),
     db.prepare(`DELETE FROM account_sessions WHERE account_id = ? AND EXISTS (${changed})`)

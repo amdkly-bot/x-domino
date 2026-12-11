@@ -71,23 +71,26 @@ test('players send fixed reactions in a quick-chat room with a per-player cooldo
 });
 
 test('identical chat messages have distinct IDs across room polls and history rollover', async t => {
+  t.mock.timers.enable({apis:['Date'],now:Date.UTC(2026,11,11,12)});
   const { player } = fixture(t);
   const host = player('chat-host');
   const guest = player('chat-guest');
-  const table = await startTable(host);
-  assert.equal((await guest.call(table.path, 'join')).status, 200);
+  const {data:room} = await host.call('rooms','create');
+  const path = 'rooms/' + room.roomCode;
+  assert.equal((await guest.call(path, 'join')).status, 200);
   for (let i = 0; i < 40; i++) {
-    assert.equal((await host.call(table.path, 'chat', { message: 'أهلاً' })).status, 200);
+    if (i > 0 && i % 6 === 0) t.mock.timers.tick(10000);
+    assert.equal((await host.call(path, 'chat', { message: 'أهلاً' })).status, 200);
   }
-  const before = (await guest.call(table.path)).data.chat;
+  const before = (await guest.call(path)).data.chat;
   assert.equal(before.length, 40);
   assert.equal(new Set(before.map(message => message.id)).size, 40);
-  await host.call(table.path, 'chat', { message: 'أهلاً' });
-  const next = (await guest.call(table.path)).data.chat;
+  assert.equal((await host.call(path, 'chat', { message: 'أهلاً' })).status, 200);
+  const next = (await guest.call(path)).data.chat;
   assert.equal(next.length, 40);
   assert.deepEqual(next.slice(0, -1), before.slice(1));
   assert.notEqual(next.at(-1).id, before.at(-1).id);
-  assert.equal(next.at(-1).senderUid, table.uid);
+  assert.equal(next.at(-1).senderUid, 'u_' + host.id);
 });
 
 test('only the balaa can schedule one seat swap, applied in the next match', async t => {

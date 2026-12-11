@@ -32,12 +32,12 @@ async function queryDailyProgress(db, accountId, now) {
     db.prepare(`
       SELECT COUNT(*) AS matches,
         COALESCE(SUM(r.place = 1), 0) AS wins,
-        COALESCE(SUM(r.level_points), 0) AS points,
-        COALESCE(SUM(d.mode = 'online'), 0) AS onlineMatches
+        COALESCE(SUM(CASE WHEN d.mode = 'online' AND d.ranked = 1 THEN r.level_points ELSE 0 END), 0) AS points,
+        COALESCE(SUM(d.mode = 'online' AND d.ranked = 1), 0) AS onlineMatches
       FROM match_results r
-      LEFT JOIN match_details d USING(account_id, match_id)
-      WHERE r.account_id = ? AND r.finished_at >= ? AND r.variant = 'x'
-    `).bind(accountId, dayStart).first(),
+      JOIN match_details d USING(account_id, match_id)
+      WHERE r.account_id = ? AND r.finished_at >= ? AND r.finished_at < ?
+    `).bind(accountId, dayStart, dayStart + 86400000).first(),
     db.prepare(`
       SELECT receipt FROM cafe_ledger WHERE owner = ? AND receipt LIKE ?
     `).bind(owner, 'daily:' + dayKey + ':%').all()
@@ -53,11 +53,11 @@ async function queryDailyProgress(db, accountId, now) {
     dayKey,
     items: dailyChallengeDefs.map(def => {
       const value = metrics[def.metric] || 0;
-      const completed = value >= def.target;
       const claimed = claimedSet.has('daily:' + dayKey + ':' + def.id);
+      const completed = claimed || value >= def.target;
       return {
         id: def.id,
-        progress: Math.min(value, def.target),
+        progress: claimed ? def.target : Math.min(value, def.target),
         rawProgress: value,
         target: def.target,
         reward: def.reward,
@@ -77,7 +77,9 @@ async function queryGlobalLeaderboard(db, currentAccountId, now, variant) {
       p.seen_at AS seenAt,
       p.playing AS playing
     FROM accounts a
-    LEFT JOIN match_results r ON r.account_id = a.id AND r.variant = ?
+    JOIN match_results r ON r.account_id = a.id AND r.variant = ?
+    JOIN match_details d ON d.account_id = r.account_id AND d.match_id = r.match_id
+      AND d.mode = 'online' AND d.ranked = 1
     LEFT JOIN club_presence p ON p.account_id = a.id
     GROUP BY a.id
     ORDER BY levelPoints DESC, wins DESC, matches DESC, a.nickname, a.id

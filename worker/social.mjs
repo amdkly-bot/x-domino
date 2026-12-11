@@ -19,16 +19,19 @@ async function friendsLeaderboard(db, me) {
     SELECT a.id, a.nickname, a.avatar, COUNT(r.match_id) AS matches,
       COALESCE(SUM(r.place = 1), 0) AS wins, COALESCE(SUM(r.level_points), 0) AS levelPoints
     FROM accounts a
-    LEFT JOIN match_results r ON r.account_id = a.id
+    LEFT JOIN match_results r ON r.account_id = a.id AND EXISTS (
+      SELECT 1 FROM match_details d WHERE d.account_id = r.account_id AND d.match_id = r.match_id
+        AND d.mode = 'online' AND d.ranked = 1
+    )
     WHERE a.id = ? OR a.id IN (SELECT friend_id FROM friendships WHERE owner_id = ?)
-    GROUP BY a.id ORDER BY wins DESC, levelPoints DESC, a.nickname, a.id
+    GROUP BY a.id ORDER BY matches > 0 DESC, wins DESC, levelPoints DESC, a.nickname, a.id
   `).bind(me.id, me.id).all();
   let place = 0;
   return rows.results.map((row, index) => {
     const previous = rows.results[index - 1];
     if (!previous || row.wins !== previous.wins || row.levelPoints !== previous.levelPoints) place = index + 1;
     const { id, ...stats } = row;
-    return { ...stats, uid: 'u_' + id, mine: id === me.id, level: 1 + row.wins, place };
+    return { ...stats, uid: 'u_' + id, mine: id === me.id, level: 1 + row.wins, place: row.matches ? place : null };
   });
 }
 
@@ -218,6 +221,10 @@ async function handleFriends(request, db) {
     return json(await friendsOverview(db, me));
   }
   if (body.action === 'request' || body.action === 'add') {
+    if (body.username !== undefined) {
+      const limited = await limitAction(db, 'friendSearch', me.id, Date.now());
+      if (limited) return limited;
+    }
     const status = await sendFriendRequest(db, me, body);
     return json(await friendsOverview(db, me, status));
   }

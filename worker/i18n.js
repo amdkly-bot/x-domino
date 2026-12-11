@@ -148,7 +148,9 @@
         refreshBtn: { ar: 'تحديث', en: 'Refresh' },
         createPublicBtn: { ar: '+ فتح طاولة عامة', en: '+ Create Public Table' },
         leaderboardTitle: { ar: 'لوحة المتصدرين', en: 'Global Leaderboard' },
-        leaderboardSub: { ar: 'مرتبة حسب نقاط المستوى الحقيقية والانتصارات المسجلة في القاعدة.', en: 'Ranked by real database level points and verified match wins.' },
+        leaderboardSub: { ar: 'الترتيب حسب نقاط وفوز المباريات الأونلاين المصنّفة.', en: 'Ranked by points and wins in competitive online matches.' },
+        newPasswordMinimum: { ar: 'كلمة المرور لازم تكون ٨ خانات أو أكتر.', en: 'Password must be at least 8 characters.' },
+        recoveryEmailLabel: { ar: 'إيميل الاسترداد', en: 'Recovery email' },
         challengesTitle: { ar: 'التحديات اليومية', en: 'Daily Challenges' },
         challengesSub: { ar: 'أكمل التحديات في المباريات اليومية واستلم عملات القهوة مجاناً.', en: 'Complete daily match goals and claim free cafe coins.' },
         profileHubTitle: { ar: 'ملفي وإحصائياتي', en: 'Player Profile & Stats' },
@@ -309,6 +311,12 @@
 
       function tr(arText, enText) {
         return siteLang === 'en' ? enText : arText;
+      }
+
+      function rateLimitMessage(seconds) {
+        return Number.isSafeInteger(seconds) && seconds > 0
+          ? tr(`استنى ${seconds} ثانية وجرّب تاني.`, `Try again in ${seconds}s.`)
+          : tr('استنى شوية وجرّب تاني.', 'Wait a moment and try again.');
       }
 
       function t(key) {

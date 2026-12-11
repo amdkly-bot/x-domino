@@ -865,7 +865,7 @@
                 <input id="account-password" name="password" type="password" required aria-describedby="account-password-hint" minlength="4" maxlength="128" autocomplete="current-password" class="min-w-0 rounded-lg border border-stone-600 bg-stone-900 px-3 py-2 text-base">
               </label>
               <label class="hidden gap-1 text-sm"><span data-i18n="passwordConfirmLabel">اكتب كلمة المرور تاني</span>
-                <input id="account-password-confirm" name="passwordConfirm" type="password" disabled minlength="4" maxlength="128" autocomplete="new-password" aria-describedby="account-password-hint" class="min-w-0 rounded-lg border border-stone-600 bg-stone-900 px-3 py-2 text-base">
+                <input id="account-password-confirm" name="passwordConfirm" type="password" disabled minlength="8" maxlength="128" autocomplete="new-password" aria-describedby="account-password-hint" class="min-w-0 rounded-lg border border-stone-600 bg-stone-900 px-3 py-2 text-base">
               </label>
             </div>
             <p id="account-password-hint" class="text-sm" role="status" hidden></p>
@@ -1092,6 +1092,7 @@
       <button onclick="UI.sendQuickChat('يا ساتر قفلت! 🔒')" class="px-2 py-0.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-[10px] text-amber-200 shrink-0"><span data-i18n="quickChatBlocked">يا ساتر قفلت!</span></button>
       <button onclick="UI.sendQuickChat('تسلم إيدك 👏')" class="px-2 py-0.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-[10px] text-amber-200 shrink-0"><span data-i18n="quickChatPraise">تسلم إيدك 👏</span></button>
     </div>
+    <p id="chat-action-status" class="hidden px-2 py-1 text-xs text-amber-200" role="status"></p>
     <form id="free-chat-form" onsubmit="UI.sendChatForm(event)" class="p-2 bg-stone-950 border-t border-stone-800 flex gap-1.5">
       <input id="input-chat-msg" type="text" maxlength="80" placeholder="اكتب رسالة لصحابك..." data-i18n-placeholder="chatPlaceholder" class="flex-1 bg-stone-900 border border-stone-700 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-400" />
       <button type="submit" data-i18n="sendBtn" class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-stone-950 font-black text-xs">إرسال</button>
@@ -1205,11 +1206,13 @@
       <p id="my-profile-status" class="text-sm text-sky-200" role="status"></p>
       <button id="my-profile-save" type="submit" class="primary-action" data-i18n="saveChangesBtn">حفظ التعديلات</button>
     </form>
+    <div id="my-profile-match-stats" class="mt-3"></div>
     <details id="profile-recovery-settings" class="club-recovery-settings" hidden>
       <summary data-i18n="recoverySummary">إيميل الحساب والاسترجاع</summary>
       <p id="profile-recovery-address" class="text-sm text-amber-100/80"></p>
+      <p id="profile-recovery-verification" class="text-sm text-amber-200"></p>
       <form class="club-recovery-form" onsubmit="UI.submitRecoveryEmail(event)">
-        <label><span data-i18n="newEmail">الإيميل الجديد
+        <label><span data-i18n="recoveryEmailLabel">إيميل الاسترداد
           </span><input name="email" type="email" required maxlength="254" autocomplete="email" dir="ltr">
         </label>
         <label><span data-i18n="currentPassword">كلمة السر الحالية
@@ -1233,18 +1236,18 @@
           </span><input name="signupUsername" type="text" required minlength="3" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" dir="auto">
         </label>
         <label><span data-i18n="password">كلمة المرور
-          </span><input name="signupPassword" type="password" required minlength="4" maxlength="128" autocomplete="new-password">
+          </span><input name="signupPassword" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
         </label>
         <label><span data-i18n="confirmPassword">أكّد كلمة المرور
-          </span><input name="signupConfirmPassword" type="password" required minlength="4" maxlength="128" autocomplete="new-password">
+          </span><input name="signupConfirmPassword" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
         </label>
       </div>
       <div class="club-recovery-form" data-recovery-mode="reset">
         <label><span data-i18n="newPassword">كلمة السر الجديدة
-          </span><input name="password" type="password" required minlength="4" maxlength="128" autocomplete="new-password">
+          </span><input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
         </label>
         <label><span data-i18n="confirmNewPassword">أكّد كلمة السر الجديدة
-          </span><input name="confirmPassword" type="password" required minlength="4" maxlength="128" autocomplete="new-password">
+          </span><input name="confirmPassword" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
         </label>
       </div>
       <button id="account-recovery-submit" type="submit" class="primary-action"></button>
@@ -2638,7 +2641,8 @@
         }
         const response = await fetch('/api/account', options);
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error);
+        if (!response.ok) throw new Error(data.code === 'PASSWORD_LENGTH' && action !== 'login' && action !== 'emailVerifyStart'
+          ? t('newPasswordMinimum') : data.error);
         if (typeof data.recoveryAvailable === 'boolean') recoveryAvailable = data.recoveryAvailable;
         return data;
       }
@@ -2656,7 +2660,7 @@
         level.classList.toggle('hidden', !signedIn);
         document.getElementById('account-progress').textContent = signedIn
           ? (isEn() ? ` · ${account.wins} Wins · ${account.matches} Matches · ${account.levelPoints} pts` : ` · ${account.wins} فوز · ${account.matches} عشرة · ${account.levelPoints} نقطة`)
-          : tr('سجّل دخولك عشان كل عشرة كاملة تتحسب لك.', 'Sign in so every completed match counts toward your rank.');
+          : tr('سجّل دخولك عشان تحفظ نتائج مبارياتك.', 'Sign in to save your match results.');
         document.getElementById('account-open-login').classList.toggle('hidden', signedIn);
         document.getElementById('account-open-register').classList.toggle('hidden', signedIn);
         document.getElementById('account-open-profile').classList.toggle('hidden', !signedIn);
@@ -2672,6 +2676,7 @@
         renderHeaderUser();
         if (typeof updateLobbyTopBalances === 'function') updateLobbyTopBalances();
         if (typeof renderProfileHubPanel === 'function') renderProfileHubPanel();
+        if (typeof renderMyProfileStats === 'function') renderMyProfileStats();
       }
 
       async function refreshAccount(applyProfile = false) {
@@ -2698,6 +2703,7 @@
         password.value = '';
         const registering = mode === 'register';
         password.autocomplete = registering ? 'new-password' : 'current-password';
+        password.minLength = registering ? 8 : 4;
         for (const field of ['account-username', 'account-password-confirm']) {
           const input = document.getElementById(field);
           input.disabled = !registering;
@@ -2717,9 +2723,9 @@
         const password = document.getElementById('account-password');
         const confirm = document.getElementById('account-password-confirm');
         const hint = document.getElementById('account-password-hint');
-        const tooShort = Boolean(password.value) && Array.from(password.value).length < 4;
+        const tooShort = !confirm.disabled && Boolean(password.value) && Array.from(password.value).length < 8;
         const mismatch = !confirm.disabled && Boolean(confirm.value) && confirm.value !== password.value;
-        const lengthError = tooShort ? tr('كلمة المرور لازم تكون ٤ خانات أو أكتر.', 'Password must be at least 4 characters.') : '';
+        const lengthError = tooShort ? tr('كلمة المرور لازم تكون ٨ خانات أو أكتر.', 'Password must be at least 8 characters.') : '';
         const matchError = mismatch ? tr('كلمتا المرور مش متطابقتين.', 'Passwords do not match.') : '';
         password.setCustomValidity(lengthError);
         confirm.setCustomValidity(matchError);
@@ -2776,8 +2782,10 @@
         const recovery = document.getElementById('profile-recovery-settings');
         recovery.open = false;
         recovery.querySelector('form').reset();
+        recovery.querySelector('form').elements.email.value = account.recoveryEmail || '';
         document.getElementById('profile-recovery-status').textContent = '';
         renderRecoveryControls();
+        renderMyProfileStats();
         profileAvatarDraft = account.avatar;
         renderAvatarPicker('profile-avatar-picker', profileAvatarDraft, 'selectProfileAvatar');
         dialog.showModal();
@@ -2915,12 +2923,15 @@
         if (response.status === 204) return null;
         const data = await response.json();
         if (!response.ok) {
-          throw Object.assign(new Error(data.error), { status: response.status, code: data.code });
+          const message = ['CHAT_RATE_LIMIT', 'QUICK_JOIN_RATE_LIMIT'].includes(data.code)
+            ? rateLimitMessage(data.retryAfter) : data.error;
+          throw Object.assign(new Error(message), { status: response.status, code: data.code });
         }
         return data;
       }
 
       function resetOnlineRoom() {
+        chatActionStatus('');
         renderClassicVote(null);
         clearInterval(resultTicker);
         localResultDeadline=0;
@@ -3279,10 +3290,12 @@
             applyRoom(data);
             scheduleRoomPoll(session);
           }
+          if (action === 'chat') chatActionStatus('');
           return true;
         } catch (error) {
           const message = error.status ? error.message : tr('تعذر الاتصال بالغرفة. جرب تاني.', 'Could not reach the room. Try again.');
-          roomStatus(message);
+          if (action === 'chat' && onlineState === session) chatActionStatus(message);
+          else roomStatus(message);
           if (action === 'play' && onlineState === session) showBoardToast(message);
           if (move && onlineState === session) {
             if (session.roomData.turnVersion === state.turnVersion) selectedTileId = selected;
@@ -4763,13 +4776,19 @@
         return onlineAction('chat', { message: text });
       }
 
-      function sendChatForm(e) {
+      function chatActionStatus(message) {
+        const status = document.getElementById('chat-action-status');
+        status.textContent = message;
+        status.classList.toggle('hidden', !message);
+      }
+
+      async function sendChatForm(e) {
         e.preventDefault();
         const input = document.getElementById('input-chat-msg');
-        const val = input.value.trim();
+        const draft = input.value;
+        const val = draft.trim();
         if (!val) return;
-        input.value = '';
-        sendQuickChat(val);
+        if (await sendQuickChat(val) && input.value === draft) input.value = '';
       }
 
       function renderAvatarPicker(id, selected, action) {

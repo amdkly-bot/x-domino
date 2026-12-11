@@ -59,43 +59,60 @@ async function authenticatedAccount(request, db) {
 
 async function accountStats(db, account) {
   if (!account) return null;
-  const stats = await db.prepare(`
-    SELECT COUNT(*) AS matches, COALESCE(SUM(place = 1), 0) AS wins,
-      COALESCE(SUM(level_points), 0) AS levelPoints,
-      (SELECT email FROM account_recovery_addresses WHERE account_id = ?) AS recoveryEmail
-    FROM match_results WHERE account_id = ? AND variant = 'x'
-  `).bind(account.id, account.id).first();
-  return { username: account.username, nickname: account.nickname, avatar: account.avatar, ...stats, level: 1 + stats.wins };
+  const [results, address] = await Promise.all([
+    db.prepare(`
+      SELECT r.variant, COUNT(*) AS matches, SUM(r.place = 1) AS wins,
+        SUM(CASE WHEN d.mode = 'online' AND d.ranked = 1 THEN r.level_points ELSE 0 END) AS levelPoints,
+        SUM(CASE WHEN d.mode = 'online' AND d.ranked = 1 THEN 1 ELSE 0 END) AS rankedMatches,
+        SUM(CASE WHEN d.mode = 'online' AND d.ranked = 1 AND r.place = 1 THEN 1 ELSE 0 END) AS rankedWins,
+        SUM(CASE WHEN d.mode = 'solo' THEN 1 ELSE 0 END) AS soloMatches,
+        SUM(CASE WHEN d.mode = 'solo' AND r.place = 1 THEN 1 ELSE 0 END) AS soloWins,
+        SUM(CASE WHEN r.variant = 'x' AND r.level_points = 0 THEN 1 ELSE 0 END) AS balaa
+      FROM match_results r LEFT JOIN match_details d USING(account_id, match_id)
+      WHERE r.account_id = ? GROUP BY r.variant
+    `).bind(account.id).all(),
+    db.prepare('SELECT email, verified_at FROM account_recovery_addresses WHERE account_id = ?').bind(account.id).first()
+  ]);
+  const totals = Object.fromEntries(['matches','wins','levelPoints','rankedMatches','rankedWins','soloMatches','soloWins','balaa'].map(key => [key, 0]));
+  const byVariant = dominoVariants.map(variant => results.results.find(row => row.variant === variant) ?? {variant, ...totals});
+  for (const row of byVariant) for (const key of Object.keys(totals)) totals[key] += row[key];
+  return { username: account.username, nickname: account.nickname, avatar: account.avatar,
+    ...totals, byVariant, level: 1 + totals.rankedWins,
+    recoveryEmail: address?.email ?? null, recoveryEmailVerified: (address?.verified_at ?? 0) > 0 };
 }
 
 async function accountHistory(db, account) {
   const [totals, recent] = await Promise.all([
     db.prepare(`
       WITH ordered AS (
-        SELECT d.mode, d.ranked, r.place = 1 AS won, r.level_points = 0 AS balaa,
+        SELECT r.variant, COALESCE(d.mode, 'unknown') AS mode,
+          CASE WHEN d.mode = 'online' AND d.ranked = 1 THEN 1 ELSE 0 END AS ranked,
+          r.place = 1 AS won, r.variant = 'x' AND r.level_points = 0 AS balaa,
           SUM(r.place <> 1) OVER (
-            PARTITION BY d.mode ORDER BY r.finished_at, r.match_id ROWS UNBOUNDED PRECEDING
+            PARTITION BY r.variant, d.mode ORDER BY r.finished_at, r.match_id ROWS UNBOUNDED PRECEDING
           ) AS streak
-        FROM match_details d JOIN match_results r USING(account_id, match_id)
-        WHERE d.account_id = ? AND r.variant = 'x'
+        FROM match_results r LEFT JOIN match_details d USING(account_id, match_id)
+        WHERE r.account_id = ?
       ), runs AS (
-        SELECT mode, COUNT(*) AS matches, SUM(won) AS wins, SUM(ranked) AS ranked, SUM(ranked * won) AS rankedWins, SUM(balaa) AS balaa
-        FROM ordered GROUP BY mode, streak
+        SELECT variant, mode, COUNT(*) AS matches, SUM(won) AS wins, SUM(ranked) AS ranked, SUM(ranked * won) AS rankedWins, SUM(balaa) AS balaa
+        FROM ordered GROUP BY variant, mode, streak
       )
-      SELECT mode, SUM(matches) AS matches, SUM(wins) AS wins, SUM(ranked) AS ranked,
+      SELECT variant, mode, SUM(matches) AS matches, SUM(wins) AS wins, SUM(ranked) AS ranked,
         SUM(rankedWins) AS rankedWins, SUM(balaa) AS balaa, MAX(wins) AS longestStreak
-      FROM runs GROUP BY mode
+      FROM runs GROUP BY variant, mode
     `).bind(account.id).all(),
     db.prepare(`
       WITH recent AS (
-        SELECT d.mode, d.ranked, d.score, d.target_limit AS targetLimit, r.place,
+        SELECT r.variant, COALESCE(d.mode, 'unknown') AS mode,
+          CASE WHEN d.mode = 'online' AND d.ranked = 1 THEN 1 ELSE 0 END AS ranked,
+          d.score, d.target_limit AS targetLimit, r.place,
           r.level_points AS levelPoints, r.finished_at AS finishedAt,
-          ROW_NUMBER() OVER (PARTITION BY d.mode ORDER BY r.finished_at DESC, r.match_id DESC) AS position
-        FROM match_details d JOIN match_results r USING(account_id, match_id)
-        WHERE d.account_id = ? AND r.variant = 'x'
+          ROW_NUMBER() OVER (PARTITION BY r.variant, d.mode ORDER BY r.finished_at DESC, r.match_id DESC) AS position
+        FROM match_results r LEFT JOIN match_details d USING(account_id, match_id)
+        WHERE r.account_id = ?
       )
-      SELECT mode, ranked, score, targetLimit, place, levelPoints, finishedAt
-      FROM recent WHERE position <= 10 ORDER BY mode, position
+      SELECT variant, mode, ranked, score, targetLimit, place, levelPoints, finishedAt
+      FROM recent WHERE position <= 10 ORDER BY variant, mode, position
     `).bind(account.id).all()
   ]);
   return { totals: totals.results, recent: recent.results };
@@ -157,9 +174,10 @@ function readUsername(value) {
   return username;
 }
 
-function readPassword(value) {
+function readPassword(value, { legacy = false } = {}) {
   const password = typeof value === 'string' ? value : '';
-  check(Array.from(password).length >= 4 && password.length <= 128, 400, 'كلمة المرور لازم تكون ٤ خانات أو أكتر، بحد أقصى ١٢٨.');
+  check(Array.from(password).length >= (legacy ? 4 : 8) && password.length <= 128, 400,
+    legacy ? 'كلمة المرور الحالية غير صالحة.' : 'كلمة المرور لازم تكون ٨ خانات أو أكتر، بحد أقصى ١٢٨.', 'PASSWORD_LENGTH');
   return password;
 }
 
@@ -194,7 +212,7 @@ async function handleAccount(request, env, context) {
   }
 
   check(['register', 'registerFinish', 'login'].includes(body.action), 400, 'الطلب غير صالح.');
-  const password = readPassword(body.password);
+  const password = readPassword(body.password, { legacy: body.action === 'login' });
 
   let account;
   if (body.action === 'register') {

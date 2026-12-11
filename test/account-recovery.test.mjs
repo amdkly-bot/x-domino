@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, createHmac, pbkdf2Sync } from 'node:crypto';
 import test from 'node:test';
 import worker from '../dist/server/index.js';
 import { localDatabase } from '../scripts/local-database.mjs';
@@ -63,23 +63,23 @@ function fixture(t, available = true, provider = 'resend') {
   return { client, register, emails, env, sqlite };
 }
 
-test('direct signup validates confirmation and allows a four-digit password with mail disabled', async t => {
+test('direct signup requires at least eight characters and still works with mail disabled', async t => {
   const { client, emails, sqlite } = fixture(t, false);
   const account = client();
   const email = 'player@example.test';
   const username = 'regular_player';
-  const credentials = { email, username, password: '1234', passwordConfirm: '1234' };
+  const credentials = { email, username, password: '12345678', passwordConfirm: '12345678' };
   assert.equal((await account()).data.recoveryAvailable, false);
   assert.equal((await account('register', { username, password: '1234' })).status, 400);
-  assert.equal((await account('register', { ...credentials, password: '123', passwordConfirm: '123' })).status, 400);
-  assert.equal((await account('register', { ...credentials, passwordConfirm: '1235' })).status, 400);
+  assert.equal((await account('register', { ...credentials, password: '1234567', passwordConfirm: '1234567' })).status, 400);
+  assert.equal((await account('register', { ...credentials, passwordConfirm: '12345679' })).status, 400);
   assert.equal((await account()).data.account, null);
   assert.equal((await account('registerStart', { email })).status, 503);
   const signedUp = await account('register', credentials);
   assert.equal(signedUp.status, 200);
   assert.match(signedUp.issued, /HttpOnly/);
   assert.equal((await account()).data.account.username, username);
-  assert.equal((await client()('login', { email, password: '1234' })).status, 200);
+  assert.equal((await client()('login', { email, password: credentials.password })).status, 200);
   assert.equal((await client()('register', { ...credentials, username: 'another_player' })).status, 409);
   assert.equal((await client()('register', { ...credentials, email: 'another@example.test' })).status, 409);
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM accounts').get().count, 1);
@@ -87,22 +87,39 @@ test('direct signup validates confirmation and allows a four-digit password with
   assert.equal(emails.length, 0);
 });
 
-test('direct signup sends mail only on password recovery and reset revokes the original session', async t => {
-  const { client, emails, sqlite } = fixture(t);
+test('legacy passwords still sign in and a direct-signup address must be verified before reset', async t => {
+  const { client, emails, sqlite, env } = fixture(t);
   const player = client();
   const recovery = client();
   const email = 'direct@example.test';
   const password = 'abcd';
-  const result = await player('register', { email, username: 'direct_player', password, passwordConfirm: password });
-  assert.equal(result.status, 200);
+  const salt = 'legacy-test-salt';
+  const prehash = createHmac('sha256', env.DOMINO_PASSWORD_PEPPER).update('password:' + password).digest();
+  const hash = pbkdf2Sync(prehash, salt, 100000, 32, 'sha512').toString('hex');
+  sqlite.prepare('INSERT INTO accounts(id,username,nickname,avatar,password_salt,password_hash) VALUES (?,?,?,?,?,?)')
+    .run('legacy-test','direct_player','Direct','moallem',salt,hash);
+  sqlite.prepare('INSERT INTO account_recovery_addresses VALUES (?,?,0)').run('legacy-test',email);
+  assert.equal((await player('login', {email,password})).status, 200);
+  assert.equal((await player()).data.account.recoveryEmailVerified, false);
   assert.equal(sqlite.prepare('SELECT verified_at FROM account_recovery_addresses').get().verified_at, 0);
   assert.equal(emails.length, 0);
   assert.deepEqual((await recovery('passwordResetRequest', { email })).data, { requested: true });
-  assert.deepEqual(emails.map(item => [item.email, item.kind]), [[email, 'reset']]);
-  assert.equal((await recovery('passwordResetFinish', { token: emails[0].token, password: '4321' })).status, 200);
+  assert.equal(emails.length, 0);
+  const oldToken = 'a'.repeat(64);
+  sqlite.prepare("INSERT INTO account_recovery_tokens(token_hash,account_id,kind,email,expires_at) VALUES (?,?,'reset',?,?)")
+    .run(createHash('sha256').update(oldToken).digest('hex'),'legacy-test',email,Date.now()+100000);
+  assert.equal((await recovery('passwordResetFinish', {token:oldToken,password:'new-pass-1'})).status, 400);
+  assert.deepEqual((await player('emailVerifyStart', {email,password})).data, {sent:true});
+  assert.equal(emails[0].kind, 'verify');
+  assert.equal((await recovery('emailVerifyConfirm', {token:emails[0].token})).status, 200);
+  assert.equal((await player()).data.account.recoveryEmailVerified, true);
+  assert.deepEqual((await recovery('passwordResetRequest', {email})).data, {requested:true});
+  assert.equal(emails[1].kind, 'reset');
+  assert.equal((await recovery('passwordResetFinish', {token:emails[1].token,password:'1234567'})).status, 400);
+  assert.equal((await recovery('passwordResetFinish', {token:emails[1].token,password:'12345678'})).status, 200);
   assert.equal((await player()).data.account, null);
   assert.equal((await recovery('login', { email, password })).status, 401);
-  assert.equal((await recovery('login', { email, password: '4321' })).status, 200);
+  assert.equal((await recovery('login', { email, password: '12345678' })).status, 200);
 });
 
 test('verified signup creates a private email login and consumes competing signup links', async t => {
@@ -233,7 +250,7 @@ test('account history includes the full longest streak and up to ten results for
   assert.equal(history.recent.filter(row => row.mode === 'solo').length, 2);
   assert.equal(history.recent.filter(row => row.mode === 'online').length, 10);
   const latest = history.recent.find(row => row.mode === 'online');
-  assert.deepEqual(latest, { mode: 'online', ranked: 1, score: 17, targetLimit: 101, place: 2, levelPoints: 1, finishedAt: now + 26 });
+  assert.deepEqual(latest, { variant:'x', mode: 'online', ranked: 1, score: 17, targetLimit: 101, place: 2, levelPoints: 1, finishedAt: now + 26 });
 });
 
 test('the old public address redirects to the configured game domain and keeps the invitation query', async t => {
@@ -252,7 +269,7 @@ test('lobby ranks stored results and credits each daily reward once', async t =>
   const lobby = '/api/lobby';
   const credentials = {
     username: 'lobby_player', email: 'lobby@example.test',
-    password: '1234', passwordConfirm: '1234'
+    password: '12345678', passwordConfirm: '12345678'
   };
   assert.equal((await player('register', credentials)).status, 200);
   assert.equal((await client()('claimDaily', { challengeId: 'play_1' }, lobby)).status, 401);
@@ -260,6 +277,7 @@ test('lobby ranks stored results and credits each daily reward once', async t =>
 
   const { id } = sqlite.prepare('SELECT id FROM accounts WHERE username = ?').get(credentials.username);
   sqlite.prepare('INSERT INTO match_results(account_id,match_id,place,level_points,finished_at) VALUES (?, ?, ?, ?, ?)').run(id, 'lobby-match', 1, 18, Date.now());
+  sqlite.prepare('INSERT INTO match_details VALUES (?,?,?,?,?,?)').run(id,'lobby-match','online',1,14,101);
   const { data } = await player(null, {}, lobby);
   assert.equal(data.leaderboard[0].levelPoints, 18);
   assert.equal(data.leaderboard[0].rank, 1);

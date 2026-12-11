@@ -336,6 +336,9 @@
         const response = await fetch(url, options);
         const data = await response.json();
         if (!response.ok) {
+          if (data.code === 'FRIEND_SEARCH_RATE_LIMIT') {
+            throw Object.assign(new Error(rateLimitMessage(data.retryAfter)), {status:response.status});
+          }
           const english = {
             'سجّل دخولك عشان تضيف أصحابك وتشوف ترتيبهم.': 'Sign in to add friends and see their ranking.',
             'مفيش حساب باليوزر نيم ده.': 'No account found with that username.',
@@ -523,7 +526,7 @@
           return `<details class="club-friend-card rounded-xl border border-amber-800/60 bg-stone-950/75" name="club-friends" data-friend="${entry.uid}" ${entry.uid === selected ? 'open' : ''}>
             <summary class="club-friend-summary">
             <div class="flex min-w-0 items-center gap-2">
-              <span class="text-sm font-black text-amber-300">${entry.place}</span>${renderAvatarSVG(avatar, 32)}
+              <span class="text-sm font-black text-amber-300">${entry.place ?? '—'}</span>${renderAvatarSVG(avatar, 32)}
               <div class="min-w-0"><p class="truncate font-bold">${escapeHTML(entry.nickname)}</p>
               <p class="text-xs text-amber-100/80"><bdi dir="ltr">lvl ${entry.level}</bdi> · ${entry.wins} ${tr('فوز', 'wins')}</p></div>
             </div>

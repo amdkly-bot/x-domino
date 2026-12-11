@@ -457,25 +457,27 @@ test('signup password fields show and clear live length and confirmation errors'
   context.openAccountForm('login');
   assert.equal(node('account-username').disabled, true);
   assert.equal(confirm.disabled, true);
+  password.value = '1234';
+  assert.equal(context.validateAccountPassword(), true);
   context.openAccountForm('register');
   assert.equal(node('account-username').required, true);
   assert.equal(confirm.required, true);
   assert.equal(password.autocomplete, 'new-password');
 
-  password.value = '123';
+  password.value = '1234567';
   password.input();
   assert.equal(password.attributes['aria-invalid'], 'true');
   assert.equal(hint.hidden, false);
-  assert.match(hint.textContent, /٤ خانات/);
+  assert.match(hint.textContent, /٨ خانات/);
 
-  password.value = '1234';
-  confirm.value = '1235';
+  password.value = '12345678';
+  confirm.value = '12345679';
   confirm.input();
   assert.equal(password.attributes['aria-invalid'], 'false');
   assert.equal(confirm.attributes['aria-invalid'], 'true');
   assert.match(hint.textContent, /مش متطابقتين/);
 
-  confirm.value = '1234';
+  confirm.value = '12345678';
   confirm.input();
   assert.equal(confirm.attributes['aria-invalid'], 'false');
   assert.equal(confirm.validationMessage, '');

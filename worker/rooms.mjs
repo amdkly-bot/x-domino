@@ -9,6 +9,11 @@ const roomCreationPerPlayer = 5;
 const roomCreationPerSource = 30;
 const roomCreationWithoutSource = 120;
 const crossZoneWorkerAddress = '2a06:98c0:3600::103';
+const actionBudgets = {
+  chat: {window:10000, limit:6, code:'CHAT_RATE_LIMIT', message:'استنى شوية قبل ما تبعت رسالة تانية.'},
+  friendSearch: {window:60000, limit:10, code:'FRIEND_SEARCH_RATE_LIMIT', message:'وصلت لحد البحث عن الأصدقاء. جرّب بعد شوية.'},
+  quickJoin: {window:60000, limit:8, code:'QUICK_JOIN_RATE_LIMIT', message:'وصلت لحد البحث عن طاولات. جرّب بعد شوية.'}
+};
 
 class RequestError extends Error {
   constructor(status, message, code) {
@@ -436,6 +441,28 @@ async function reserveRoomCreation(request, env, uid, now) {
   return result.meta.changes === 2 ? 0 : Math.max(1, Math.ceil((windowEnd - Date.now()) / 1000));
 }
 
+async function limitAction(db, action, key, now, sourceKey) {
+  const {window, limit, code, message} = actionBudgets[action];
+  const end = now - now % window + window;
+  const buckets = [[`${action}:${key}`, limit]];
+  if (sourceKey) buckets.push([`${action}:ip:${sourceKey}`, 60]);
+  const values = buckets.map(() => '(?, ?)').join(', ');
+  const result = await db.prepare(`
+    WITH limits(bucket, ceiling) AS (VALUES ${values}),
+    available AS MATERIALIZED (
+      SELECT limits.bucket FROM limits
+      LEFT JOIN action_rate_limits usage ON usage.bucket = limits.bucket AND usage.window_end = ?
+      WHERE COALESCE(usage.attempts, 0) < limits.ceiling
+    )
+    INSERT INTO action_rate_limits(bucket, window_end, attempts)
+    SELECT bucket, ?, 1 FROM available WHERE (SELECT COUNT(*) FROM available) = ?
+    ON CONFLICT(bucket, window_end) DO UPDATE SET attempts = attempts + 1
+  `).bind(...buckets.flat(), end, end, buckets.length).run();
+  if (result.meta.changes === buckets.length) return null;
+  const retryAfter = Math.max(1, Math.ceil((end - now) / 1000));
+  return json({error:message, code, retryAfter}, 429, {'Retry-After':String(retryAfter)});
+}
+
 async function createRoom(request, env, body, identity) {
   const db = env.DB;
   const { uid, account } = identity;
@@ -744,7 +771,8 @@ async function cleanupRooms(db, now) {
       )
     `.trim()).bind(now + lifetime - finishedLifetime, now + lifetime - lobbyLifetime, now + lifetime - finishedLifetime),
     db.prepare('DELETE FROM club_presence WHERE account_id IN (SELECT account_id FROM club_presence WHERE seen_at <= ? ORDER BY seen_at LIMIT 100)').bind(now - clubPresenceOnlineMs),
-    db.prepare('DELETE FROM room_creation_limits WHERE rowid IN (SELECT rowid FROM room_creation_limits WHERE window_end <= ? ORDER BY window_end LIMIT 100)').bind(now)
+    db.prepare('DELETE FROM room_creation_limits WHERE rowid IN (SELECT rowid FROM room_creation_limits WHERE window_end <= ? ORDER BY window_end LIMIT 100)').bind(now),
+    db.prepare('DELETE FROM action_rate_limits WHERE rowid IN (SELECT rowid FROM action_rate_limits WHERE window_end <= ? ORDER BY window_end LIMIT 200)').bind(now)
   ]);
 }
 
@@ -857,12 +885,20 @@ async function handleRoom(request, env, code) {
   }
   if (!code) {
     check(body && ['create', 'createPublic', 'solo', 'quickJoin'].includes(body.action), 400, 'الطلب غير صالح.');
-    if (body.action === 'quickJoin') return quickJoinRoom(db, body, identity);
+    if (body.action === 'quickJoin') {
+      const address = request.headers.get('CF-Connecting-IP')?.trim().toLowerCase();
+      const pepper = env.DOMINO_PASSWORD_PEPPER;
+      const sourceKey = address && address !== crossZoneWorkerAddress && typeof pepper === 'string' && pepper.length >= 32
+        ? hex(await signWithPepper('quick-join:' + address, pepper)) : null;
+      const limited = await limitAction(db, 'quickJoin', uid, Date.now(), sourceKey);
+      return limited ?? quickJoinRoom(db, body, identity);
+    }
     return createRoom(request, env, body, identity);
   }
   const params = new URL(request.url).searchParams;
   const move = moveActions.has(body?.action);
   if (move) validateMoveEnvelope(body, code);
+  let chatReserved = false;
 
   for (let attempt = 0; attempt < 4; attempt++) {
     const now = Date.now();
@@ -872,6 +908,12 @@ async function handleRoom(request, env, code) {
     check(effectiveRoomExpiry(room, row.expires_at) > now, 404, 'الغرفة انتهت.');
     if (room.variant === 'classic') room.creatorUid ??= room.hostUid;
     const joined = room.seats.some(seat => seat.uid === uid);
+    if (body?.action === 'chat' && !chatReserved) {
+      check(joined, 403, 'انضم للغرفة الأول.');
+      const limited = await limitAction(db, 'chat', code + ':' + uid, now);
+      if (limited) return limited;
+      chatReserved = true;
+    }
     if (claim) {
       checkWatchAccess(room, watchKey, uid, identity.account, now);
       const departingAccount = claimAwaySeat(room, body, identity, now);
