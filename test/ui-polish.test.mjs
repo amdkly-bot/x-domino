@@ -206,3 +206,25 @@ test('both final result views offer exit during the new-match countdown', () => 
   assert.deepEqual(exits.map(exit=>exit.hidden),[false,false]);
   assert.equal(next.disabled,true);
 });
+
+
+test('a board target commits a touch on release, keeps click support, and ignores a drag onto the target', () => {
+  const played = [];
+  const target = {dataset:{arm:'center'}};
+  const context = vm.createContext({handleTargetClick:arm=>played.push(arm),
+    closestBoardTarget:()=>target, document:{elementFromPoint:()=>target}});
+  const start = html.indexOf('function bindBoardTarget(');
+  assert.ok(start >= 0);
+  vm.runInContext(html.slice(start,html.indexOf('function renderBoard(',start)),context);
+  context.bindBoardTarget(target,[target]);
+  const touch = {isPrimary:true,button:0,pointerType:'touch',pointerId:1,clientX:5,clientY:5};
+  target.onpointerup(touch);
+  assert.deepEqual(played,[]);
+  target.onpointerdown(touch);
+  target.onpointerup(touch);
+  target.onclick({...touch,detail:1});
+  assert.deepEqual(played,['center']);
+  target.onpointerdown({...touch,pointerType:'mouse'});
+  target.onclick({detail:1,pointerType:'mouse'});
+  assert.deepEqual(played,['center','center']);
+});

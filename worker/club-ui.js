@@ -975,8 +975,6 @@
         const seat = gift ? event.from : event.player;
         const origin = seatElement(seat);
         const tile = gift ? null : document.querySelector('#board-tiles-layer [data-board-tile="' + CSS.escape(event.tile.id) + '"]');
-        const start = centerOf(origin);
-        const end = centerOf(gift ? seatElement(event.to) : tile);
         const caption = document.getElementById('move-caption');
         const name = engine.playerNames[seat];
         const sequence = moveSequence;
@@ -990,7 +988,10 @@
 
         const mySeat = onlineState.active ? onlineState.mySeat : 0;
         const ownPlacement = !gift && seat === mySeat && !onlineState.watchKey;
-        if (start && end && !ownPlacement && !reduced && typeof Element.prototype.animate === 'function') {
+        const canFly = !ownPlacement && !reduced && typeof Element.prototype.animate === 'function';
+        const start = canFly ? centerOf(origin) : null;
+        const end = start ? centerOf(gift ? seatElement(event.to) : tile) : null;
+        if (start && end) {
           const flight = document.createElement('div');
           flight.className = 'move-flight';
           if (gift) {

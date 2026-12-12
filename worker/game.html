@@ -3516,6 +3516,32 @@
         return best;
       }
 
+      function bindBoardTarget(target, targets) {
+        let touchId;
+        let handledTouch = false;
+        const playAt = event => {
+          const hit = closestBoardTarget(targets, event.clientX, event.clientY) || target;
+          handleTargetClick(hit.dataset.arm);
+        };
+        target.onpointerdown = event => {
+          handledTouch = false;
+          touchId = event.pointerType === 'touch' && event.isPrimary && event.button === 0
+            ? event.pointerId : undefined;
+        };
+        target.onpointercancel = () => { touchId = undefined; };
+        target.onpointerup = event => {
+          if (event.pointerType !== 'touch' || event.pointerId !== touchId) return;
+          touchId = undefined;
+          if (document.elementFromPoint(event.clientX, event.clientY) !== target) return;
+          handledTouch = true;
+          playAt(event);
+        };
+        target.onclick = event => {
+          if (handledTouch && event.detail > 0) return;
+          playAt(event);
+        };
+      }
+
       function renderBoard() {
         const boardEl = document.getElementById('felt-board');
         const tilesLayer = document.getElementById('board-tiles-layer');
@@ -3548,7 +3574,7 @@
             btn.style.width = `${targetW}px`;
             btn.style.height = `${targetH}px`;
             btn.dataset.arm = 'center';
-            btn.onclick = () => handleTargetClick('center');
+            bindBoardTarget(btn, targetsLayer.children);
             targetsLayer.appendChild(btn);
           }
           return;
@@ -3629,10 +3655,7 @@
             targetEl.style.width = `${Math.max(48, pos.w * scale + 12)}px`;
             targetEl.style.height = `${Math.max(48, pos.h * scale + 12)}px`;
             targetEl.dataset.arm = arm;
-            targetEl.onclick = event => {
-              const target = closestBoardTarget(targetsLayer.children, event.clientX, event.clientY) || targetEl;
-              handleTargetClick(target.dataset.arm);
-            };
+            bindBoardTarget(targetEl, targetsLayer.children);
             targetsLayer.appendChild(targetEl);
           });
         }
@@ -3772,7 +3795,7 @@
       }
 
 
-      function renderHand() {
+      function renderHand(appHeight = cafeId('app').clientHeight) {
         if (onlineState.watchKey) return;
         const container = document.getElementById('player-hand-container');
         if (!container || !engine) return;
@@ -3797,7 +3820,6 @@
           selectedTileId = null;
         }
 
-        const appHeight = cafeId('app').clientHeight;
         const handBase = appHeight <= 520
           ? Math.max(15, Math.min(20, Math.floor(appHeight * 0.048)))
           : Math.max(19, Math.min(29, Math.floor(appHeight * 0.057)));
@@ -3964,24 +3986,22 @@
             const mode = dragState.mode;
             dragState.active = false;
             dragState.mode = null;
-            el.firstElementChild?.classList.remove('dragging-reorder');
-            removeDragGhost();
-
+            let arm;
             if (mode === 'PLAY') {
               const targets = [...document.querySelectorAll('.board-drop-target')];
-              const bestTarget = closestBoardTarget(targets, x, y, 20);
-
-              if (bestTarget) {
-                handleTargetClick(bestTarget.dataset.arm);
-                return;
+              arm = closestBoardTarget(targets, x, y, 20)?.dataset.arm;
+              if (!arm && targets.length === 1) {
+                const boardRect = cafeRect(document.getElementById('felt-board'));
+                if (x >= boardRect.left && x <= boardRect.right && y >= boardRect.top && y <= boardRect.bottom) {
+                  arm = targets[0].dataset.arm;
+                }
               }
-
-              const boardRect = cafeRect(document.getElementById('felt-board'));
-              const droppedOnBoard = x >= boardRect.left && x <= boardRect.right && y >= boardRect.top && y <= boardRect.bottom;
-              if (droppedOnBoard && targets.length === 1) {
-                handleTargetClick(targets[0].dataset.arm);
-                return;
-              }
+            }
+            el.firstElementChild?.classList.remove('dragging-reorder');
+            removeDragGhost();
+            if (arm) {
+              handleTargetClick(arm);
+              return;
             }
             renderAll();
             return;
@@ -4593,10 +4613,11 @@
       function renderAll() {
         if (engine && !cafeTableActive) cafeActive(true);
         document.getElementById('btn-reactions').classList.toggle('hidden', Boolean(onlineState.watchKey));
+        const appHeight = cafeId('app').clientHeight;
         updateDecisionBar();
         renderSeats();
+        renderHand(appHeight);
         renderBoard();
-        renderHand();
         renderSpectatorHands();
         updateStatusHeader();
       }
