@@ -962,6 +962,12 @@
         }
       }
 
+      function skipMobileTurnHandoffAnimation(playedBy) {
+        return onlineState.active && !onlineState.watchKey && playedBy !== onlineState.mySeat &&
+          engine.currentTurn === onlineState.mySeat && engine.turnState !== 'ROUND_OVER' &&
+          matchMedia('(any-pointer: coarse)').matches;
+      }
+
       async function showMove(event) {
         if (event.points > 0) {
           const callout = document.getElementById('move-points-callout');
@@ -988,7 +994,8 @@
 
         const mySeat = onlineState.active ? onlineState.mySeat : 0;
         const ownPlacement = !gift && seat === mySeat && !onlineState.watchKey;
-        const canFly = !ownPlacement && !reduced && typeof Element.prototype.animate === 'function';
+        const canFly = !ownPlacement && !reduced && (gift || !skipMobileTurnHandoffAnimation(seat)) &&
+          typeof Element.prototype.animate === 'function';
         const start = canFly ? centerOf(origin) : null;
         const end = start ? centerOf(gift ? seatElement(event.to) : tile) : null;
         if (start && end) {

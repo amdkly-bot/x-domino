@@ -251,3 +251,31 @@ test('a pending move paints a separate tile and disappears when the server advan
   context.renderPendingBoardTile(layer,{cx:100,cy:120,preferredSize:18});
   assert.equal(children.length,1);
 });
+
+test('a mobile online turn handoff keeps the opponent tile visible and skips flight geometry', async () => {
+  const ui = source('club-ui.js');
+  const start = ui.indexOf('function skipMobileTurnHandoffAnimation(');
+  assert.ok(start >= 0);
+  const tile = {classList:{add:()=>assert.fail('The board tile must stay visible')}};
+  const caption = {classList:{remove(){}},textContent:''};
+  let paints = 0;
+  const context = vm.createContext({
+    onlineState:{active:true,mySeat:0}, engine:{currentTurn:0,turnState:'NORMAL',playerNames:['Me','Right','Top','Left']},
+    matchMedia:query=>({matches:query==='(any-pointer: coarse)'}), Element:{prototype:{animate(){}}},
+    seatElement:()=>null, centerOf:()=>assert.fail('No flight geometry on a mobile handoff'),
+    document:{hidden:false,querySelector:()=>tile,getElementById:()=>caption}, CSS:{escape:id=>id},
+    moveSequence:1, setTimeout(){}, CafeAudio:{play(){paints++;}}
+  });
+  vm.runInContext(ui.slice(start,ui.indexOf('function queueRoundResult(',start)),context);
+  const event={type:'PLAY',player:3,tile:{id:'left-tile',a:2,b:5}};
+  await context.showMove(event);
+  assert.match(caption.textContent,/2\/5/);
+  assert.equal(paints,1);
+  assert.equal(context.skipMobileTurnHandoffAnimation(3),true);
+  assert.equal(context.skipMobileTurnHandoffAnimation(0),false);
+  context.engine.currentTurn=1;
+  assert.equal(context.skipMobileTurnHandoffAnimation(3),false);
+  context.engine.currentTurn=0;
+  context.onlineState.active=false;
+  assert.equal(context.skipMobileTurnHandoffAnimation(3),false);
+});

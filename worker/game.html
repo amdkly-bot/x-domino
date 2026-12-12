@@ -3634,7 +3634,11 @@
           const { halfSize, scale } = layout;
           const cTile = engine.board.center.tile;
           const lastTile = latestBoardTile();
-          const isCenterLast = lastTile === cTile.id;
+          const moveClasses = (tile, playedBy) => {
+            if (tile.id !== lastTile) return '';
+            return onlineState.active && skipMobileTurnHandoffAnimation(playedBy)
+              ? 'last-played' : 'last-played tile-just-placed';
+          };
 
           const centerWrapper = document.createElement('div');
           centerWrapper.dataset.boardTile = cTile.id;
@@ -3646,13 +3650,12 @@
           centerWrapper.innerHTML = createTileHTML(cTile, {
             orientation: horizontalCenter ? 'horizontal' : 'vertical',
             halfSize,
-            extraClass: isCenterLast ? 'last-played tile-just-placed' : ''
+            extraClass: moveClasses(cTile, engine.board.center.player)
           });
           tiles.appendChild(centerWrapper);
 
           for (const placed of Object.values(layout.placed)) {
             placed.forEach(p => {
-              const isLast = lastTile === p.tile.id;
               const el = document.createElement('div');
               el.dataset.boardTile = p.tile.id;
               el.dataset.playedBy = p.player;
@@ -3663,7 +3666,7 @@
               el.innerHTML = createTileHTML(p.drawTile, {
                 orientation: p.orientation,
                 halfSize,
-                extraClass: isLast ? 'last-played tile-just-placed' : ''
+                extraClass: moveClasses(p.tile, p.player)
               });
               tiles.appendChild(el);
             });
