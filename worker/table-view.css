@@ -339,6 +339,16 @@ body.at-table #board-targets-layer .board-drop-target:is(.drag-over, :hover, :ac
   background: #48e4a56b;
 }
 
+#board-targets-layer .pending-board-tile {
+  position: absolute;
+  pointer-events: none;
+  opacity: .78;
+}
+
+#board-targets-layer .pending-board-tile .domino-tile {
+  outline: 2px dashed #ffe180;
+}
+
 body.at-table #player-hand-container .domino-tile.play-pending {
   outline: 2px solid #ffe180;
   outline-offset: 1px;

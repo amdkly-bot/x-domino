@@ -228,3 +228,26 @@ test('a board target commits a touch on release, keeps click support, and ignore
   target.onclick({detail:1,pointerType:'mouse'});
   assert.deepEqual(played,['center','center']);
 });
+
+
+test('a pending move paints a separate tile and disappears when the server advances the turn', () => {
+  const tile={id:'tile',a:6,b:6};
+  const session={mySeat:0,roomData:{turnVersion:5},pendingPlay:{tileId:'tile',arm:'center',turnVersion:5}};
+  const board={center:null};
+  const children=[];
+  const context=vm.createContext({onlineState:session,engine:{board,hands:[[tile]]},boardPreview:undefined,
+    document:{createElement:()=>({dataset:{},style:{},setAttribute(){}})},
+    createTileHTML:move=>move.id});
+  const start=html.indexOf('function renderPendingBoardTile(');
+  assert.ok(start>=0);
+  vm.runInContext(html.slice(start,html.indexOf('function renderBoard(',start)),context);
+  const layer={appendChild:node=>children.push(node)};
+  context.renderPendingBoardTile(layer,{cx:100,cy:120,preferredSize:18});
+  assert.equal(children[0].dataset.pendingBoardTile,'tile');
+  assert.equal(children[0].dataset.boardTile,undefined);
+  assert.equal(board.center,null);
+  assert.equal(children[0].style.top,'120px');
+  session.roomData.turnVersion=6;
+  context.renderPendingBoardTile(layer,{cx:100,cy:120,preferredSize:18});
+  assert.equal(children.length,1);
+});

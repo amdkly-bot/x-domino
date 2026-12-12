@@ -665,7 +665,7 @@ test('online placement shows pending feedback before confirmation and clears it 
   for (const accepted of [true, false]) {
     let resolve, reject;
     const response = new Promise((ok, fail) => { resolve = ok; reject = fail; });
-    const session = {active:true, roomCode:'TABLE', roomData:{engineState:{roundNumber:1}, turnVersion:2}};
+    const session = {active:true, roomCode:'TABLE', revision:1, roomData:{engineState:{roundNumber:1}, turnVersion:2}};
     const rendered = [], frames = [], toasts = [];
     let requests = 0, now = 0;
     const report = {confirmed:0};
@@ -674,23 +674,25 @@ test('online placement shows pending feedback before confirmation and clears it 
       performance:{now:()=>++now}, document:{hidden:false}, requestAnimationFrame:fn=>frames.push(fn),
       paintPerformanceReport(){}, isHumanActingTurn:()=>true, clientUUID:()=> 'move-id',
       roomRequest:()=>{ requests++; return response; },
-      renderHand:()=>rendered.push(session.pendingPlayTile), renderBoard(){}, updateDecisionBar(){}, updateStatusHeader(){},
-      renderAll:()=>rendered.push(session.pendingPlayTile),
-      applyRoom(){}, scheduleRoomPoll(){}, roomStatus(){}, showBoardToast:text=>toasts.push(text), syncState(){}
+      renderHand:()=>rendered.push(session.pendingPlay?.tileId ?? null), renderBoard(){}, updateDecisionBar(){}, updateStatusHeader(){},
+      renderAll:()=>rendered.push(session.pendingPlay?.tileId ?? null),
+      applyRoom(){assert.equal(session.pendingPlay,null);}, scheduleRoomPoll(){}, roomStatus(){}, showBoardToast:text=>toasts.push(text), syncState(){}
     });
     vm.runInContext("let onlineBusy=false, selectedTileId='tile';" + action,context);
     const play = context.onlineAction('play',{tileId:'tile',arm:'center'});
     await context.onlineAction('play',{tileId:'tile',arm:'center'});
     assert.equal(requests,1);
     assert.deepEqual(rendered,['tile']);
+    assert.equal(session.pendingPlay.arm,'center');
+    assert.equal(session.pendingPlay.turnVersion,2);
     assert.equal(report.confirmed,0);
     frames.shift()();
     frames.shift()();
     assert.ok(report.lastMoveFeedback > 0);
-    if (accepted) resolve({});
+    if (accepted) resolve({revision:2,turnVersion:3});
     else reject(Object.assign(new Error('رفضت النقلة'),{status:409}));
     await play;
-    assert.equal(session.pendingPlayTile,null);
+    assert.equal(session.pendingPlay?.tileId ?? null,null);
     assert.equal(report.confirmed,accepted ? 1 : 0);
     assert.deepEqual(toasts, accepted ? [] : ['رفضت النقلة']);
   }

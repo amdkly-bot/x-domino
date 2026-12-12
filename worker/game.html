@@ -3211,7 +3211,9 @@
         } : {};
         if (move) {
           session.pendingMove = moveFields.moveId;
-          if (action === 'play') session.pendingPlayTile = details.tileId;
+          if (action === 'play') {
+            session.pendingPlay = {tileId:details.tileId, arm:details.arm, turnVersion:state.turnVersion};
+          }
           selectedTileId = null;
         }
         try {
@@ -3250,7 +3252,7 @@
                 (!data.changes || data.baseRevision === session.revision) &&
                 data.turnVersion !== state.turnVersion && !data.more) {
               session.pendingMove = null;
-              session.pendingPlayTile = null;
+              session.pendingPlay = null;
             }
             applyRoom(data);
             scheduleRoomPoll(session);
@@ -3270,7 +3272,7 @@
           onlineBusy = false;
           if (move && onlineState === session && session.pendingMove) {
             session.pendingMove = null;
-            session.pendingPlayTile = null;
+            session.pendingPlay = null;
             renderAll();
           }
         }
@@ -3542,6 +3544,40 @@
         };
       }
 
+      function renderPendingBoardTile(layer, { cx, cy, preferredSize }) {
+        const pending = onlineState.pendingPlay;
+        if (!pending || pending.turnVersion !== onlineState.roomData.turnVersion) return;
+        const tile = engine.hands[onlineState.mySeat]?.find(entry => entry.id === pending.tileId);
+        if (!tile) return;
+
+        const { arm } = pending;
+        const layout = boardPreview?.layout;
+        const scale = layout?.scale ?? 1;
+        let x = cx, y = cy;
+        let drawTile = tile;
+        let orientation = engine.variant && tile.a !== tile.b ? 'horizontal' : 'vertical';
+        if (arm !== 'center') {
+          const direction = engine.variant ? arm : cafeArm(arm, onlineState.mySeat);
+          const pos = layout?.targets[direction];
+          const inward = engine.board.arms[arm]?.openValue;
+          if (!pos || inward == null) return;
+          const outward = tile.a === inward ? tile.b : tile.a;
+          ({drawTile, orientation} = computeOrientedVisualTile(inward, outward, pos.dx, pos.dy, tile.a === tile.b));
+          x = pos.cx * scale;
+          y = pos.cy * scale;
+        } else if (engine.board.center) return;
+
+        const preview = document.createElement('div');
+        preview.className = 'pending-board-tile';
+        preview.dataset.pendingBoardTile = tile.id;
+        preview.setAttribute('aria-hidden', 'true');
+        preview.style.left = x + 'px';
+        preview.style.top = y + 'px';
+        preview.style.transform = `translate(-50%, -50%) scale(${scale})`;
+        preview.innerHTML = createTileHTML(drawTile, { orientation, halfSize: layout?.halfSize ?? preferredSize });
+        layer.appendChild(preview);
+      }
+
       function renderBoard() {
         const boardEl = document.getElementById('felt-board');
         const tilesLayer = document.getElementById('board-tiles-layer');
@@ -3563,6 +3599,7 @@
         if (!engine.board.center) {
           if (boardPreview) tilesLayer.replaceChildren();
           boardPreview = undefined;
+          renderPendingBoardTile(targetsLayer, { cx, cy, preferredSize });
           const halfSize = preferredSize;
           if (isHumanActingTurn() && engine.turnState === 'OPENING' && selectedTileId) {
             const targetW = Math.max(48, halfSize + 20);
@@ -3634,6 +3671,7 @@
           tilesLayer.replaceChildren(tiles);
           boardPreview = { key: tileKey, layout };
         }
+        renderPendingBoardTile(targetsLayer, { cx, cy, preferredSize });
         const { layout } = boardPreview;
         const { scale } = layout;
 
@@ -3832,7 +3870,7 @@
 
           let extraClass = '';
           if (isSelected) extraClass += ' selected';
-          if (onlineState.pendingPlayTile === tile.id) extraClass += ' play-pending';
+          if (onlineState.pendingPlay?.tileId === tile.id) extraClass += ' play-pending';
           if (isPlayable) extraClass += ' playable';
           else if (myTurn && !reorderMode && !isGiveable && engine.turnState !== 'TAYR_PROMPT') extraClass += ' unplayable';
           if (dragState.mode === 'REORDER' && dragState.tileId === tile.id) extraClass += ' dragging-reorder';
@@ -4187,7 +4225,7 @@
           return;
         }
 
-        if (onlineState.pendingPlayTile) {
+        if (onlineState.pendingPlay) {
           statusText.textContent = tr('جاري تأكيد الكارت…', 'Confirming tile…');
           dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
           return;
