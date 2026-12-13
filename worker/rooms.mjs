@@ -899,6 +899,8 @@ async function rejectRepeatedMove(db, roomCode, moveId) {
 
 async function handleRoom(request, env, code) {
   const db = env.DB;
+  const timingStarted = request.method === 'POST' && request.headers.get('X-Domino-Timing') === '1'
+    ? performance.now() : null;
   const watchKey = request.headers.get('X-Spectator-Key');
   if (watchKey && request.method === 'GET') return watchRoom(request, db, code, watchKey);
   check(['GET', 'POST'].includes(request.method), 405, 'الطلب غير صالح.');
@@ -924,11 +926,21 @@ async function handleRoom(request, env, code) {
   const params = new URL(request.url).searchParams;
   const move = moveActions.has(body?.action);
   if (move) validateMoveEnvelope(body, code);
+  // In production Workers, the clock advances at I/O boundaries. Synchronous rules can measure zero.
+  const timing = move && timingStarted !== null
+    ? { room_setup: performance.now() - timingStarted, room_read: 0, rules: 0, room_commit: 0 }
+    : null;
   let chatReserved = false;
 
   for (let attempt = 0; attempt < 4; attempt++) {
     const now = Date.now();
+    let phaseStarted = timing ? performance.now() : 0;
     const row = await db.prepare('SELECT revision, expires_at, payload FROM rooms WHERE code = ? AND expires_at > ?').bind(code, now).first();
+    if (timing) {
+      const readCompleted = performance.now();
+      timing.room_read += readCompleted - phaseStarted;
+      phaseStarted = readCompleted;
+    }
     check(row, 404, 'كود الغرفة غير صحيح أو الغرفة انتهت.');
     const room = JSON.parse(row.payload);
     check(effectiveRoomExpiry(room, row.expires_at) > now, 404, 'الغرفة انتهت.');
@@ -979,18 +991,34 @@ async function handleRoom(request, env, code) {
       return syncRoomResponse(room, uid, row.revision, params, now);
     }
 
-    if (await commitRoom(db, room, row, now, {
+    if (timing) {
+      const rulesCompleted = performance.now();
+      timing.rules += rulesCompleted - phaseStarted;
+      phaseStarted = rulesCompleted;
+    }
+    const committed = await commitRoom(db, room, row, now, {
       moveId: move && !expiredMove ? body.moveId : null,
       charge: body?.action === 'throw' ? {uid, id:body.eventId, cost:cafeThrows[body.key][2]} : null,
       departingAccount: body?.action === 'leave' ? identity.account?.id : null
-    })) {
+    });
+    if (timing) timing.room_commit += performance.now() - phaseStarted;
+    if (committed) {
       if (expiredMove) {
         await rejectRepeatedMove(db, code, body.moveId);
         throw new RequestError(409, 'الدور انتهى. الكمبيوتر كمّل اللعب.', 'STALE_TURN');
       }
       if (body?.action === 'leave') return json({});
       if (!room.seats.some(seat => seat.uid === uid)) return pendingJoinResponse(room, uid, now);
-      return syncRoomResponse(room, uid, row.revision + 1, params, now);
+      const responseStarted = timing ? performance.now() : 0;
+      const response = syncRoomResponse(room, uid, row.revision + 1, params, now);
+      if (timing) {
+        const finished = performance.now();
+        timing.room_response = finished - responseStarted;
+        timing.room_total = finished - timingStarted;
+        response.headers.set('Server-Timing', Object.entries(timing)
+          .map(([phase, ms]) => `${phase};dur=${ms.toFixed(2)}`).join(', '));
+      }
+      return response;
     }
     if (body?.action === 'throw' && cafeThrows[body.key][2]) {
       const wallet = await cafeWallet(db,uid);

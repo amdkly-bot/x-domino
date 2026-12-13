@@ -23,7 +23,7 @@ function fixture(t) {
         body: action ? JSON.stringify({ action, ...fields }) : undefined
       }), env);
       const text = await response.text();
-      return { status: response.status, data: text ? JSON.parse(text) : null, size: Buffer.byteLength(text) };
+      return { status: response.status, data: text ? JSON.parse(text) : null, size: Buffer.byteLength(text), timing: response.headers.get('Server-Timing') };
     };
   }
   return { sqlite, env, client };
@@ -73,6 +73,49 @@ test('two concurrent copies of the same move commit once, and other turns and ar
   assert.equal(settled.engineState.board.center.tile.id, move.tileId);
   assert.equal(settled.engineState.hands[shot.mySeat].length, shot.engineState.hands[shot.mySeat].length - 1);
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM room_moves').get().count, 1);
+});
+
+test('move timing is opt-in and separates room reads from committed writes', async t => {
+  const { client, env } = fixture(t);
+  const { path, shooter, shot, move } = await playingRoom(client);
+  const headers = { 'X-Domino-Timing': '1' };
+
+  const read = env.DB.prepare.bind(env.DB);
+  env.DB.prepare = sql => {
+    const statement = read(sql);
+    if (!sql.startsWith('SELECT revision, expires_at, payload FROM rooms')) return statement;
+    return { bind: (...args) => {
+      const bound = statement.bind(...args);
+      return { ...bound, first: async () => {
+        await new Promise(resolve => setTimeout(resolve, 20));
+        return bound.first();
+      }};
+    }};
+  };
+  const batch = env.DB.batch.bind(env.DB);
+  env.DB.batch = async statements => {
+    await new Promise(resolve => setTimeout(resolve, 35));
+    return batch(statements);
+  };
+
+  assert.equal((await shooter(path, null, {}, headers)).timing, null);
+  const accepted = await shooter(since(path, shot), 'play', move, headers);
+  assert.equal(accepted.status, 200);
+  const phases = Object.fromEntries(accepted.timing.split(', ').map(entry => {
+    const [name, duration] = entry.split(';dur=');
+    return [name, Number(duration)];
+  }));
+  assert.deepEqual(Object.keys(phases), ['room_setup', 'room_read', 'rules', 'room_commit', 'room_response', 'room_total']);
+  assert.ok(Object.values(phases).every(value => Number.isFinite(value) && value >= 0));
+  assert.ok(phases.room_read >= 15, JSON.stringify(phases));
+  assert.ok(phases.room_commit >= 30, JSON.stringify(phases));
+  assert.ok(phases.room_total >= 50, JSON.stringify(phases));
+  const repeated = await shooter(path, 'play', move, headers);
+  assert.equal(repeated.data.code, 'DUPLICATE_MOVE');
+  assert.equal(repeated.timing, null);
+
+  const ordinary = await playingRoom(client);
+  assert.equal((await ordinary.shooter(ordinary.path, 'play', ordinary.move)).timing, null);
 });
 
 test('turn deadline runs the bot and a reconnect keeps the same identity, score and post-move hand', async t => {

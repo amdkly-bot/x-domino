@@ -2844,7 +2844,7 @@
 
       const networkMoveActions = new Set(['play', 'give', 'tayr', 'drawPass']);
 
-      async function roomRequest(code, action, details, since, { watchKey, pending, invite, turnVersion, resume, signal } = {}) {
+      async function roomRequest(code, action, details, since, { watchKey, pending, invite, turnVersion, resume, signal, timing } = {}) {
         if (!playerKey) {
           playerKey = localStorage.getItem('x-domino-player-key');
           if (!playerKey) {
@@ -2859,6 +2859,7 @@
         if (invite) url.searchParams.set('invite', '1');
         if (resume && !watchKey) url.searchParams.set('resume', '1');
         const headers = { 'X-Player-Key': playerKey };
+        if (timing) headers['X-Domino-Timing'] = '1';
         if (lanBrowserToken) headers['X-Domino-Lan']=lanBrowserToken;
         if (watchKey) headers['X-Spectator-Key'] = watchKey;
         const timeout = AbortSignal.timeout(8000);
@@ -3229,7 +3230,8 @@
             ...details,
             ...moveFields
           }, action === 'join' ? null : session.revision, {
-            turnVersion: state.turnVersion
+            turnVersion: state.turnVersion,
+            timing: playStarted !== null
           });
           if (move) {
             renderHand();
