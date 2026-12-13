@@ -6,6 +6,9 @@
   "build": {
     "command": "node build.mjs"
   },
+  "placement": {
+    "mode": "smart"
+  },
   "assets": {
     "directory": "dist/public",
     "binding": "ASSETS",

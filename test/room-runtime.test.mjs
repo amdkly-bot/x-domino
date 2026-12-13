@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
@@ -75,6 +75,75 @@ test('two concurrent copies of the same move commit once, and other turns and ar
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM room_moves').get().count, 1);
 });
 
+test('signed-in moves load identity and room together and avoid sending the room again for the receipt', async t => {
+  const { client, sqlite, env } = fixture(t);
+  const sessions = sqlite.prepare('INSERT INTO account_sessions VALUES (?, ?, ?)');
+  const accounts = sqlite.prepare('INSERT INTO accounts(id, username, password_salt, password_hash, nickname, avatar) VALUES (?, ?, ?, ?, ?, ?)');
+  let playerIndex = 0;
+  const accountClient = () => {
+    const name = 'read_path_' + playerIndex++;
+    const token = randomBytes(32).toString('hex');
+    accounts.run(name, name, '', '', name, 'moallem');
+    sessions.run(createHash('sha256').update(token).digest('hex'), name, startTime + 60_000);
+    const send = client();
+    return (path, action, fields, headers) =>
+      send(path, action, fields, { Cookie: '__Host-domino_session=' + token, ...headers });
+  };
+  const { path, shooter, shot, move, other } = await playingRoom(accountClient);
+  const dbCalls = [];
+  const prepare = env.DB.prepare.bind(env.DB);
+  const batch = env.DB.batch.bind(env.DB);
+  env.DB.prepare = sql => ({
+    bind(...args) {
+      const bound = prepare(sql).bind(...args);
+      return {
+        ...bound, sql, args,
+        first() { dbCalls.push('read'); return bound.first(); },
+        run() { dbCalls.push('write'); return bound.run(); },
+        execute() { return bound.execute(); }
+      };
+    }
+  });
+  env.DB.batch = statements => {
+    dbCalls.push(statements);
+    return batch(statements);
+  };
+
+  const accepted = await shooter(path, 'play', move);
+  assert.equal(accepted.status, 200);
+  assert.equal(accepted.data.turnVersion, shot.turnVersion + 1);
+  assert.equal(dbCalls.length, 2);
+  assert.equal(dbCalls[0], 'read');
+  const receipt = dbCalls[1].find(statement => statement.sql.includes('INSERT OR IGNORE INTO room_moves'));
+  assert.ok(receipt.args.includes(move.moveId));
+  assert.ok(receipt.args.every(arg => typeof arg !== 'string' || !arg.startsWith('{')),
+    'the receipt must not resend the full room payload');
+
+  dbCalls.length = 0;
+  const repeated = await shooter(path, 'play', move);
+  assert.equal(repeated.data.code, 'DUPLICATE_MOVE');
+  assert.deepEqual(dbCalls, ['read']);
+  const state = (await other(path)).data;
+  assert.equal(state.engineState.board.center.tile.id, move.tileId);
+  assert.equal(state.turnVersion, accepted.data.turnVersion);
+  assert.equal(Object.hasOwn(state, 'committedMoveId'), false);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM room_moves').get().count, 1);
+});
+
+test('competing move IDs cannot record a receipt for the losing write', async t => {
+  const { client, sqlite } = fixture(t);
+  const { path, shooter, shot, move } = await playingRoom(client);
+  const requests = [move, { ...move, moveId: randomUUID() }];
+  const results = await Promise.all(requests.map(body => shooter(path, 'play', body)));
+  assert.deepEqual(results.map(result => result.status).sort(), [200, 409]);
+  const winner = requests[results.findIndex(result => result.status === 200)];
+  const receipts = sqlite.prepare('SELECT move_id FROM room_moves').all();
+  assert.deepEqual(receipts.map(row => row.move_id), [winner.moveId]);
+  const { data } = await shooter(path);
+  assert.equal(data.turnVersion, shot.turnVersion + 1);
+  assert.equal(data.engineState.board.center.tile.id, move.tileId);
+});
+
 test('move timing is opt-in and separates room reads from committed writes', async t => {
   const { client, env } = fixture(t);
   const { path, shooter, shot, move } = await playingRoom(client);
@@ -83,7 +152,7 @@ test('move timing is opt-in and separates room reads from committed writes', asy
   const read = env.DB.prepare.bind(env.DB);
   env.DB.prepare = sql => {
     const statement = read(sql);
-    if (!sql.startsWith('SELECT revision, expires_at, payload FROM rooms')) return statement;
+    if (!sql.startsWith('SELECT revision, expires_at, payload')) return statement;
     return { bind: (...args) => {
       const bound = statement.bind(...args);
       return { ...bound, first: async () => {

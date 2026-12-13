@@ -32,7 +32,10 @@ function json(value, status = 200, headers = {}) {
 }
 
 async function roomPlayer(request, db) {
-  const account = await authenticatedAccount(request, db);
+  return roomIdentity(request, await authenticatedAccount(request, db));
+}
+
+async function roomIdentity(request, account) {
   if (account) return { uid: 'u_' + account.id, account };
   const key = request.headers.get('X-Player-Key');
   check(/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/.test(key || ''), 401, 'افتح اللعبة مرة تانية عشان تحدد مقعدك.');
@@ -354,7 +357,7 @@ function publicRoom(room, uid, revision, spectator = false, now = Date.now()) {
   const {
     engine, seats, matchId, botDueAt, turnDueAt, clockSeat, readyUids, turnTimer,
     admission, chatMode, joinRequests, watchRequests, spectatorKey, chat, rankedAccountIds,
-    forfeitedSeats, balaaUid, seatSwapTarget, syncFrames, finishedAt, expiryVersion, classicVote, creatorUid, ...data
+    forfeitedSeats, balaaUid, seatSwapTarget, syncFrames, committedMoveId, finishedAt, expiryVersion, classicVote, creatorUid, ...data
   } = room;
   const mySeat = spectator ? 0 : seats.findIndex(seat => seat.uid === uid);
   const roundOver = engine?.turnState === 'ROUND_OVER';
@@ -821,6 +824,9 @@ async function commitRoom(db, room, row, now, { moveId, departingAccount, charge
   const previous = JSON.parse(row.payload);
   const revision = row.revision + 1;
   room.expiryVersion = 1;
+  // Tie the receipt to the winning write without binding the room JSON twice.
+  if (moveId) room.committedMoveId = moveId;
+  else delete room.committedMoveId;
   roomSyncFrame(previous, room, revision, now);
   const payload = JSON.stringify(room);
   const update = 'UPDATE rooms SET revision = ?, expires_at = ?, payload = ? WHERE code = ? AND revision = ?';
@@ -839,8 +845,9 @@ async function commitRoom(db, room, row, now, { moveId, departingAccount, charge
   if (moveId) {
     statements.push(db.prepare(`
       INSERT OR IGNORE INTO room_moves (room_code, move_id)
-      SELECT code, ? FROM rooms WHERE code = ? AND revision = ? AND payload = ?
-    `).bind(moveId, room.roomCode, revision, payload));
+      SELECT code, ? FROM rooms WHERE code = ? AND revision = ?
+        AND json_extract(payload, '$.committedMoveId') = ?
+    `).bind(moveId, room.roomCode, revision, moveId));
   }
   const departures = new Set(departingAccount ? [departingAccount] : []);
   const results = [];
@@ -897,6 +904,27 @@ async function rejectRepeatedMove(db, roomCode, moveId) {
   check(!existing, 409, 'الحركة دي اتسجلت قبل كده.', 'DUPLICATE_MOVE');
 }
 
+const roomReadColumns = 'SELECT revision, expires_at, payload';
+const repeatedMoveColumn = `, EXISTS (
+  SELECT 1 FROM room_moves WHERE room_code = rooms.code AND move_id = ?
+) AS repeated_move`;
+
+function readRoomRow(db, code, now, moveId, accountHash) {
+  if (accountHash) {
+    // The outer row also preserves account lookup when the room does not exist.
+    return db.prepare(`${roomReadColumns}${repeatedMoveColumn},
+        account.id AS account_id, account.username, account.nickname, account.avatar
+      FROM (SELECT 1)
+      LEFT JOIN rooms ON rooms.code = ? AND rooms.expires_at > ?
+      LEFT JOIN (${accountSessionLookup}) AS account ON 1 = 1
+    `).bind(moveId, code, now, accountHash, now).first();
+  }
+  const hasMove = moveId !== undefined;
+  const columns = hasMove ? roomReadColumns + repeatedMoveColumn : roomReadColumns;
+  const statement = db.prepare(columns + ' FROM rooms WHERE code = ? AND expires_at > ?');
+  return (hasMove ? statement.bind(moveId, code, now) : statement.bind(code, now)).first();
+}
+
 async function handleRoom(request, env, code) {
   const db = env.DB;
   const timingStarted = request.method === 'POST' && request.headers.get('X-Domino-Timing') === '1'
@@ -904,14 +932,20 @@ async function handleRoom(request, env, code) {
   const watchKey = request.headers.get('X-Spectator-Key');
   if (watchKey && request.method === 'GET') return watchRoom(request, db, code, watchKey);
   check(['GET', 'POST'].includes(request.method), 405, 'الطلب غير صالح.');
-  const identity = await roomPlayer(request, db);
-  const { uid } = identity;
-  const body = request.method === 'POST' ? await readBody(request) : null;
+  const body = request.method === 'POST' ? await readBody(request).catch(async error => {
+    await roomPlayer(request, db);
+    throw error;
+  }) : null;
+  const move = Boolean(code && moveActions.has(body?.action));
+  const token = move ? sessionToken(request) : null;
+  const accountHash = token ? await hashToken(token) : null;
+  let identity = accountHash ? null : await roomPlayer(request, db);
   const claim = body?.action === 'claimAwaySeat';
   if (watchKey || claim) {
     check(claim && isRoomCode(code) && /^[a-f0-9]{32}$/.test(watchKey || ''), 403, 'رابط المشاهدة غير متاح.');
   }
   if (!code) {
+    const { uid } = identity;
     check(body && ['create', 'createPublic', 'solo', 'quickJoin'].includes(body.action), 400, 'الطلب غير صالح.');
     if (body.action === 'quickJoin') {
       const address = request.headers.get('CF-Connecting-IP')?.trim().toLowerCase();
@@ -924,8 +958,9 @@ async function handleRoom(request, env, code) {
     return createRoom(request, env, body, identity);
   }
   const params = new URL(request.url).searchParams;
-  const move = moveActions.has(body?.action);
-  if (move) validateMoveEnvelope(body, code);
+  if (move && identity) validateMoveEnvelope(body, code);
+  let lookupMoveId;
+  if (move) lookupMoveId = typeof body.moveId === 'string' ? body.moveId : null;
   // In production Workers, the clock advances at I/O boundaries. Synchronous rules can measure zero.
   const timing = move && timingStarted !== null
     ? { room_setup: performance.now() - timingStarted, room_read: 0, rules: 0, room_commit: 0 }
@@ -935,13 +970,21 @@ async function handleRoom(request, env, code) {
   for (let attempt = 0; attempt < 4; attempt++) {
     const now = Date.now();
     let phaseStarted = timing ? performance.now() : 0;
-    const row = await db.prepare('SELECT revision, expires_at, payload FROM rooms WHERE code = ? AND expires_at > ?').bind(code, now).first();
+    const row = await readRoomRow(db, code, now, lookupMoveId, identity ? null : accountHash);
     if (timing) {
       const readCompleted = performance.now();
       timing.room_read += readCompleted - phaseStarted;
       phaseStarted = readCompleted;
     }
-    check(row, 404, 'كود الغرفة غير صحيح أو الغرفة انتهت.');
+    if (!identity) {
+      const account = row.account_id
+        ? { id: row.account_id, username: row.username, nickname: row.nickname, avatar: row.avatar }
+        : null;
+      identity = await roomIdentity(request, account);
+      validateMoveEnvelope(body, code);
+    }
+    const { uid } = identity;
+    check(row?.payload != null, 404, 'كود الغرفة غير صحيح أو الغرفة انتهت.');
     const room = JSON.parse(row.payload);
     check(effectiveRoomExpiry(room, row.expires_at) > now, 404, 'الغرفة انتهت.');
     if (room.variant === 'classic') room.creatorUid ??= room.hostUid;
@@ -968,6 +1011,7 @@ async function handleRoom(request, env, code) {
     if (!body && !joined && params.get('pending') === '1') return pendingJoinResponse(room, uid, now);
     if (!joined) checkEligibleForMatch(room, uid);
     if (!body || move) check(joined, 403, 'انضم للغرفة الأول.');
+    check(!row.repeated_move, 409, 'الحركة دي اتسجلت قبل كده.', 'DUPLICATE_MOVE');
     const upgraded = Boolean((joined || body?.action === 'join') && room.status === 'LOBBY' && upgradeThreeSeatRoom(room));
     const presenceChange = joined ? updatePresence(room, uid, now) : false;
     let changed = presenceChange === 'state';
@@ -979,7 +1023,6 @@ async function handleRoom(request, env, code) {
     const expiredMove = move && (resumed || autoPlayed);
     if (body && !expiredMove) {
       if (move && (body.turnVersion !== room.gameRevision || body.roundNumber !== room.engine?.roundNumber)) {
-        await rejectRepeatedMove(db, code, body.moveId);
         throw new RequestError(409, 'الدور اتغيّر. انتظر مزامنة الطاولة.', 'STALE_TURN');
       }
       applyAction(room, body, identity, now);
@@ -1004,7 +1047,6 @@ async function handleRoom(request, env, code) {
     if (timing) timing.room_commit += performance.now() - phaseStarted;
     if (committed) {
       if (expiredMove) {
-        await rejectRepeatedMove(db, code, body.moveId);
         throw new RequestError(409, 'الدور انتهى. الكمبيوتر كمّل اللعب.', 'STALE_TURN');
       }
       if (body?.action === 'leave') return json({});
@@ -1024,8 +1066,8 @@ async function handleRoom(request, env, code) {
       const wallet = await cafeWallet(db,uid);
       check(wallet.coins >= cafeThrows[body.key][2],409,'رصيدك مش كفاية.');
     }
-    if (move) await rejectRepeatedMove(db, code, body.moveId);
   }
+  if (move) await rejectRepeatedMove(db, code, body.moveId);
   throw new RequestError(409, 'الغرفة اتحدّثت. جرب تاني.');
 }
 

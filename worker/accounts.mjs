@@ -47,14 +47,16 @@ function sessionCookie(token, maxAge = sessionSeconds) {
   return `${sessionOwner}=${token}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
 }
 
+const accountSessionLookup = `
+  SELECT a.id, a.username, a.nickname, a.avatar
+  FROM account_sessions s JOIN accounts a ON a.id = s.account_id
+  WHERE s.secret_hash = ? AND s.expires_at > ?
+`;
+
 async function authenticatedAccount(request, db) {
   const token = sessionToken(request);
   if (!token) return null;
-  return await db.prepare(`
-    SELECT a.id, a.username, a.nickname, a.avatar
-    FROM account_sessions s JOIN accounts a ON a.id = s.account_id
-    WHERE s.secret_hash = ? AND s.expires_at > ?
-  `).bind(await hashToken(token), Date.now()).first();
+  return await db.prepare(accountSessionLookup).bind(await hashToken(token), Date.now()).first();
 }
 
 async function accountStats(db, account) {
