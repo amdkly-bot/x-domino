@@ -39,10 +39,10 @@ test('Classic pairs score a blocked round by team, with no points on a tie', () 
   }
 });
 
-test('Classic room votes before every multiplayer match, breaks ties by creator and expires', async t => {
+test('Classic rooms start directly in pairs (4P) or individual (2P) and keep quick join separate', async t => {
   const {env, sqlite} = localDatabase();
   t.after(() => sqlite.close());
-  const players = Array.from({length:3}, () => randomUUID());
+  const players = Array.from({length:4}, () => randomUUID());
   const request = async (i, code, body) => {
     const response = await worker.fetch(new Request('https://domino.test/api/rooms' + (code ? '/' + code : ''), {
       method: body ? 'POST' : 'GET',
@@ -51,48 +51,77 @@ test('Classic room votes before every multiplayer match, breaks ties by creator 
     }), env);
     return {status:response.status, ...(await response.json())};
   };
-  const {roomCode:code} = await request(0, '', {action:'create',variant:'classic'});
-  await request(1, code, {action:'join'});
-  for (const i of [0,1]) await request(i, code, {action:'lobbyReady',ready:true});
-  const first = await request(0, code, {action:'start',gameRevision:0});
-  assert.equal(first.engineState, null);
-  assert.equal(first.classicVote.total, 2);
-  assert.equal((await request(2, code, {action:'join'})).status, 409);
-  const cast = (i, poll, choice) => request(i, code, {action:'classicVote',voteId:poll.id,choice});
-  assert.equal((await cast(0, first.classicVote, 'pairs')).classicVote.choice, 'pairs');
-  assert.equal((await cast(0, first.classicVote, 'individual')).status, 409);
-  assert.equal((await request(1, code)).classicVote.choice, null);
-  const started = await cast(1, first.classicVote, 'individual');
-  assert.equal(started.engineState.classicScoring, 'pairs');
-  assert.equal(started.engineState.roundNumber, 1);
-  assert.equal(started.classicVote, null);
-  const edit = change => {
-    const {payload} = sqlite.prepare('SELECT payload FROM rooms WHERE code=?').get(code);
-    const room = JSON.parse(payload);
-    change(room);
-    sqlite.prepare('UPDATE rooms SET payload=? WHERE code=?').run(JSON.stringify(room),code);
-  };
-  edit(room => {
-    room.engine.matchOver = true;
-    room.engine.turnState = 'ROUND_OVER';
-    room.roundReadyAt = Date.now() - 1;
-  });
-  for (const i of [0,1]) await request(i, code, {action:'next',roundKey:started.roundKey});
-  const rematch = await request(0, code);
-  assert.notEqual(rematch.classicVote.id, first.classicVote.id);
-  assert.equal(rematch.engineState.matchOver, true);
-  assert.equal((await cast(0, first.classicVote, 'pairs')).status, 409);
-  edit(room => { room.classicVote.endsAt = Date.now() - 1; });
-  const timed = await request(0, code);
-  assert.equal(timed.classicVote, null);
-  assert.equal(timed.engineState.classicScoring, 'individual');
-  assert.equal(timed.engineState.matchOver, false);
 
-  const {roomCode:soloCode} = await request(2, '', {action:'create',variant:'classic'});
-  await request(2, soloCode, {action:'lobbyReady',ready:true});
-  const solo = await request(2, soloCode, {action:'start',gameRevision:0});
-  assert.equal(solo.classicVote, null);
-  assert.equal(solo.engineState.classicScoring, 'individual');
+  // Pairs room: 4 seats, starts immediately without vote
+  const pairsRoom = await request(0, '', {action:'createPublic',variant:'classic',classicScoring:'pairs',targetLimit:101});
+  assert.equal(pairsRoom.status, 'LOBBY');
+  assert.equal(pairsRoom.numPlayers, 4);
+  assert.equal(pairsRoom.seats.length, 4);
+  assert.equal(pairsRoom.classicScoring, 'pairs');
+  await request(1, pairsRoom.roomCode, {action:'join'});
+  for (const i of [0,1]) await request(i, pairsRoom.roomCode, {action:'lobbyReady',ready:true});
+  const startedPairs = await request(0, pairsRoom.roomCode, {action:'start',gameRevision:0});
+  assert.equal(startedPairs.engineState.classicScoring, 'pairs');
+  assert.equal(startedPairs.engineState.numPlayers, 4);
+  assert.equal(startedPairs.engineState.stockCount, 0);
+  assert.equal(startedPairs.engineState.roundNumber, 1);
+
+  // Quick join for individual must NOT match the pairs room
+  const missIndividual = await request(2, '', {action:'quickJoin',variant:'classic',classicScoring:'individual',targetLimit:101});
+  assert.equal(missIndividual.quickJoin, 'empty');
+
+  // Individual room: 2 seats, 7 tiles each + 14 in stock
+  const indivRoom = await request(2, '', {action:'createPublic',variant:'classic',classicScoring:'individual',targetLimit:151});
+  assert.equal(indivRoom.status, 'LOBBY');
+  assert.equal(indivRoom.numPlayers, 2);
+  assert.equal(indivRoom.seats.length, 2);
+  assert.equal(indivRoom.classicScoring, 'individual');
+  assert.equal(indivRoom.targetLimit, 151);
+
+  const matchedIndiv = await request(3, '', {action:'quickJoin',variant:'classic',classicScoring:'individual',targetLimit:151});
+  assert.equal(matchedIndiv.roomCode, indivRoom.roomCode);
+  for (const i of [2,3]) await request(i, indivRoom.roomCode, {action:'lobbyReady',ready:true});
+  const startedIndiv = await request(2, indivRoom.roomCode, {action:'start',gameRevision:0});
+  assert.equal(startedIndiv.engineState.classicScoring, 'individual');
+  assert.equal(startedIndiv.engineState.numPlayers, 2);
+  assert.equal(startedIndiv.engineState.handCounts.length, 2);
+  assert.equal(startedIndiv.engineState.stockCount, 14);
+});
+
+test('Classic individual (2P) draws from 14-tile stock, passes when empty, and awards full opponent pips on block', () => {
+  const tile = (id, a, b) => ({id, a, b});
+  const engine = createEngine({variant:'classic', classicScoring:'individual', targetLimit:101});
+  engine.startRound();
+  assert.equal(engine.numPlayers, 2);
+  assert.equal(engine.hands.length, 2);
+  assert.equal(engine.hands[0].length, 7);
+  assert.equal(engine.hands[1].length, 7);
+  assert.equal(engine.stockCount, 14);
+
+  // Set up draw from stock when blocked
+  engine.board.center = {tile: tile('c', 6, 6), player: 0};
+  engine.board.arms.left.openValue = engine.board.arms.right.openValue = 6;
+  engine.turnState = 'NORMAL';
+  engine.currentTurn = 1;
+  engine.hands = [[tile('a', 1, 2)], [tile('b', 0, 1)]];
+  engine.stock = [tile('s1', 3, 4)];
+  engine.stockCount = 1;
+  assert.equal(engine.drawOrPass(1).ok, true);
+  assert.equal(engine.lastMove.type, 'DRAW');
+  assert.equal(engine.hands[1].length, 2);
+  assert.equal(engine.stockCount, 0);
+  assert.equal(engine.currentTurn, 1);
+
+  // Stock is empty now; two consecutive passes end the round as BLOCK and winner gets ALL opponent pips
+  engine.hands = [[tile('p0', 1, 2)], [tile('p1', 4, 5)]]; // pips: seat 0 = 3, seat 1 = 9
+  assert.equal(engine.drawOrPass(1).ok, true);
+  assert.equal(engine.lastMove.type, 'PASS');
+  assert.equal(engine.currentTurn, 0);
+  assert.equal(engine.drawOrPass(0).ok, true);
+  assert.equal(engine.turnState, 'ROUND_OVER');
+  assert.equal(engine.roundSummary.finishType, 'BLOCK');
+  assert.equal(engine.roundSummary.finisherSeat, 0);
+  assert.deepEqual([...engine.scores], [9, 0]);
 });
 
 test('Classic and All Fives deal all 28 tiles across four hands', () => {
@@ -227,7 +256,7 @@ test('Classic skips blocked seats and the round winner opens the next deal', () 
   engine.startRound();
   assert.equal(engine.currentTurn,2);
   engine.hands[2] = [tile('small-double',0,0),tile('large-double',4,4),tile('mixed',5,6)];
-  assert.deepEqual([...engine.getLegalMovesForPlayer(2)].map(move=>move.tileId),['small-double','large-double']);
+  assert.deepEqual([...engine.getLegalMovesForPlayer(2)].map(move=>move.tileId),['small-double','large-double','mixed']);
   engine.hands[2] = [tile('small',1,2),tile('mixed',5,6)];
   assert.deepEqual([...engine.getLegalMovesForPlayer(2)].map(move=>move.tileId),['small','mixed']);
 });

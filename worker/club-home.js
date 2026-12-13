@@ -314,7 +314,10 @@
       function renderOnlineRoomsList() {
         const list = document.getElementById('club-rooms-list');
         if (!list) return;
-        const rooms = clubLobbyState.rooms.filter(room => !selectedVariant || dominoVariant(room.variant) === selectedVariant);
+        const rooms = clubLobbyState.rooms.filter(room =>
+          (!selectedVariant || dominoVariant(room.variant) === selectedVariant) &&
+          (selectedVariant !== 'classic' || !selectedClassicScoring || normalizeClassicScoring(room.classicScoring) === selectedClassicScoring)
+        );
         if (!rooms.length) {
           list.innerHTML = `<div class="club-empty-box">
             <p>${tr('مفيش طاولات عامة مفتوحة حالياً — ابدأ أول طاولة عامة دلوقتي!', 'No open public tables right now — start the first public table!')}</p>
@@ -341,7 +344,7 @@
               <bdi class="club-room-code" dir="ltr">#${escapeHTML(room.roomCode)}</bdi>
             </div>
             <div class="club-room-meta">
-              <span>${dominoVariantName(dominoVariant(room.variant))}</span>
+              <span>${dominoVariantName(dominoVariant(room.variant), room.classicScoring)}</span>
               <strong>${escapeHTML(room.hostName)}</strong>
               <p>${modeLabel} · ${chatLabel}</p>
             </div>
@@ -558,9 +561,12 @@
       }
 
       let selectedVariant = null;
+      let selectedClassicScoring = null;
       function selectDominoVariant(variant) {
         selectedVariant = variant;
+        selectedClassicScoring = null;
         cafeId('club-game-choices').hidden = Boolean(variant);
+        cafeId('club-classic-modes').hidden = variant !== 'classic';
         cafeId('club-variant-back').hidden = !variant;
         const label = cafeId('selected-domino-variant');
         label.hidden = !variant;
@@ -571,14 +577,33 @@
         void refreshClubLobby();
       }
 
-      function dominoVariantName(variant) {
-        if (variant === 'classic') return tr('الدومينو العادية', 'Classic Dominoes');
+      function selectClassicMode(mode) {
+        selectedVariant = 'classic';
+        selectedClassicScoring = normalizeClassicScoring(mode);
+        cafeId('club-game-choices').hidden = true;
+        cafeId('club-classic-modes').hidden = true;
+        cafeId('club-variant-back').hidden = false;
+        const label = cafeId('selected-domino-variant');
+        label.hidden = false;
+        label.textContent = dominoVariantName('classic', selectedClassicScoring);
+        clearPublicSuggestion();
+        showOnlineHome(false);
+        void refreshClubLobby();
+      }
+
+      function dominoVariantName(variant, classicScoring = null) {
+        if (variant === 'classic') {
+          if (classicScoring === 'pairs') return tr('الدومينو العادية · زوجي (4 لاعبين)', 'Classic Dominoes · Pairs (4P)');
+          if (classicScoring === 'individual') return tr('الدومينو العادية · فردي (لاعبين)', 'Classic Dominoes · 1v1 (2P)');
+          return tr('الدومينو العادية', 'Classic Dominoes');
+        }
         if (variant === 'fives') return tr('الدومينو الأمريكاني', 'American Dominoes · All Fives');
         return tr('إكس دومينو', 'X Domino');
       }
 
       function showOnlineHome(online=true) {
-        cafeId('club-entry-actions').hidden = online || !selectedVariant;
+        const ready = Boolean(selectedVariant && (selectedVariant !== 'classic' || selectedClassicScoring));
+        cafeId('club-entry-actions').hidden = online || !ready;
         cafeId('club-online-actions').hidden = !online;
         cafeId('club-online-back').hidden = !online;
       }
@@ -615,7 +640,9 @@
         try {
           roomStatus(tr('بندوّر على طاولة مناسبة…', 'Searching for a matching table…'));
           const data = await roomRequest('', 'quickJoin', {
-            variant: selectedVariant || 'x', targetLimit: config.targetLimit, turnSeconds: configuredTurnSeconds(selectedVariant),
+            variant: selectedVariant || 'x',
+            ...(selectedVariant === 'classic' ? { classicScoring: normalizeClassicScoring(selectedClassicScoring) } : {}),
+            targetLimit: config.targetLimit, turnSeconds: configuredTurnSeconds(selectedVariant),
             name: document.getElementById('input-player-name').value.trim(), charId: config.selectedCharId,
             ...filters
           });

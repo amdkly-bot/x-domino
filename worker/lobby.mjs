@@ -146,10 +146,12 @@ async function queryPublicRooms(db, now) {
     if (!live) return [];
     const humans = room.seats.filter(seat => !seat.isBot).length;
     const hostSeat = room.seats.find(seat => seat.uid === room.hostUid) || room.seats[0];
+    const variant = dominoVariant(room.variant);
     return [{
       roomCode: room.roomCode,
       status: room.status === 'PLAYING' ? 'PLAYING' : 'LOBBY',
-      variant: dominoVariant(room.variant),
+      variant,
+      ...(variant === 'classic' ? { classicScoring: normalizeClassicScoring(room.classicScoring) } : {}),
       targetLimit: room.targetLimit,
       turnSeconds: room.turnSeconds,
       chatMode: room.chatMode === 'quick' ? 'quick' : 'open',

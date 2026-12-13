@@ -89,15 +89,21 @@ test('Android host processes a two-player room through the bundled engine and SQ
     assert.ok(engineState.hands[seat].every(Boolean));
     assert.ok(engineState.hands.every((hand, index) => index === seat || hand.every(tile => tile === null)));
   }
-  const { roomCode: classic } = await room(host, '', 'create', { variant:'classic' }, 201);
-  await room(guest, classic, 'join');
-  for (const key of [host, guest]) await room(key, classic, 'lobbyReady', {ready:true});
-  const poll = await room(host, classic, 'start', {gameRevision:0});
-  assert.equal(poll.classicVote.total, 2);
-  assert.equal(poll.engineState, null);
-  await room(host, classic, 'classicVote', {voteId:poll.classicVote.id, choice:'pairs'});
-  const started = await room(guest, classic, 'classicVote', {voteId:poll.classicVote.id, choice:'individual'});
-  assert.equal(started.engineState.classicScoring, 'pairs');
+  const { roomCode: classicPairs } = await room(host, '', 'create', { variant:'classic', classicScoring:'pairs' }, 201);
+  await room(guest, classicPairs, 'join');
+  for (const key of [host, guest]) await room(key, classicPairs, 'lobbyReady', {ready:true});
+  const startedPairs = await room(host, classicPairs, 'start', {gameRevision:0});
+  assert.equal(startedPairs.engineState.classicScoring, 'pairs');
+  assert.equal(startedPairs.engineState.numPlayers, 4);
+  assert.equal(startedPairs.engineState.stockCount, 0);
+
+  const { roomCode: classicIndiv } = await room(host, '', 'create', { variant:'classic', classicScoring:'individual' }, 201);
+  await room(guest, classicIndiv, 'join');
+  for (const key of [host, guest]) await room(key, classicIndiv, 'lobbyReady', {ready:true});
+  const startedIndiv = await room(host, classicIndiv, 'start', {gameRevision:0});
+  assert.equal(startedIndiv.engineState.classicScoring, 'individual');
+  assert.equal(startedIndiv.engineState.numPlayers, 2);
+  assert.equal(startedIndiv.engineState.stockCount, 14);
 });
 
 test('Android client sends room requests through the native transport and handles an unchanged room', async () => {

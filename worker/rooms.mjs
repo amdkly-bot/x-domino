@@ -158,38 +158,9 @@ function startMatch(room, now) {
   captureRankedPlayers(room);
   room.status = 'PLAYING';
   startRound(room, engine, now);
-  room.lastEventNote = 'بدأت المباراة! 🎲';
-}
-
-function classicVoters(room, poll) {
-  return room.seats.filter(seat => !seat.isBot && poll.voters.includes(seat.uid));
-}
-
-function beginClassicMatch(room, now) {
-  refreshHumanHeartbeats(room, now);
-  const voters = room.seats.filter(seat => !computerSeat(seat)).map(seat => seat.uid);
-  if (voters.length < 2) {
-    room.classicScoring = 'individual';
-    startMatch(room, now);
-    return;
-  }
-  room.classicVote = { id: crypto.randomUUID(), endsAt: now + 15000, voters, ballots: {} };
-}
-
-function advanceClassicVote(room, now) {
-  const poll = room.classicVote;
-  const voters = classicVoters(room, poll);
-  const votes = voters.map(seat => poll.ballots[seat.uid]);
-  if (voters.length >= 2 && now < poll.endsAt && !votes.every(Boolean)) return false;
-  const pairs = votes.filter(vote => vote === 'pairs').length;
-  const individual = votes.filter(vote => vote === 'individual').length;
-  const creatorVote = voters.some(seat => seat.uid === room.creatorUid) ? poll.ballots[room.creatorUid] : null;
-  room.classicScoring = voters.length >= 2 && (pairs > individual || (pairs === individual && creatorVote === 'pairs'))
-    ? 'pairs' : 'individual';
-  delete room.classicVote;
-  startMatch(room, now);
-  room.lastEventNote = room.classicScoring === 'pairs' ? 'بدأت عشرة زوجي 🎲' : 'بدأت عشرة فردي 🎲';
-  return true;
+  room.lastEventNote = room.variant === 'classic'
+    ? (room.classicScoring === 'individual' ? 'بدأت عشرة فردي 🎲' : 'بدأت عشرة زوجي 🎲')
+    : 'بدأت المباراة! 🎲';
 }
 
 function captureRankedPlayers(room) {
@@ -210,17 +181,12 @@ function cafeSwapSeats(room, from, to, now) {
   room.swapEvent = { from, to, at: now, id: randomHex(8) };
 }
 function advanceIfReady(room, now) {
-  if (room.classicVote) return advanceClassicVote(room, now);
   if (room.engine?.turnState !== 'ROUND_OVER') return false;
   const humans = room.seats.filter(seat => !computerSeat(seat));
   const ready = humans.length && humans.every(seat => room.readyUids.includes(seat.uid));
   if (room.engine.matchOver && room.roundReadyAt > now) return false;
   if (!ready && (room.engine.matchOver || !room.roundReadyAt || now < room.roundReadyAt)) return false;
 
-  if (room.engine.matchOver && room.variant === 'classic') {
-    beginClassicMatch(room, now);
-    return true;
-  }
   const engine = restoreEngine(room);
   if (engine.matchOver) {
     if (room.cafeRematch) {
@@ -361,7 +327,6 @@ function publicRoom(room, uid, revision, spectator = false, now = Date.now()) {
   } = room;
   const mySeat = spectator ? 0 : seats.findIndex(seat => seat.uid === uid);
   const roundOver = engine?.turnState === 'ROUND_OVER';
-  const voters = classicVote ? classicVoters(room, classicVote) : [];
   const view = engine ? {
     ...(engine.variant ? { variant: engine.variant, stockCount: engine.stockCount } : {}),
     ...(engine.classicScoring ? { classicScoring: engine.classicScoring } : {}),
@@ -395,11 +360,6 @@ function publicRoom(room, uid, revision, spectator = false, now = Date.now()) {
   } : null;
   return {
     ...data,
-    classicVote: classicVote && !spectator ? {
-      id: classicVote.id, endsAt: classicVote.endsAt, total: voters.length,
-      voted: voters.filter(seat => classicVote.ballots[seat.uid]).length,
-      canVote: voters.some(seat => seat.uid === uid), choice: classicVote.ballots[uid] ?? null
-    } : null,
     turnSeconds: matchTurnSeconds(room.turnSeconds),
     ...lobbyPolicy(room, uid, now),
     spectator,
@@ -487,9 +447,11 @@ async function createRoom(request, env, body, identity) {
       retryAfter
     }, 429, { 'Retry-After': String(retryAfter) });
   }
-  const numPlayers = 4;
-  const targetLimit = dominoVariant(body.variant) === 'fives' ? fivesMatchLimit : resolveMatchSetting(body.targetLimit, matchLimits, 101);
-  const turnSeconds = resolveRoomTurnSeconds(body.turnSeconds, body.variant);
+  const variant = dominoVariant(body.variant);
+  const classicScoring = variant === 'classic' ? normalizeClassicScoring(body.classicScoring) : null;
+  const numPlayers = classicScoring === 'individual' ? 2 : 4;
+  const targetLimit = variant === 'fives' ? fivesMatchLimit : resolveMatchSetting(body.targetLimit, matchLimits, 101);
+  const turnSeconds = resolveRoomTurnSeconds(body.turnSeconds, variant);
   const host = { ...player(body, identity), lastSeenAt: now };
   for (let attempt = 0; attempt < 3; attempt++) {
     const roomCode = Array.from(crypto.getRandomValues(new Uint8Array(8)), byte => alphabet[byte & 31]).join('');
@@ -498,10 +460,11 @@ async function createRoom(request, env, body, identity) {
       hostUid: uid,
       creatorUid: uid,
       numPlayers,
-      variant: dominoVariant(body.variant),
+      variant,
+      ...(classicScoring ? { classicScoring } : {}),
       targetLimit,
       turnSeconds,
-      ...(solo && dominoVariant(body.variant) !== 'x' ? { botDifficulty: normalizeBotDifficulty(body.botDifficulty) } : {}),
+      ...(solo && variant !== 'x' ? { botDifficulty: normalizeBotDifficulty(body.botDifficulty) } : {}),
       status: 'LOBBY',
       visibility: body.action === 'createPublic' ? 'public' : 'private',
       admission: body.action !== 'createPublic' && body.admission === 'approval' ? 'approval' : 'open',
@@ -527,6 +490,7 @@ async function createRoom(request, env, body, identity) {
 
 async function quickJoinRoom(db, body, identity) {
   const variant = dominoVariant(body.variant);
+  const classicScoring = variant === 'classic' ? normalizeClassicScoring(body.classicScoring) : null;
   const targetLimit = variant === 'fives' ? fivesMatchLimit
     : body.targetLimit === 'all' ? null : resolveMatchSetting(body.targetLimit, matchLimits, 101);
   const turnSeconds = body.turnSeconds === 'all' && variant !== 'fives' ? null : resolveRoomTurnSeconds(body.turnSeconds, variant);
@@ -539,13 +503,13 @@ async function quickJoinRoom(db, body, identity) {
   const options = rows.results.flatMap(row => {
     const room = JSON.parse(row.payload);
     if (effectiveRoomExpiry(room, row.expires_at) <= now || dominoVariant(room.variant) !== variant) return [];
+    if (variant === 'classic' && normalizeClassicScoring(room.classicScoring) !== classicScoring) return [];
     if (variant === 'fives' && room.targetLimit !== fivesMatchLimit) return [];
     if (Object.hasOwn(room.forfeitedSeats ?? {}, identity.uid)) return [];
     const mine = room.seats.some(seat => seat.uid === identity.uid);
     const live = room.seats.some(seat => !seat.isBot && !seat.away && now - seat.lastSeenAt < disconnectMs);
     if (!live || room.admission !== 'open' || room.solo ||
         (!mine && (room.engine?.matchOver || !room.seats.some(seat => seat.isBot)))) return [];
-    if (!mine && room.classicVote) return [];
     const limitDistance = targetLimit === null || room.targetLimit === targetLimit ? 0 : 30;
     const turnDistance = turnSeconds === null ? 0 : Math.abs(room.turnSeconds - turnSeconds);
     return [{ row, room, mine, distance: limitDistance + turnDistance }];
@@ -571,7 +535,6 @@ function checkEligibleForMatch(room, uid) {
 
 function checkRoomCanJoin(room) {
   check(!room.solo, 403, 'دي مباراة فردية.');
-  check(!room.classicVote, 409, 'استنى التصويت يخلص وبعدين انضم.');
   const canUpgradeLobby = room.status === 'LOBBY' && room.numPlayers === 3;
   check(canUpgradeLobby || room.seats.some(member => member.isBot), 409, 'الغرفة اكتمل عددها.');
 }
@@ -597,16 +560,6 @@ function applyAction(room, body, identity, now) {
   }
   check(seat >= 0, 403, 'انضم للغرفة الأول.');
   if (!room.seats[seat].away && body.action !== 'leave') room.seats[seat].lastSeenAt = now;
-  if (body.action === 'classicVote') {
-    const poll = room.classicVote;
-    check(poll && body.voteId === poll.id && now < poll.endsAt && poll.voters.includes(uid) && !room.seats[seat].isBot,
-      409, 'التصويت ده انتهى أو مش متاح ليك.');
-    check(['individual', 'pairs'].includes(body.choice), 400, 'اختيار التصويت مش صالح.');
-    check(!poll.ballots[uid], 409, 'صوتك اتسجل بالفعل.');
-    poll.ballots[uid] = body.choice;
-    resumeSeat(room, uid, now);
-    return;
-  }
   if (body.action === 'cancelJoin') return;
   if (body.action === 'resume') {
     resumeSeat(room,uid,now);
@@ -635,7 +588,7 @@ function applyAction(room, body, identity, now) {
     return;
   }
   if (body.action === 'lobbySeat') {
-    check(room.status === 'LOBBY' && !room.solo && !room.classicVote, 409, 'اختيار الكرسي مش متاح دلوقتي.');
+    check(room.status === 'LOBBY' && !room.solo, 409, 'اختيار الكرسي مش متاح دلوقتي.');
     const target = body.seat;
     check(Number.isInteger(target) && target >= 0 && target < room.seats.length, 400, 'المقعد غير متاح.');
     if (target === seat) return;
@@ -722,11 +675,10 @@ function applyAction(room, body, identity, now) {
 
   if (body.action === 'start') {
     check(body.gameRevision === room.gameRevision, 409, 'اللعبة اتحدّثت. جرّب دورك مرة تانية.');
-    check(room.hostUid === uid && room.status === 'LOBBY' && !room.classicVote, 409, 'صاحب الغرفة هو اللي بيبدأ المباراة.');
+    check(room.hostUid === uid && room.status === 'LOBBY', 409, 'صاحب الغرفة هو اللي بيبدأ المباراة.');
     check(room.seats.filter(member => !computerSeat(member)).every(member => member.lobbyReady),
       409, 'استنى كل اللاعبين يضغطوا جاهز.');
-    if (room.variant === 'classic') beginClassicMatch(room, now);
-    else startMatch(room, now);
+    startMatch(room, now);
     return;
   }
 

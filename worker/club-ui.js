@@ -947,7 +947,7 @@
           return document.getElementById(onlineState.watchKey ? 'spectator-seat-' + seat : 'local-seat-badge');
         }
         const rel = (seat - mine + engine.numPlayers) % engine.numPlayers;
-        const position = rel === 1 ? 'right' : rel === 2 && engine.numPlayers === 4 ? 'top' : 'left';
+        const position = engine.numPlayers === 2 ? 'top' : rel === 1 ? 'right' : rel === 2 && engine.numPlayers === 4 ? 'top' : 'left';
         return document.getElementById('seat-' + position);
       }
 

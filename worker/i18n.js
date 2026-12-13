@@ -120,6 +120,8 @@
         dominoVariant_x: { ar: 'إكس دومينو', en: 'X Domino' },
         dominoVariant_classic: { ar: 'الدومينو العادية', en: 'Classic Dominoes' },
         dominoVariant_fives: { ar: 'الدومينو الأمريكاني', en: 'American Dominoes · All Fives' },
+        classicMode_pairs: { ar: 'زوجي · 4 لاعبين', en: 'Pairs · 4 Players' },
+        classicMode_individual: { ar: 'فردي · لاعبين', en: '1v1 · 2 Players' },
         changeDominoGame: { ar: 'اختيار اللعبة', en: 'Choose game' },
         btnOnline: { ar: 'اللعب أونلاين', en: 'Play Online' },
         btnOffline: { ar: 'لعب بدون نت', en: 'Offline Play' },
@@ -396,7 +398,10 @@
           const room = onlineState.roomData;
           if (room.status === 'LOBBY') renderLobby(room);
           else renderHostJoinRequests(room, document.getElementById('game-join-requests'));
-          if (room.classicVote) renderClassicVote(room.classicVote);
+        }
+        const selectedLabel = document.getElementById('selected-domino-variant');
+        if (selectedLabel && typeof selectedVariant !== 'undefined' && selectedVariant) {
+          selectedLabel.textContent = dominoVariantName(selectedVariant, typeof selectedClassicScoring !== 'undefined' ? selectedClassicScoring : null);
         }
         if (typeof initAvatarPicker === 'function') initAvatarPicker();
         if (typeof refreshAppearanceLabels === 'function') refreshAppearanceLabels();

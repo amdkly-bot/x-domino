@@ -672,6 +672,10 @@
             <button class="club-button club-outline" type="button" onclick="UI.selectDominoVariant('classic')" data-i18n="dominoVariant_classic">الدومينو العادية</button>
             <button class="club-button club-outline" type="button" onclick="UI.selectDominoVariant('fives')" data-i18n="dominoVariant_fives">الدومينو الأمريكاني</button>
           </div>
+          <div class="club-actions" id="club-classic-modes" aria-label="نوع الدومينو العادية" hidden>
+            <button class="club-button club-primary" type="button" onclick="UI.selectClassicMode('pairs')" data-i18n="classicMode_pairs">زوجي · 4 لاعبين</button>
+            <button class="club-button club-outline" type="button" onclick="UI.selectClassicMode('individual')" data-i18n="classicMode_individual">فردي · لاعبين</button>
+          </div>
           <p id="selected-domino-variant" hidden></p>
           <button class="secondary-action" id="club-variant-back" type="button" onclick="UI.selectDominoVariant(null)" data-i18n="changeDominoGame" hidden>اختيار اللعبة</button>
           <div class="club-actions" id="club-entry-actions" hidden>
@@ -1075,17 +1079,6 @@
   </div>
 
   <!-- ==================== ONLINE CAFE CHAT DRAWER ==================== -->
-  <dialog id="classic-vote" aria-labelledby="classic-vote-title" class="m-auto w-[min(92vw,390px)] max-h-[90dvh] overflow-auto rounded-2xl border border-amber-500 bg-stone-900 p-4 text-amber-100 shadow-xl backdrop:bg-black/75" oncancel="event.preventDefault()">
-    <h2 id="classic-vote-title" class="font-black text-amber-300"></h2>
-    <p id="classic-vote-status" class="my-2 text-sm"></p>
-    <div class="flex flex-wrap gap-2">
-      <button id="classic-vote-individual" class="primary-action" type="button" onclick="UI.voteClassic('individual')"></button>
-      <button id="classic-vote-pairs" class="secondary-action" type="button" onclick="UI.voteClassic('pairs')"></button>
-    </div>
-    <p id="classic-vote-rules" class="mt-2 text-xs text-amber-200"></p>
-    <p id="classic-vote-feedback" role="status" class="my-2 text-sm"></p>
-    <button id="classic-vote-leave" type="button" class="rounded-lg bg-rose-900 px-3 py-1 text-sm" onclick="UI.leaveOnlineRoom()"></button>
-  </dialog>
   <div id="chat-drawer" class="hidden fixed bottom-24 left-3 z-[48] w-72 sm:w-80 bg-stone-950/95 border-2 border-sky-500/70 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
     <div class="px-3 py-2 bg-sky-950/90 border-b border-sky-800/60 flex items-center justify-between">
       <span class="text-xs font-black text-sky-200" data-i18n="chatTitle">💬 كلام القعدة</span>
@@ -1338,9 +1331,9 @@
      */
     class XDominoEngine {
       constructor(config = {}) {
-        this.numPlayers = config.numPlayers === 3 ? 3 : 4;
+        this.numPlayers = config.numPlayers === 2 ? 2 : config.numPlayers === 3 ? 3 : 4;
         this.targetLimit = config.targetLimit === 151 ? 151 : 101;
-        this.playerNames = config.playerNames || ['المعلم', 'أبو حميد', 'الأسطى', 'عم سعيد'];
+        this.playerNames = (config.playerNames || ['المعلم', 'أبو حميد', 'الأسطى', 'عم سعيد']).slice(0, this.numPlayers);
         this.resetMatch();
       }
 
@@ -2882,7 +2875,6 @@
 
       function resetOnlineRoom() {
         chatActionStatus('');
-        renderClassicVote(null);
         clearInterval(resultTicker);
         localResultDeadline=0;
         clearTimeout(pollTimer);
@@ -2950,10 +2942,6 @@
         onlineState.isHost = !data.spectator && data.seats[data.mySeat]?.uid === data.hostUid;
         onlineState.roomData = data;
         onlineState.resultClockOffset = data.serverNow-Date.now();
-        if (previous?.classicVote?.id !== data.classicVote?.id) {
-          document.getElementById('classic-vote-feedback').textContent = '';
-        }
-        renderClassicVote(data.classicVote);
         if (!data.spectator && (previous?.mySeat !== data.mySeat || !previous)) {
           localStorage.setItem(lastSeatStorage, JSON.stringify({
             roomId: data.roomCode, seatIndex: data.mySeat, playerId: data.seats[data.mySeat]?.uid
@@ -3137,6 +3125,7 @@
             name,
             charId: config.selectedCharId,
             variant: selectedVariant || 'x',
+            ...(selectedVariant === 'classic' ? { classicScoring: normalizeClassicScoring(selectedClassicScoring) } : {}),
             targetLimit: config.targetLimit,
             turnSeconds: configuredTurnSeconds(selectedVariant),
             ...(solo ? { botDifficulty: document.getElementById('bot-difficulty').value } : {}),
@@ -3728,6 +3717,10 @@
               { relIdx: 1, el: rightEl, orient: 'vertical' },
               { relIdx: 2, el: topEl, orient: 'horizontal' },
               { relIdx: 3, el: leftEl, orient: 'vertical' }
+            ]
+          : n === 2
+          ? [
+              { relIdx: 1, el: topEl, orient: 'horizontal' }
             ]
           : [
               { relIdx: 1, el: rightEl, orient: 'vertical' },
@@ -4674,45 +4667,9 @@
         return engine.usesPartners ? `<span class="text-sky-200">${tr('ف', 'T')}${seat % 2 + 1} · </span>` : '';
       }
 
-      let classicVoteClock;
-      function renderClassicVote(vote) {
-        clearInterval(classicVoteClock);
-        const dialog = document.getElementById('classic-vote');
-        if (!vote) {
-          if (dialog.open) dialog.close();
-          return;
-        }
-        const status = document.getElementById('classic-vote-status');
-        const buttons = ['individual', 'pairs'].map(choice => document.getElementById('classic-vote-' + choice));
-        document.getElementById('classic-vote-title').textContent = tr('نحسب العشرة إزاي؟', 'Choose match scoring');
-        document.getElementById('classic-vote-rules').textContent = tr('في الزوجي كل اتنين قدام بعض فريق. لو الأصوات اتعادلت، صوت منشئ الغرفة يرجّح الاختيار.', 'In pairs, opposite seats form a team. The room creator breaks a tied vote.');
-        document.getElementById('classic-vote-leave').textContent = tr('خروج', 'Leave');
-        buttons[0].textContent = tr('فردي · كل واحد لوحده', 'Individual · play alone');
-        buttons[1].textContent = tr('زوجي · كل اتنين فريق', 'Pairs · play as teams');
-        buttons.forEach(button => button.setAttribute('aria-pressed', String(button.id === 'classic-vote-' + vote.choice)));
-        const update = () => {
-          const seconds = Math.max(0, Math.ceil((vote.endsAt - Date.now() - onlineState.resultClockOffset) / 1000));
-          status.textContent = tr(`${vote.voted}/${vote.total} صوّتوا · ${seconds} ث`, `${vote.voted}/${vote.total} voted · ${seconds}s`);
-          buttons.forEach(button => { button.disabled = !seconds || !vote.canVote || Boolean(vote.choice); });
-        };
-        update();
-        classicVoteClock = setInterval(update, 250);
-        if (!dialog.open) dialog.showModal();
-      }
-
-      async function voteClassic(choice) {
-        const vote = onlineState.roomData?.classicVote;
-        if (!vote?.canVote || vote.choice || onlineBusy) return;
-        const feedback = document.getElementById('classic-vote-feedback');
-        feedback.textContent = '';
-        if (!await onlineAction('classicVote', { voteId: vote.id, choice }) && onlineState.roomData?.classicVote?.id === vote.id) {
-          feedback.textContent = tr('تعذّر تسجيل الصوت. جرّب تاني لو لسه فيه وقت.', 'Could not record your vote. Try again if there’s time.');
-        }
-      }
-
       function renderLobby(data) {
         document.getElementById('lobby-room-code').textContent = data.roomCode;
-        document.getElementById('lobby-room-type').textContent = dominoVariantName(dominoVariant(data.variant)) + ' · ' + (data.visibility === 'public' ? tr('طاولة عامة', 'Public table') : tr('غرفة أصحاب', 'Private room'));
+        document.getElementById('lobby-room-type').textContent = dominoVariantName(dominoVariant(data.variant), data.classicScoring) + ' · ' + (data.visibility === 'public' ? tr('طاولة عامة', 'Public table') : tr('غرفة أصحاب', 'Private room'));
         const humanCount = data.seats.filter(s => !s.isBot).length;
         document.getElementById('lobby-seats-count').textContent = tr(`${humanCount}/${data.numPlayers} لاعبين`, `${humanCount}/${data.numPlayers} players`);
         document.getElementById('lobby-settings-badge').textContent = tr(`${data.numPlayers} لاعبين · الحد ${data.targetLimit} · ${matchTurnSeconds(data.turnSeconds)} ث للدور`, `${data.numPlayers} players · Limit ${data.targetLimit} · ${matchTurnSeconds(data.turnSeconds)}s per turn`);
@@ -4721,7 +4678,7 @@
         listEl.innerHTML = data.seats.map((seat, idx) => {
           const char = CHARACTERS.find(c => c.id === seat.charId) || CHARACTERS[idx % CHARACTERS.length];
           const isMe = !data.spectator && idx === onlineState.mySeat;
-          const position = ['bottom', 'right', 'top', 'left'][idx];
+          const position = data.seats.length === 2 ? ['bottom', 'top'][idx] : ['bottom', 'right', 'top', 'left'][idx];
           if (seat.isBot && !data.spectator) {
             return `
               <button type="button" class="club-lobby-seat club-lobby-seat-open" data-position="${position}" data-seat="${idx}" onclick="UI.chooseLobbySeat(${idx})" aria-label="${tr('انقل مكانك لهذا المقعد الفاضي', 'Move to this open seat')}">
@@ -4938,13 +4895,17 @@
         config.playerName = nameInput || 'المعلم';
 
         const chosen = CHARACTERS.find(c => c.id === config.selectedCharId) || CHARACTERS[0];
-        const others = CHARACTERS.filter(c => cafePortraits[c.id] && c.id !== chosen.id).slice(0,3);
+        const classicScoring = selectedVariant === 'classic' ? normalizeClassicScoring(selectedClassicScoring) : null;
+        const seatCount = classicScoring === 'individual' ? 2 : 4;
+        const others = CHARACTERS.filter(c => cafePortraits[c.id] && c.id !== chosen.id).slice(0, seatCount - 1);
         seatCharacters = [chosen, ...others];
         localTurnSeconds = resolveRoomTurnSeconds(configuredTurnSeconds(selectedVariant), selectedVariant);
 
         const names = [config.playerName, ...others.map(c => c.name)];
         engine = createDominoEngine({
           variant: selectedVariant || 'x',
+          ...(classicScoring ? { classicScoring } : {}),
+          numPlayers: seatCount,
           targetLimit: resolveMatchSetting(config.targetLimit, matchLimits, 101),
           playerNames: names,
           botDifficulty: document.getElementById('bot-difficulty').value
@@ -5135,7 +5096,7 @@
         createOnlineRoom,
         joinOnlineRoom,
         hostStartOnlineMatch,
-        voteClassic,
+        selectClassicMode,
         leaveOnlineRoom,
         openHotspot: () => window.AndroidGame?.startHotspot ? window.AndroidGame.startHotspot() : roomStatus('افتح وضع هوتسبوت من تطبيق أندرويد عشان تستضيف. للدخول اطلب رابط الغرفة من صاحب الهوتسبوت.'),
         exitTable() {
