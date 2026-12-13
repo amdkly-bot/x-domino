@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import worker from '../dist/server/index.js';
@@ -221,4 +222,27 @@ test('entry point revalidates and versioned assets are immutable and stay out of
   const partial = await worker.fetch(new Request(origin + video, { headers: { Range: 'bytes=0-31' } }), env);
   assert.equal(partial.status, 206);
   assert.equal((await partial.arrayBuffer()).byteLength, 32);
+});
+
+
+test('room sync sends one current snapshot when a partial delta would require another network trip', async () => {
+  const room = {roomCode:'TESTROOM',gameRevision:3,syncFrames:[
+    {revision:2,baseTurnVersion:1,turnVersion:2,views:{peer:[[['gameRevision'],2]]}},
+    {revision:3,baseTurnVersion:2,turnVersion:3,views:{peer:[[['chat'], 'x'.repeat(2200)]]}}
+  ]};
+  const context = vm.createContext({Response,TextEncoder,
+    publicRoom:(_,uid,revision)=>({uid,revision,engineState:{currentTurn:1}}),
+    json:Response.json.bind(Response)});
+  vm.runInContext(readFileSync(new URL('../worker/room-sync.mjs',import.meta.url),'utf8'),context);
+  const reply = since => context.syncRoomResponse(room,'peer',3,new URLSearchParams(since),Date.now());
+  const current = await reply('since=1&turnVersion=1').json();
+  assert.equal(current.revision,3);
+  assert.equal(current.uid,'peer');
+
+  room.syncFrames[1].views.peer = [[['gameRevision'],3]];
+  const delta = await reply('since=1&turnVersion=1').json();
+  assert.equal(delta.revision,3);
+  assert.equal(delta.baseRevision,1);
+  assert.equal(delta.more,false);
+  assert.equal(delta.changes.length,2);
 });

@@ -914,7 +914,8 @@
         else showReaction(kind, key, reactionCaption(kind, key, item.caption), account?.nickname || localStorage.getItem('cafe-guest-name') || tr('أنت', 'You'));
       }
 
-      const moveDuration = event => event.type === "GIVE" ? 300 : 160;
+      const giftFlightDuration = 150;
+      const moveDuration = event => event.type === 'GIVE' ? giftFlightDuration : 80;
 
       function replayMoves(animate = true) {
         const round = onlineState.active ? onlineState.roomData?.roundKey : engine.roundNumber;
@@ -927,10 +928,15 @@
         if (animate && !document.hidden && fresh.some(e=>e.type==='BLOCKED')) SoundFX.playSkip();
         const added = fresh.filter(event => isBoardMove(event) || event.type === 'GIVE');
         movesSeen = events.length;
-        if (!animate || !added.length || document.hidden) return moveRunning ? 300 : 0;
-        moveQueue.push(...added.slice(-3));
-        if (moveQueue.length > 4) moveQueue = moveQueue.slice(-4);
-        const wait = moveQueue.reduce((ms, event) => ms + moveDuration(event), moveRunning ? 300 : 0);
+        if (!animate || !added.length || document.hidden) return moveRunning ? giftFlightDuration : 0;
+        if (onlineState.active) {
+          // All received moves are already on the board. Only animate the latest.
+          moveQueue = [added.at(-1)];
+        } else {
+          moveQueue.push(...added.slice(-3));
+          if (moveQueue.length > 4) moveQueue = moveQueue.slice(-4);
+        }
+        const wait = moveQueue.reduce((ms, event) => ms + moveDuration(event), moveRunning ? giftFlightDuration : 0);
         if (!moveRunning) playMoveQueue(moveSequence);
         return wait;
       }
@@ -1010,6 +1016,7 @@
             copy.style.width = rect.width + 'px';
             copy.style.height = rect.height + 'px';
             flight.append(copy);
+            tile.firstElementChild.classList.remove('tile-just-placed');
             tile.classList.add('board-flight-hidden');
           }
           flight.style.left = end.x + 'px';

@@ -85,7 +85,6 @@ function syncRoomResponse(room, uid, revision, params, now, spectator = false) {
     const first = frames.findIndex(frame => frame.revision === baseRevision + 1);
     const changes = [];
     const viewId = spectator ? 'watch' : uid;
-    let response;
     let version = Number(candidate);
     let nextRevision = baseRevision + 1;
     for (let index = first; index >= 0 && index < frames.length; index++) {
@@ -94,18 +93,17 @@ function syncRoomResponse(room, uid, revision, params, now, spectator = false) {
       changes.push(...views[viewId]);
       const delta = {
         ...frame, roomCode: room.roomCode, baseRevision, serverNow: now,
-        more: frame.revision < revision, changes
+        more: false, changes
       };
       const payload = JSON.stringify(delta);
       if (syncEncoder.encode(payload).length > maxDeltaBytes) break;
-      response = payload;
+      if (frame.revision === revision) {
+        return new Response(payload, {
+          headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
+        });
+      }
       nextRevision++;
       version = frame.turnVersion;
-    }
-    if (response) {
-      return new Response(response, {
-        headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
-      });
     }
   }
   return json(publicRoom(room, uid, revision, spectator, now));

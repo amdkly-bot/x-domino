@@ -232,7 +232,7 @@
     }
 
     .tile-just-placed {
-      animation: tilePopIn 0.22s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+      animation: tilePopIn 0.1s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
     }
 
     /* Steam animation for cafe drinks */
@@ -3034,11 +3034,15 @@
         const room = session.roomData;
         const waitingForPlayer = room?.timerKind === 'player' &&
           (room.spectator || room.engineState?.currentTurn !== room.mySeat);
-        const pollInterval = waitingForPlayer ? 350 : 1000;
+        const now = performance.now();
+        // Count part of the round trip toward the wait, with a floor to limit request rate.
+        const peerWait = Math.max(120, 220 - (now - (session.lastPollStartedAt ?? now)));
+        const pollInterval = waitingForPlayer ? peerWait : 1000;
         const wait = session.connectionLost ? Math.min(8000, 1100 * 2 ** Math.min(3, session.pollFailures - 1))
           : session.nextActionAt == null ? 1700
-          : Math.max(180, Math.min(pollInterval, session.nextActionAt - performance.now()));
-        pollTimer = setTimeout(() => pollRoom(session), wait + Math.random() * 90);
+          : Math.max(waitingForPlayer ? 120 : 180, Math.min(pollInterval, session.nextActionAt - now));
+        const jitter = waitingForPlayer && !session.connectionLost ? 40 : 90;
+        pollTimer = setTimeout(() => pollRoom(session), wait + Math.random() * jitter);
       }
 
       function syncState() {
@@ -3059,6 +3063,7 @@
         session.moreUpdates = false;
         const controller = new AbortController();
         session.pollAbort = controller;
+        session.lastPollStartedAt = performance.now();
         try {
           const data = await roomRequest(session.roomCode, null, null, force ? null : session.revision, {
             watchKey: session.watchKey,

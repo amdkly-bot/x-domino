@@ -156,10 +156,19 @@ test('waiting for a human opponent checks for moves promptly without acceleratin
   const session = {roomData:{status:'PLAYING', mySeat:0, timerKind:'player', engineState:{currentTurn:1}}, nextActionAt:20000};
   let delay;
   const context = vm.createContext({onlineState:session, document:{hidden:false}, navigator:{onLine:true},
-    pollTimer:null, performance:{now:()=>100}, clearTimeout(){}, setTimeout:(_,ms)=>{delay=ms;}});
+    pollTimer:null, performance:{now:()=>1000}, clearTimeout(){}, setTimeout:(_,ms)=>{delay=ms;}});
   vm.runInContext(html.slice(html.indexOf('function scheduleRoomPoll('),html.indexOf('function syncState(')),context);
   context.scheduleRoomPoll(session);
-  assert.ok(delay <= 450, 'remote turn detection delay was ' + delay);
+  assert.ok(delay <= 260, 'remote turn detection delay was ' + delay);
+  session.lastPollStartedAt = 700;
+  context.scheduleRoomPoll(session);
+  assert.ok(delay >= 120 && delay <= 160, 'slow responses should not add the full polling interval');
+  session.roomData.timerKind = 'bot';
+  session.nextActionAt = 1240;
+  context.scheduleRoomPoll(session);
+  assert.ok(delay >= 240 && delay <= 330);
+  session.roomData.timerKind = 'player';
+  session.nextActionAt = 20000;
   session.roomData.engineState.currentTurn = 0;
   context.scheduleRoomPoll(session);
   assert.ok(delay >= 900);
@@ -278,4 +287,22 @@ test('a mobile online turn handoff keeps the opponent tile visible and skips fli
   context.engine.currentTurn=0;
   context.onlineState.active=false;
   assert.equal(context.skipMobileTurnHandoffAnimation(3),false);
+});
+
+
+test('peer catch-up queues only the newest animation and uses short flight and landing timings', () => {
+  const ui = source('club-ui.js');
+  const events = Array.from({length:3}, (_, id) => ({type:'PLAY',id}));
+  const context = vm.createContext({
+    onlineState:{active:true,roomData:{roundKey:'round'}}, engine:{publicEvents:events},
+    document:{hidden:false}, isBoardMove:event=>event.type==='PLAY',
+    moveRound:'round', movesSeen:0, moveSequence:0, moveQueue:[{type:'PLAY',id:-1}],
+    moveRunning:false, playMoveQueue(){}, resetMoveDisplay(){},
+  });
+  vm.runInContext(ui.slice(ui.indexOf('const giftFlightDuration'),ui.indexOf('function seatElement(')),context);
+  assert.equal(context.replayMoves(),80);
+  assert.deepEqual(Array.from(context.moveQueue,event=>event.id),[2]);
+  assert.equal(vm.runInContext("moveDuration({type:'GIVE'})",context),150);
+  assert.match(source('table-view.css'), /animation: tileLandPop 0\.1s\b/);
+  assert.match(ui,/tile\.firstElementChild\.classList\.remove\('tile-just-placed'\);[\s\S]*?tile\.classList\.add\('board-flight-hidden'\)/);
 });

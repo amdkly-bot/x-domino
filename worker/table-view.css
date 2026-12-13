@@ -531,6 +531,10 @@ body.at-table #board-tiles-layer .domino-tile.last-played {
   animation: none;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  body.at-table #board-tiles-layer .tile-just-placed { animation: none; }
+}
+
 @keyframes tileLandPop {
   0% { transform: scale(0.9); filter: brightness(1.16); }
   58% { transform: scale(1.05); filter: brightness(1.08); }
@@ -561,7 +565,7 @@ body.at-table #board-tiles-layer .domino-tile.last-played {
     animation: none;
   }
   body.at-table #board-tiles-layer .tile-just-placed {
-    animation: tileLandPop 0.26s cubic-bezier(0.22, 1.28, 0.36, 1) both;
+    animation: tileLandPop 0.1s cubic-bezier(0.22, 1.28, 0.36, 1) both;
   }
 }
 
