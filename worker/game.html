@@ -501,9 +501,10 @@
           <button onclick="UI.adjustTileScale(0.1)" title="تكبير الكروت" class="px-2 py-1 hover:bg-stone-800 active:bg-stone-700 transition" data-i18n-title="zoomInTiles" aria-label="تكبير الكروت" data-i18n-aria="zoomInTiles">+</button>
         </div>
 
-      <div id="turn-banner" class="px-2.5 py-0.5 sm:px-3.5 sm:py-1 rounded-full bg-stone-900 border border-amber-500/50 text-[11px] sm:text-xs font-extrabold text-amber-200 shadow-inner flex items-center gap-1.5 truncate max-w-[36vw]">
-        <span id="turn-indicator-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-        <span id="turn-status-text" class="truncate" role="status"><span data-i18n="readyToStart">جاهز للبدء</span></span>
+      <div id="turn-banner" class="px-2.5 py-0.5 sm:px-3.5 sm:py-1 rounded-full bg-stone-900 border border-amber-500/50 text-xs sm:text-sm font-black text-amber-300 shadow-inner flex items-center justify-center gap-1.5">
+        <span id="hud-target-limit" class="tabular-nums tracking-wide" title="حد نهاية المباراة" data-i18n-title="limitSettingLabel">101</span>
+        <span id="turn-indicator-dot" class="hidden w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+        <span id="turn-status-text" class="hidden truncate" role="status"><span data-i18n="readyToStart">جاهز للبدء</span></span>
         <span id="timer-pill" class="hidden" aria-label="الوقت المتبقي" data-i18n-aria="timeRemaining"><span data-i18n="initialTimer">20ث</span></span>
       </div>
 
@@ -616,7 +617,7 @@
   <dialog id="table-exit-dialog" class="club-dialog" dir="rtl" aria-labelledby="table-exit-title">
     <h2 id="table-exit-title" data-i18n="exitDialogTitle">تخرج من الطاولة؟</h2>
     <div class="exit-choices">
-      <button class="secondary-action" type="button" autofocus onclick="this.closest('dialog').close()" data-i18n="continuePlayBtn">✕ أكمل اللعب</button>
+      <button class="secondary-action" type="button" autofocus onclick="this.closest('dialog').close()" data-i18n="continuePlayBtn">هتكمل</button>
       <button id="confirm-table-exit" class="table-exit" type="button" onclick="UI.confirmTableExit()" data-i18n="confirmExitBtn">✓ تأكيد الخروج</button>
     </div>
   </dialog>
@@ -933,7 +934,7 @@
         <p data-setup="quick" class="text-xs text-amber-200/80" data-i18n="quickAllHint">«الكل» بتقبل أي قيمة عند البحث عن طاولة.</p>
         <p data-setup="quick private solo settings" class="text-xs text-amber-200/80" data-i18n="startAllHint">عند بدء ماتش، «الكل» بتختار قيمة من الاختيارات تلقائيًا.</p>
 
-        <div data-setup="settings" id="table-orientation" class="rounded-2xl border border-amber-800/50 bg-stone-950/80 p-2.5">
+        <div data-setup="settings table" id="table-orientation" class="rounded-2xl border border-amber-800/50 bg-stone-950/80 p-2.5">
           <p id="table-orientation-label" class="mb-1 text-sm font-bold text-amber-300" data-i18n="orientationLabel">اتجاه اللعب</p>
           <div id="table-orientation-options" class="grid grid-cols-2 gap-1.5" role="group" aria-labelledby="table-orientation-label">
             <button type="button" data-orientation="auto" class="setting-control py-1.5 rounded-xl text-xs font-extrabold" aria-pressed="true" onclick="UI.cafeSelectOrientation(false)" data-i18n="orientationAuto">تلقائي</button>
@@ -942,7 +943,7 @@
           <p id="table-orientation-status" role="status" class="mt-1 text-xs text-amber-200/80"></p>
         </div>
 
-        <button id="menu-table-fullscreen" data-setup="settings" type="button" class="secondary-action" onclick="UI.toggleFullscreenLandscape()" data-i18n="fullscreen">ملء الشاشة</button>
+        <button id="menu-table-fullscreen" data-setup="settings table" type="button" class="secondary-action" onclick="UI.toggleFullscreenLandscape()" data-i18n="fullscreen">ملء الشاشة</button>
 
         <!-- Tile Scale Slider -->
         <div data-setup="settings" class="bg-stone-950/80 border border-amber-800/50 rounded-2xl px-3 py-2 flex items-center justify-between gap-3">
@@ -950,16 +951,16 @@
           <input id="input-tile-scale" type="range" min="0.85" max="1.5" step="0.05" value="1.15" oninput="UI.setTileScale(this.value)" class="flex-1 accent-amber-500" />
           <span id="tile-scale-label" class="text-xs font-extrabold text-amber-200 w-10 text-left">115%</span>
         </div>
-        <section data-setup="appearance settings" class="appearance-panel" aria-label="ألوان القعدة" data-i18n-aria="tableAppearance">
+        <section data-setup="appearance settings table" class="appearance-panel" aria-label="ألوان القعدة" data-i18n-aria="tableAppearance">
           <fieldset>
             <legend data-i18n="tableColorLegend">لون الطاولة</legend>
             <div id="appearance-tableColor" class="appearance-options"></div>
           </fieldset>
-          <fieldset>
+          <fieldset id="setup-tile-color-group">
             <legend data-i18n="tileColorLegend">لون الكروت</legend>
             <div id="appearance-tileColor" class="appearance-options"></div>
           </fieldset>
-          <label class="appearance-clip-toggle"><input id="appearance-clips" type="checkbox" checked> <span data-i18n="funnyClipsToggle">المقاطع الفكاهية</span></label>
+          <label id="setup-clips-toggle" class="appearance-clip-toggle"><input id="appearance-clips" type="checkbox" checked> <span data-i18n="funnyClipsToggle">المقاطع الفكاهية</span></label>
         </section>
 
         <details data-setup="private" class="rounded-2xl border border-sky-800/70 bg-stone-950/75 p-3">
@@ -986,7 +987,8 @@
         </div>
         <div data-setup="settings"><button hidden data-performance-button type="button" class="secondary-action" onclick="UI.openPerformanceReport()" data-i18n="perfBtn">قياس الأداء</button></div>
         <button data-setup="settings" class="secondary-action" onclick="UI.cafeShop()" data-i18n="shopAndCustomizeBtn">تخصيص ومتجر</button>
-        <div data-setup="settings" id="setup-host-watch" class="hidden flex flex-wrap gap-2">
+        <button id="menu-copy-room-link" data-setup="table" type="button" class="secondary-action hidden" onclick="UI.copyRoomInvite()" data-i18n="copyRoomLinkBtn">نسخ رابط الغرفة</button>
+        <div data-setup="settings table" id="setup-host-watch" class="hidden flex flex-wrap gap-2">
           <button type="button" class="secondary-action" onclick="UI.toggleSpectatorInvites()" data-watch-toggle></button>
           <button type="button" class="secondary-action hidden" onclick="UI.copySpectatorInvite()" data-watch-copy data-i18n="copyWatchLink">نسخ رابط المشاهدة</button>
         <input type="text" readonly dir="ltr" data-watch-url aria-label="رابط المشاهدة" class="hidden w-full rounded-lg border border-sky-700 bg-stone-950 px-2 py-1.5 text-sm text-sky-100" data-i18n-aria="watchLink">
@@ -1007,8 +1009,8 @@
           </section>
 
           <p id="setup-online-status" role="status" class="hidden text-sm text-sky-200 break-all"></p>
-          <button id="leave-current-room" onclick="UI.leaveOnlineRoom()" data-i18n="leaveCurrentRoom" class="hidden rounded-xl bg-rose-900 p-2 font-bold">مغادرة الغرفة الحالية</button>
-          <button id="leave-local-match" type="button" onclick="UI.leaveLocalMatch()" data-i18n="leaveLocalMatch" class="hidden rounded-xl bg-rose-900 p-2 font-bold">إنهاء الماتش والرجوع للرئيسية</button>
+          <button id="leave-current-room" type="button" onclick="UI.requestTableExitFromMenu()" data-i18n="leaveCurrentRoom" class="hidden rounded-xl bg-rose-900 p-2 font-bold">مغادرة الغرفة الحالية</button>
+          <button id="leave-local-match" type="button" onclick="UI.requestTableExitFromMenu()" data-i18n="leaveLocalMatch" class="hidden rounded-xl bg-rose-900 p-2 font-bold">إنهاء الماتش والرجوع للرئيسية</button>
           <!-- Join Existing Room Box -->
           <div data-setup="private join" class="bg-stone-950/90 border border-sky-700/50 rounded-2xl p-2.5 flex items-center gap-2">
             <input id="input-join-code" type="text" maxlength="8" aria-label="كود الغرفة" placeholder="ادخل كود الغرفة للانضمام..." data-i18n-placeholder="joinCodePlaceholder" class="min-w-0 flex-1 bg-stone-900 border border-stone-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-black text-sky-200 uppercase tracking-widest focus:outline-none focus:border-sky-400" data-i18n-aria="roomCode">
@@ -1048,7 +1050,7 @@
       <div class="mb-4">
         <div class="flex items-center justify-between text-xs font-bold text-amber-300 mb-2">
           <span><span data-i18n="tablePlayers">اللاعبون على الترابيزة (</span><span id="lobby-seats-count">1/4</span>)</span>
-          <span id="lobby-settings-badge" class="text-stone-400"><span data-i18n="initialPlayers">4 لاعبين • الحد 101</span></span>
+          <span id="lobby-settings-badge" class="text-lg sm:text-xl font-black text-amber-300 tracking-wide">101</span>
         </div>
         <div class="club-lobby-table"><div class="club-lobby-mark" aria-hidden="true">X</div><div id="lobby-seats-list" class="club-lobby-seats">
           <!-- Populated dynamically -->
@@ -1056,7 +1058,7 @@
       </div>
 
       <div id="lobby-privacy-note" class="mb-3 text-sm text-sky-200"></div>
-      <div id="lobby-ready-controls" class="mb-3 flex flex-wrap items-center gap-2">
+      <div id="lobby-ready-controls" class="hidden mb-3 flex flex-wrap items-center gap-2">
         <button id="lobby-ready-btn" type="button" class="primary-action" onclick="UI.toggleLobbyReady()" data-i18n="readyBtn">جاهز</button>
         <span id="lobby-ready-status" class="text-sm text-amber-200" role="status"></span>
       </div>
@@ -4218,6 +4220,8 @@
 
       function updateStatusHeader() {
         if (!engine) return;
+        const limitEl = document.getElementById('hud-target-limit');
+        if (limitEl && engine?.targetLimit) limitEl.textContent = String(engine.targetLimit);
         const statusText = document.getElementById('turn-status-text');
         const myTurn = isHumanActingTurn();
         document.getElementById('turn-banner').classList.toggle('local-turn-banner', myTurn);
@@ -4672,7 +4676,7 @@
         document.getElementById('lobby-room-type').textContent = dominoVariantName(dominoVariant(data.variant), data.classicScoring) + ' · ' + (data.visibility === 'public' ? tr('طاولة عامة', 'Public table') : tr('غرفة أصحاب', 'Private room'));
         const humanCount = data.seats.filter(s => !s.isBot).length;
         document.getElementById('lobby-seats-count').textContent = tr(`${humanCount}/${data.numPlayers} لاعبين`, `${humanCount}/${data.numPlayers} players`);
-        document.getElementById('lobby-settings-badge').textContent = tr(`${data.numPlayers} لاعبين · الحد ${data.targetLimit} · ${matchTurnSeconds(data.turnSeconds)} ث للدور`, `${data.numPlayers} players · Limit ${data.targetLimit} · ${matchTurnSeconds(data.turnSeconds)}s per turn`);
+        document.getElementById('lobby-settings-badge').textContent = String(data.targetLimit);
 
         const listEl = document.getElementById('lobby-seats-list');
         listEl.innerHTML = data.seats.map((seat, idx) => {
@@ -4689,10 +4693,10 @@
             `;
           }
           return `
-            <div class="club-lobby-seat" data-position="${position}" data-seat="${idx}" data-mine="${isMe}" data-ready="${Boolean(seat.lobbyReady)}">
+            <div class="club-lobby-seat" data-position="${position}" data-seat="${idx}" data-mine="${isMe}" data-ready="${!seat.isBot && !seat.away}">
               ${seat.isBot ? '<span class="club-empty-seat" aria-hidden="true">+</span>' : renderAvatarSVG(char, 34, 'happy')}
               <strong class="max-w-full truncate">${seat.isBot ? tr('مقعد فاضي', 'Open seat') : playerDisplay(idx, seat.name)} ${isMe ? tr('(أنت)', '(You)') : ''}</strong>
-              <small>${seat.isBot ? tr('ممكن يكمله بوت', 'Bot can fill this seat') : seat.away ? tr('غايب', 'Away') : seat.lobbyReady ? tr('جاهز ✓', 'Ready ✓') : tr('بيستعد', 'Getting ready')}</small>
+              <small>${seat.isBot ? tr('ممكن يكمله بوت', 'Bot can fill this seat') : seat.away ? tr('غايب', 'Away') : tr('جاهز ✓', 'Ready ✓')}</small>
             </div>
           `;
         }).join('');
@@ -4762,7 +4766,7 @@
         const list = document.getElementById('chat-messages-list');
         if (!list) return;
         list.innerHTML = messages.filter(m => !mutedPlayers.has(m.senderUid)).map(m => `
-          <div class="bg-stone-900/90 border border-stone-800 rounded-xl px-2.5 py-1.5">
+          <div class="bg-stone-900/90 border border-stone-800 rounded-xl px-2.5 py-1.5${m.pending ? ' opacity-70' : ''}">
             <span class="font-black text-amber-300">${escapeHTML(m.sender)}: </span>
             <span class="text-stone-100">${escapeHTML(m.text)}</span>
           </div>
@@ -4770,8 +4774,20 @@
         list.scrollTop = list.scrollHeight;
       }
 
-      function sendQuickChat(text) {
-        return onlineAction('chat', { message: text });
+      async function sendQuickChat(text) {
+        if (!onlineState.active || onlineState.watchKey || onlineBusy) return false;
+        const message = String(text || '').trim();
+        if (!message) return false;
+        const room = onlineState.roomData;
+        const mySeat = room?.seats?.[onlineState.mySeat];
+        const sender = mySeat?.name || account?.nickname || config.playerName || tr('أنت', 'You');
+        const optimistic = { id: 'pending-' + Date.now(), sender, text: message, senderUid: mySeat?.uid, pending: true };
+        renderChatMessages([...(room?.chat || []), optimistic]);
+        const ok = await onlineAction('chat', { message });
+        if (!ok && onlineState.active && onlineState.roomData?.chat) {
+          renderChatMessages(onlineState.roomData.chat);
+        }
+        return ok;
       }
 
       function chatActionStatus(message) {
@@ -4785,8 +4801,9 @@
         const input = document.getElementById('input-chat-msg');
         const draft = input.value;
         const val = draft.trim();
-        if (!val) return;
-        if (await sendQuickChat(val) && input.value === draft) input.value = '';
+        if (!val || onlineBusy) return;
+        input.value = '';
+        if (!await sendQuickChat(val) && !input.value) input.value = draft;
       }
 
       function renderAvatarPicker(id, selected, action) {
@@ -4922,6 +4939,7 @@
       }
 
       function openSetupModal(mode = 'settings') {
+        if (mode === 'settings' && (engine || onlineState.active)) mode = 'table';
         updateWatchControls();
         refreshFriendBadge();
         const modal = document.getElementById('setup-modal');
@@ -4931,11 +4949,17 @@
         document.getElementById('match-limit-options').classList.toggle('hidden', fives);
         document.getElementById('fives-match-limit').hidden = !fives;
         for (const panel of modal.querySelectorAll('[data-setup]')) panel.hidden = !panel.dataset.setup.split(' ').includes(mode);
+        const inTableMenu = mode === 'table';
+        document.getElementById('setup-tile-color-group').hidden = false;
+        document.getElementById('setup-clips-toggle').classList.toggle('hidden', inTableMenu);
+        document.getElementById('menu-copy-room-link').classList.toggle('hidden', !inTableMenu || !onlineState.active || Boolean(onlineState.roomData?.solo) || Boolean(onlineState.watchKey));
         if (!engine) document.getElementById('table-orientation').hidden = true;
         document.getElementById('bot-difficulty-setting').hidden = mode !== 'solo' || dominoVariant(selectedVariant) === 'x';
-        document.getElementById('club-setup-title').textContent = (typeof getSetupTitle === 'function' ? getSetupTitle(mode) : setupTitles[mode]);
+        document.getElementById('club-setup-title').textContent = inTableMenu
+          ? tr('القائمة', 'Menu')
+          : (typeof getSetupTitle === 'function' ? getSetupTitle(mode) : setupTitles[mode]);
         document.getElementById('leave-current-room').classList.toggle('hidden', !onlineState.active);
-        document.getElementById('leave-local-match').classList.toggle('hidden', mode !== 'settings' || !engine || onlineState.active);
+        document.getElementById('leave-local-match').classList.toggle('hidden', !(mode === 'settings' || inTableMenu) || !engine || onlineState.active);
         modal.classList.remove('hidden');
       }
 
@@ -5099,6 +5123,10 @@
         selectClassicMode,
         leaveOnlineRoom,
         openHotspot: () => window.AndroidGame?.startHotspot ? window.AndroidGame.startHotspot() : roomStatus('افتح وضع هوتسبوت من تطبيق أندرويد عشان تستضيف. للدخول اطلب رابط الغرفة من صاحب الهوتسبوت.'),
+        requestTableExitFromMenu() {
+          document.getElementById('setup-modal').classList.add('hidden');
+          UI.exitTable();
+        },
         exitTable() {
           if (engine?.matchOver) return onlineState.active ? leaveOnlineRoom() : leaveLocalMatch();
           const button = document.getElementById('confirm-table-exit');

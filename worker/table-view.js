@@ -362,8 +362,9 @@ function cafeInteract(seat) {
   if (onlineState.watchKey || seat===cafeIdentitySeat()) return;
   const root=cafeDialog(engine.playerNames[seat],true);
   const dialog=cafeId('cafe-dialog');
-  const rel=(seat-cafeIdentitySeat()+4)%4;
-  dialog.dataset.position=['bottom','right','top','left'][rel];
+  const n=typeof engine!=='undefined'&&engine?.numPlayers||4;
+  const rel=(seat-cafeIdentitySeat()+n)%n;
+  dialog.dataset.position=n===2?(rel===0?'bottom':'top'):['bottom','right','top','left'][rel];
   const address=cafeGroup(root,tr('إرسال إلى', 'Send to'));
   let target=seat;
   const choices=[seat,'all'].map(value=>cafeButton(value==='all'?tr('الكل', 'Everyone'):engine.playerNames[seat],()=>{
@@ -372,9 +373,11 @@ function cafeInteract(seat) {
   choices[0].setAttribute('aria-pressed','true'); address.append(...choices);
   for (const paid of [false,true]) {
     const row=cafeGroup(root,paid?tr('رميات القهوة', 'Cafe throwables'):tr('إيموجي', 'Emoji'));
+    row.classList.add('cafe-throw-grid');
     const english = { laugh:'Laugh', angry:'Angry', clap:'Clap', shock:'Surprised', wink:'Wink', tea:'Tea glass', tomato:'Tomato', rose:'Rose', tarboosh:'Tarboosh', applause:'Applause' };
     for (const [key,[glyph,label,cost]] of Object.entries(cafeThrows).filter(([,v])=>Boolean(v[2])===paid)) {
-      const button=cafeButton(tr(label, english[key])+(cost?' · '+cost+' 🪙':''),async()=>{
+      const name=tr(label, english[key]);
+      const button=cafeButton('',async()=>{
         const status=cafeId('cafe-dialog-status');
         if (Date.now()-cafeLastThrow<2500) { status.textContent=tr('استنى شوية بين الرميات.', 'Wait a moment between throws.'); return; }
         cafeLastThrow=Date.now();
@@ -387,7 +390,10 @@ function cafeInteract(seat) {
         }
         cafeId('cafe-dialog').close();
       });
-      button.prepend(cafeThrowArt(key));row.append(button);
+      button.classList.add('cafe-throw-tile');
+      button.title=name;
+      button.setAttribute('aria-label',name);
+      button.append(cafeThrowArt(key));row.append(button);
     }
   }
   if (onlineState.roomData?.seats[seat]?.registered) root.append(cafeButton(tr('حساب اللاعب', 'Player profile'),()=>{cafeId('cafe-dialog').close();openPlayer(seat);}));
@@ -397,16 +403,17 @@ function cafeAnchor(el,seat) {
   if(!node)return;
   const r=cafeRect(node),board=cafeRect(cafeId('board-tiles-layer'));
   const {clientWidth:w,clientHeight:h}=cafeId('app');
-  const rel=(seat-cafeIdentitySeat()+4)%4;
-  const side=['bottom','right','top','left'][rel];
-  const across=rel%2===0;
-  const space=across?w:(rel===1?w-board.right:board.left);
+  const n=typeof engine!=='undefined'&&engine?.numPlayers||4;
+  const rel=(seat-cafeIdentitySeat()+n)%n;
+  const side=n===2?(rel===0?'bottom':'top'):['bottom','right','top','left'][rel];
+  const across=side==='bottom'||side==='top';
+  const space=across?w:(side==='right'?w-board.right:board.left);
   el.dataset.side=side;
   el.style.maxWidth=Math.max(1,space-4)+'px';
-  el.style.maxHeight=Math.max(1,(across?(rel===0?h-board.bottom:board.top):h)-3)+'px';
+  el.style.maxHeight=Math.max(1,(across?(side==='bottom'?h-board.bottom:board.top):h)-3)+'px';
   const width=el.offsetWidth,height=el.offsetHeight;
-  const x=across?r.right+5:rel===1?board.right+2:board.left-width-2;
-  const y=across?(rel===0?Math.max(board.bottom+2,r.top):Math.min(board.top-height-2,r.top)):r.bottom+4;
+  const x=across?r.right+5:side==='right'?board.right+2:board.left-width-2;
+  const y=across?(side==='bottom'?Math.max(board.bottom+2,r.top):Math.min(board.top-height-2,r.top)):r.bottom+4;
   el.style.left=Math.max(1,Math.min(w-width-1,x))+'px';
   el.style.top=Math.max(1,Math.min(h-height-1,y))+'px';
 }

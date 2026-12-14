@@ -308,7 +308,7 @@ function claimAwaySeat(room, body, identity, now) {
     409, 'المقعد مبقاش متاح للاستلام.');
   checkEligibleForMatch(room, identity.uid);
   const member = player(body, identity);
-  room.seats[index] = { ...member, lastSeenAt: now, lobbyReady: false };
+  room.seats[index] = { ...member, lastSeenAt: now, lobbyReady: true };
   room.readyUids = (room.readyUids ?? []).filter(uid => uid !== previous.uid);
   if (room.hostUid === previous.uid) {
     room.hostUid = room.seats.find(seat => seat.uid !== member.uid && !computerSeat(seat))?.uid ?? member.uid;
@@ -452,7 +452,7 @@ async function createRoom(request, env, body, identity) {
   const numPlayers = classicScoring === 'individual' ? 2 : 4;
   const targetLimit = variant === 'fives' ? fivesMatchLimit : resolveMatchSetting(body.targetLimit, matchLimits, 101);
   const turnSeconds = resolveRoomTurnSeconds(body.turnSeconds, variant);
-  const host = { ...player(body, identity), lastSeenAt: now };
+  const host = { ...player(body, identity), lastSeenAt: now, lobbyReady: true };
   for (let attempt = 0; attempt < 3; attempt++) {
     const roomCode = Array.from(crypto.getRandomValues(new Uint8Array(8)), byte => alphabet[byte & 31]).join('');
     const room = {
@@ -676,8 +676,6 @@ function applyAction(room, body, identity, now) {
   if (body.action === 'start') {
     check(body.gameRevision === room.gameRevision, 409, 'اللعبة اتحدّثت. جرّب دورك مرة تانية.');
     check(room.hostUid === uid && room.status === 'LOBBY', 409, 'صاحب الغرفة هو اللي بيبدأ المباراة.');
-    check(room.seats.filter(member => !computerSeat(member)).every(member => member.lobbyReady),
-      409, 'استنى كل اللاعبين يضغطوا جاهز.');
     startMatch(room, now);
     return;
   }

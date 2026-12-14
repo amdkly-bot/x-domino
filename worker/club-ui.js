@@ -199,21 +199,13 @@
       }
 
       function renderLobbyControls(data) {
-        const mine = data.seats[data.mySeat];
         const active = data.seats.filter(seat => !seat.isBot && !seat.away);
-        const waiting = active.filter(seat => !seat.lobbyReady);
         const watchers = data.spectatorsEnabled ? tr(' · المشاهدة مفعّلة والكروت بتظهر بعد نهاية الجولة.', ' · Spectating is on. Hands are revealed after each round.') : '';
         document.getElementById('lobby-privacy-note').textContent = data.spectator
           ? tr('أنت متفرج. هتشوف الطاولة أثناء اللعب والكروت بعد نهاية الجولة.', 'You’re spectating. Watch the table live and see the hands after each round.')
           : (data.admission === 'approval' ? tr('الدخول بموافقة المضيف', 'Host approval required') : tr('الدخول بالرابط أو الكود', 'Join by link or code')) + watchers;
-        document.getElementById('lobby-ready-controls').classList.toggle('hidden', data.spectator);
-        document.getElementById('lobby-start-btn').disabled = !active.length || waiting.length > 0;
-        const button = document.getElementById('lobby-ready-btn');
-        button.textContent = mine?.lobbyReady ? tr('جاهز ✓ · إلغاء', 'Ready ✓ · Cancel') : tr('جاهز', 'Ready');
-        button.setAttribute('aria-pressed', String(Boolean(mine?.lobbyReady)));
-        document.getElementById('lobby-ready-status').textContent = waiting.length
-          ? tr('في الانتظار: ', 'Waiting for: ') + waiting.map(seat => seat.name).join(tr('، ', ', '))
-          : tr('كل اللاعبين جاهزين.', 'Everyone is ready.');
+        document.getElementById('lobby-ready-controls').classList.add('hidden');
+        document.getElementById('lobby-start-btn').disabled = !active.length;
         renderHostJoinRequests(data, document.getElementById('lobby-join-requests'));
         document.getElementById('lobby-invite').classList.toggle('hidden', data.spectator);
         updateWatchControls();
@@ -546,31 +538,34 @@
 
       function filterClubFriends() {
         const term = document.getElementById('club-friends-search').value.trim().toLowerCase();
-        const players = (clubFriendsData?.players || []).filter(entry => !entry.mine && entry.nickname.toLowerCase().includes(term));
+        const presenceRank = { playing: 0, online: 1, offline: 2 };
+        const players = (clubFriendsData?.players || [])
+          .filter(entry => !entry.mine && entry.nickname.toLowerCase().includes(term))
+          .sort((a, b) => (presenceRank[a.presence] ?? 2) - (presenceRank[b.presence] ?? 2));
         const labels = isEn()
-          ? { online: 'Online', playing: 'Online · Playing', offline: 'Offline' }
-          : { online: 'أونلاين', playing: 'أونلاين · بيلعب', offline: 'أوفلاين' };
+          ? { online: 'Online', playing: 'In Table', offline: 'Offline' }
+          : { online: 'أونلاين', playing: 'في طاولة', offline: 'أوفلاين' };
         const list = document.getElementById('friends-list');
         const selected = list.querySelector('details[open]')?.dataset.friend;
         const currentRoomInvite = onlineState.active && !onlineState.watchKey && !onlineState.roomData?.solo;
         list.innerHTML = players.length ? players.map(entry => {
           const avatar = CHARACTERS.find(character => character.id === entry.avatar) || CHARACTERS[0];
           const room = entry.activity;
-          const joinTitle = room?.approval
-            ? tr('اطلب الانضمام للطاولة', 'Request to join table')
-            : tr('انضم للطاولة مباشرة', 'Join table directly');
-          const joinBtn = room?.canJoin && !onlineState.active
-            ? `<button type="button" class="club-table-join-btn" title="${joinTitle}" aria-label="${joinTitle}" onclick="event.preventDefault(); event.stopPropagation(); UI.followClubFriend('${entry.uid}', 'join', this)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M9 10v4M15 10v4M12 10h.01"/></svg></button>`
-            : '';
-          return `<details class="club-friend-card rounded-xl border border-amber-800/60 bg-stone-950/75" name="club-friends" data-friend="${entry.uid}" ${entry.uid === selected ? 'open' : ''}>
+          const joinLabel = room?.approval ? tr('اطلب الانضمام', 'Request Join') : tr('انضم للطاولة', 'Join Table');
+          const quickActionBtn = room?.canJoin && !onlineState.active
+            ? `<button type="button" class="club-table-join-btn" onclick="event.preventDefault(); event.stopPropagation(); UI.followClubFriend('${entry.uid}', 'join', this)">${joinLabel}</button>`
+            : room?.canWatch && !onlineState.active
+              ? `<button type="button" class="club-table-join-btn club-table-watch-btn" onclick="event.preventDefault(); event.stopPropagation(); UI.followClubFriend('${entry.uid}', 'watch', this)">${tr('مشاهدة', 'Watch')}</button>`
+              : '';
+          return `<details class="club-friend-card rounded-xl border border-amber-800/60 bg-stone-950/75" name="club-friends" data-friend="${entry.uid}" data-presence="${entry.presence}" ${entry.uid === selected ? 'open' : ''}>
             <summary class="club-friend-summary">
             <div class="flex min-w-0 items-center gap-2">
               <span class="text-sm font-black text-amber-300">${entry.place ?? '—'}</span>${renderAvatarSVG(avatar, 32)}
               <div class="min-w-0"><p class="truncate font-bold">${escapeHTML(entry.nickname)}</p>
               <p class="text-xs text-amber-100/80"><bdi dir="ltr">lvl ${entry.level}</bdi> · ${entry.wins} ${tr('فوز', 'wins')}</p></div>
             </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              ${joinBtn}
+            <div class="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+              ${quickActionBtn}
               <span class="club-friend-status" data-presence="${entry.presence}"><span class="club-status-dot" aria-hidden="true"></span>${labels[entry.presence] || labels.offline}</span>
             </div>
             </summary>

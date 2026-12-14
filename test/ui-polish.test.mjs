@@ -93,7 +93,7 @@ test('compact table HUD keeps the clock and touch actions in the same single-row
   const header = html.match(/<header id="table-hud"[^>]*>([\s\S]*?)<\/header>/)?.[1];
   assert.ok(header);
   const status = header.slice(header.indexOf('id="turn-banner"'), header.indexOf('id="table-hud-actions"'));
-  assert.match(status, /id="turn-status-text"[\s\S]*id="timer-pill"/);
+  assert.match(status, /id="hud-target-limit"[\s\S]*id="turn-status-text"[\s\S]*id="timer-pill"/);
   const actions = header.slice(header.indexOf('id="table-hud-actions"'));
   for (const id of ['btn-menu', 'btn-mute', 'btn-reactions', 'btn-chat-toggle', 'chat-unread-count', 'btn-table-exit']) {
     assert.ok(actions.includes('id="' + id + '"'), id);
@@ -102,10 +102,12 @@ test('compact table HUD keeps the clock and touch actions in the same single-row
   const compact = table.slice(table.indexOf('@media (max-width: 700px), (max-height: 520px)'));
   assert.match(compact, /#table-hud\s*\{[^}]*grid-template-columns:\s*auto minmax\(0, 1fr\) auto/);
   assert.match(compact, /#table-hud-actions\s*\{[^}]*flex-wrap:\s*nowrap/);
-  assert.match(compact, /#table-hud-actions\s*>\s*button\s*\{[^}]*inline-size:\s*40px[^}]*block-size:\s*40px/);
+  assert.match(compact, /#table-hud-actions\s*>\s*button\s*\{[^}]*inline-size:\s*34px[^}]*block-size:\s*34px/);
+  assert.match(table, /#table-hud :is\(#turn-indicator-dot, #turn-status-text, #timer-pill\)\s*\{\s*display:\s*none !important;\s*\}/);
+  assert.match(source('club-home.css'), /\.moment-clip\s*\{[\s\S]*?width:\s*118px;[\s\S]*?\.moment-clip \.reaction-face\s*\{[\s\S]*?object-fit:\s*contain;/);
   assert.doesNotMatch(compact, /#table-hud-zoom[^{}]*\{[^}]*display:\s*none/);
   assert.match(html, /id="input-tile-scale"[^>]*oninput="UI\.setTileScale/);
-  assert.match(html, /id="menu-table-fullscreen"[^>]*data-setup="settings"[^>]*onclick="UI\.toggleFullscreenLandscape/);
+  assert.match(html, /id="menu-table-fullscreen"[^>]*data-setup="settings table"[^>]*onclick="UI\.toggleFullscreenLandscape/);
   assert.match(html, /<main id="arena" class="flex-1/);
   assert.doesNotMatch(table, /#turn-banner\s*\{[^}]*flex:\s*1 1 100%/);
 });
@@ -305,4 +307,111 @@ test('peer catch-up queues only the newest animation and uses short flight and l
   assert.equal(vm.runInContext("moveDuration({type:'GIVE'})",context),150);
   assert.match(source('table-view.css'), /animation: tileLandPop 0\.1s\b/);
   assert.match(ui,/tile\.firstElementChild\.classList\.remove\('tile-just-placed'\);[\s\S]*?tile\.classList\.add\('board-flight-hidden'\)/);
+});
+
+test('two-player table keeps the wooden board pinned to the center grid track', () => {
+  const css = source('table-view.css');
+  assert.match(css, /body\.at-table #table-row > #seat-left\s*\{\s*grid-column:\s*1;\s*\}/);
+  assert.match(css, /body\.at-table #table-row > #seat-right\s*\{\s*grid-column:\s*3;\s*\}/);
+  assert.match(css, /body\.at-table #wooden-table\s*\{[\s\S]*?grid-column:\s*2;/);
+});
+
+test('friends list sorts active tables first and shows a direct labeled Join Table button', () => {
+  const ui = source('club-ui.js');
+  const slice = ui.slice(ui.indexOf('function filterClubFriends()'), ui.indexOf('async function followClubFriend('));
+  const list = { innerHTML: '', querySelector() { return null; } };
+  const context = vm.createContext({
+    clubFriendsData: {
+      players: [
+        { uid: 'u_off', nickname: 'Offline', avatar: 'a', level: 5, wins: 4, place: 1, presence: 'offline' },
+        { uid: 'u_play', nickname: 'Playing', avatar: 'a', level: 2, wins: 1, place: 2, presence: 'playing', activity: { canJoin: true, canWatch: false, approval: false } },
+        { uid: 'u_on', nickname: 'Online', avatar: 'a', level: 3, wins: 2, place: 3, presence: 'online' }
+      ]
+    },
+    onlineState: { active: false },
+    CHARACTERS: [{ id: 'a' }],
+    document: {
+      getElementById(id) {
+        if (id === 'club-friends-search') return { value: '' };
+        if (id === 'friends-list') return list;
+        return null;
+      }
+    },
+    isEn: () => false,
+    tr: ar => ar,
+    renderAvatarSVG: () => '<svg></svg>',
+    escapeHTML: value => value,
+    friendActionButton: () => ''
+  });
+  vm.runInContext(slice + '\nfilterClubFriends();', context);
+  assert.ok(list.innerHTML.indexOf('u_play') < list.innerHTML.indexOf('u_on'));
+  assert.ok(list.innerHTML.indexOf('u_on') < list.innerHTML.indexOf('u_off'));
+  assert.match(list.innerHTML, /class="club-table-join-btn"[^>]*>انضم للطاولة<\/button>/);
+});
+
+test('speech bubble tail stays behind text in RTL and chat renders optimistically on send', async () => {
+  const css = source('table-view.css');
+  assert.match(css, /\.cafe-bubble\s*\{[\s\S]*?isolation:\s*isolate;/);
+  assert.match(css, /\.cafe-bubble::before\s*\{[\s\S]*?z-index:\s*-1;[\s\S]*?left:\s*40%;[\s\S]*?right:\s*auto;/);
+  assert.match(css, /\.cafe-bubble:is\(\[data-side="top"\], \[data-side="bottom"\]\)::before\s*\{[\s\S]*?left:\s*-5px;[\s\S]*?right:\s*auto;/);
+
+  const html = source('game.html');
+  const slice = html.slice(html.indexOf('function renderChatMessages('), html.indexOf('function renderAvatarPicker('));
+  const list = { innerHTML: '', scrollTop: 0, scrollHeight: 50 };
+  const input = { value: 'عم سعيد الحلواني' };
+  let resolveSend;
+  const context = vm.createContext({
+    onlineState: { active: true, watchKey: null, mySeat: 0, roomData: { seats: [{ uid: 'u1', name: 'علي' }], chat: [] } },
+    onlineBusy: false,
+    mutedPlayers: new Set(),
+    account: null,
+    config: { playerName: 'علي' },
+    tr: ar => ar,
+    escapeHTML: value => value,
+    document: {
+      getElementById(id) {
+        if (id === 'chat-messages-list') return list;
+        if (id === 'input-chat-msg') return input;
+        return { textContent: '', classList: { toggle() {} } };
+      }
+    },
+    onlineAction() {
+      return new Promise(resolve => { resolveSend = resolve; });
+    }
+  });
+  vm.runInContext(slice, context);
+  const pending = context.sendChatForm({ preventDefault() {} });
+  assert.equal(input.value, '');
+  assert.match(list.innerHTML, /عم سعيد الحلواني/);
+  assert.match(list.innerHTML, /opacity-70/);
+  resolveSend(true);
+  await pending;
+});
+
+test('in-game menu shows only compact table controls and routes leave through exit confirmation', () => {
+  const html = source('game.html');
+  assert.match(html, /id="table-orientation"[\s\S]*?|data-setup="settings table" id="table-orientation"/);
+  assert.match(html, /id="menu-table-fullscreen" data-setup="settings table"/);
+  assert.match(html, /data-setup="appearance settings table"/);
+  assert.match(html, /data-setup="settings table" id="setup-host-watch"/);
+  assert.match(html, /id="menu-copy-room-link" data-setup="table"[^>]*onclick="UI\.copyRoomInvite\(\)"/);
+  assert.match(html, /document\.getElementById\('setup-tile-color-group'\)\.hidden = false;/);
+  assert.match(html, /id="leave-current-room"[^>]*onclick="UI\.requestTableExitFromMenu\(\)"/);
+  assert.match(html, /if \(mode === 'settings' && \(engine \|\| onlineState\.active\)\) mode = 'table';/);
+  assert.match(source('i18n.js'), /continuePlayBtn:\s*\{\s*ar:\s*'هتكمل'/);
+});
+
+test('emoji and cafe throwables picker renders a clean 5-column icon-only grid without labels or coins', () => {
+  const js = source('table-view.js');
+  const css = source('table-view.css');
+  assert.match(js, /row\.classList\.add\('cafe-throw-grid'\)/);
+  assert.match(js, /button\.classList\.add\('cafe-throw-tile'\)/);
+  assert.doesNotMatch(js, /cost\s*\?\s*' · '\s*\+\s*cost\s*\+\s*' 🪙'/);
+  assert.match(css, /\.cafe-options\.cafe-throw-grid\s*\{[^}]*grid-template-columns:\s*repeat\(5,\s*minmax\(0,\s*1fr\)\)/);
+  assert.match(css, /button\.cafe-throw-tile\s*\{[^}]*font-size:\s*28px/);
+});
+
+test('decision bar stacks above the wooden table apron on desktop viewports', () => {
+  const css = source('table-view.css');
+  assert.match(css, /body\.at-table #decision-bar\s*\{[^}]*position:\s*relative;[^}]*z-index:\s*35;/);
 });

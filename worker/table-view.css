@@ -194,8 +194,15 @@ body.at-table #app > header button:active {
 /* ---------- 3. Arena & 2.5D Beveled Table / Overhead Spotlight Felt ---------- */
 
 .at-table #arena {
+  position: relative;
+  z-index: 1;
   min-height: 0;
   padding: 4px 6px;
+}
+
+body.at-table #decision-bar {
+  position: relative;
+  z-index: 35;
 }
 
 .at-table #arena > div[dir="ltr"] {
@@ -218,7 +225,11 @@ body.at-table #table-row {
   gap: 0;
 }
 
+body.at-table #table-row > #seat-left { grid-column: 1; }
+body.at-table #table-row > #seat-right { grid-column: 3; }
+
 body.at-table #wooden-table {
+  grid-column: 2;
   --rim-light: #e6a66b;
   --rim-dark: #71371f;
   --rim-front-top: #a45c32;
@@ -705,10 +716,10 @@ body.at-table :is(#seat-left, #seat-right) > .truncate {
 
 body.at-table #moment-clip {
   position: fixed;
-  inset: max(56px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) auto auto;
+  inset: max(92px, calc(env(safe-area-inset-top) + 88px)) clamp(54px, 14vw, 88px) auto auto;
   margin: 0;
-  width: 185px;
-  max-width: 44vw;
+  width: 118px;
+  max-width: 32vw;
   box-sizing: border-box;
   overflow: hidden;
   pointer-events: auto;
@@ -717,15 +728,16 @@ body.at-table #moment-clip {
 }
 
 #moment-clip :is(video, .reaction-face) {
-  max-height: min(26dvh, 148px);
+  max-height: min(16dvh, 92px);
 }
 
 @media (orientation: landscape) {
   body.at-table #moment-clip {
-    max-width: min(44vw, 185px);
+    inset: max(62px, calc(env(safe-area-inset-top) + 56px)) clamp(72px, 12vw, 110px) auto auto;
+    max-width: min(26vw, 124px);
   }
   #moment-clip :is(video, .reaction-face) {
-    max-height: min(20dvh, 140px);
+    max-height: min(18dvh, 84px);
   }
 }
 
@@ -789,6 +801,7 @@ body.at-table #moment-clip {
 }
 
 .cafe-bubble {
+  isolation: isolate;
   z-index: 72;
   box-sizing: border-box;
   width: max-content;
@@ -810,8 +823,10 @@ body.at-table #moment-clip {
 .cafe-bubble::before {
   content: "";
   position: absolute;
+  z-index: -1;
   top: -5px;
-  inset-inline-start: 40%;
+  left: 40%;
+  right: auto;
   width: 8px;
   height: 8px;
   transform: rotate(45deg);
@@ -822,6 +837,7 @@ body.at-table #moment-clip {
 
 .cafe-bubble:is([data-side="top"], [data-side="bottom"])::before {
   left: -5px;
+  right: auto;
   top: 9px;
   transform: rotate(-45deg);
 }
@@ -927,55 +943,64 @@ html[data-cafe-theme="navy"] .at-table #player-hand-strip::before {
 }
 
 /* Keep one HUD row in narrow portrait and short landscape viewports. */
+#table-hud :is(#turn-indicator-dot, #turn-status-text, #timer-pill) {
+  display: none !important;
+}
+
 @media (max-width: 700px), (max-height: 520px) {
   body.at-table #table-hud {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 4px;
-    padding: max(2px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right))
-      2px max(4px, env(safe-area-inset-left));
+    gap: 5px;
+    padding: max(3px, env(safe-area-inset-top)) max(5px, env(safe-area-inset-right))
+      3px max(5px, env(safe-area-inset-left));
+  }
+  #table-hud-zoom {
+    block-size: 34px;
+  }
+  #table-hud-zoom > button {
+    padding: 0 7px;
+    block-size: 100%;
+    font-size: 14px;
+  }
+  #header-zoom-label {
+    padding: 0 3px;
+    font-size: 11px;
   }
   #table-hud-actions {
     flex-wrap: nowrap;
-    gap: 2px;
+    gap: 3px;
   }
   #table-hud-actions > button {
     flex: none;
-    inline-size: 40px;
-    block-size: 40px;
+    inline-size: 34px;
+    block-size: 34px;
     padding: 0;
-    font-size: 16px;
+    font-size: 15px;
   }
   #app #table-hud :is(#btn-menu, #btn-table-exit) {
     position: relative;
     padding-inline: 0;
-    font-size: 16px;
+    font-size: 15px;
   }
   #table-hud #btn-fullscreen { display: none; }
   #table-hud .table-hud-label { display: none; }
   #table-hud .table-hud-icon { display: inline; }
   #table-hud .notification-count {
     position: absolute;
-    top: 0;
-    inset-inline-end: 0;
+    top: -2px;
+    inset-inline-end: -2px;
     margin: 0;
   }
   body.at-table #turn-banner {
     min-width: 0;
     max-width: 100%;
-    min-block-size: 24px;
-    padding: 2px 5px;
-    gap: 4px;
-    font-size: 11px;
-    line-height: 1.15;
-  }
-  #turn-status-text { flex: 1 1 auto; }
-  #turn-indicator-dot { inline-size: 5px; block-size: 5px; }
-  #table-hud #timer-pill {
-    min-inline-size: 30px;
-    padding: 1px 3px;
-    font-size: 11px;
+    block-size: 34px;
+    justify-self: center;
+    padding: 0 11px;
+    font-size: 14px;
+    line-height: 1;
   }
 }
 
@@ -1076,6 +1101,10 @@ html[data-cafe-theme="navy"] .at-table #player-hand-strip::before {
 #cafe-dialog.social-popover { box-sizing: border-box; width: min(330px, 88vw); max-height: 86dvh; overflow: auto; padding: 10px 12px; }
 #cafe-dialog.social-popover .cafe-options { gap: 4px; margin: 4px 0 7px; }
 #cafe-dialog.social-popover .cafe-options button { font-size: 12px; padding: 4px 7px; min-height: 32px; }
+#cafe-dialog.social-popover .cafe-options.cafe-throw-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; margin: 6px 0 10px; }
+#cafe-dialog.social-popover .cafe-options.cafe-throw-grid button.cafe-throw-tile { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; min-height: 48px; padding: 6px; border-radius: 13px; font-size: 28px; line-height: 1; background: rgba(44, 30, 18, 0.92); border: 1px solid rgba(203, 155, 86, 0.55); transition: transform .12s ease, border-color .12s ease, background .12s ease; }
+#cafe-dialog.social-popover .cafe-options.cafe-throw-grid button.cafe-throw-tile:is(:hover, :focus-visible) { transform: scale(1.07); border-color: #fbbf24; background: rgba(74, 48, 22, 0.95); }
+#cafe-dialog.social-popover .cafe-options.cafe-throw-grid .cafe-throw-art { width: 30px; height: 30px; }
 body #cafe-dialog.social-popover[data-position="right"] { margin-right: clamp(8px, 7vw, 90px); }
 body #cafe-dialog.social-popover[data-position="left"] { margin-left: clamp(8px, 7vw, 90px); }
 body #cafe-dialog.social-popover[data-position="top"] { margin-top: 8px; }
