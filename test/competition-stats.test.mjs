@@ -46,13 +46,26 @@ test('all three variants count toward progress while only ranked online results 
   const {history} = await call('account?history=1');
   assert.ok(history.recent.some(row=>row.variant==='x'&&row.mode==='unknown'&&row.ranked===0));
   assert.ok(history.totals.some(row=>row.variant==='fives'&&row.balaa===0));
-  const {leaderboard,challenges} = await call('lobby?variant=classic');
+  sqlite.prepare('INSERT INTO daily_skill_events(account_id,day_key,skill,ref_id) VALUES (?,?,?,?)')
+    .run('alice', '2026-12-11', 'clean_x', 'clean-match-1');
+  const {leaderboard,challenges,dailyChest,resetsAt} = await call('lobby?variant=classic');
   assert.deepEqual(leaderboard.map(row=>[row.nickname,row.levelPoints]),[['alice',8],['bob',2]]);
-  assert.deepEqual(Object.fromEntries(challenges.map(row=>[row.id,row.rawProgress])),{play_1:6,win_1:4,points_15:16,online_1:3});
+  assert.deepEqual(Object.fromEntries(challenges.map(row=>[row.id,row.rawProgress])),{
+    play_1:6, points_15:16, online_1:3, mode_fives:3, skill_clean_x:1
+  });
+  assert.equal(dailyChest.completed, true);
+  assert.equal(dailyChest.progress, 4);
+  assert.equal(dailyChest.reward, 40);
+  assert.equal(resetsAt, Date.UTC(2026,11,12));
   const {players} = await call('friends');
   assert.deepEqual(players.map(row=>[row.nickname,row.levelPoints]),[['alice',16],['bob',2]]);
   const receipts = await Promise.all([call('lobby',{action:'claimDaily',challengeId:'points_15'}),call('lobby',{action:'claimDaily',challengeId:'points_15'})]);
   assert.deepEqual(receipts.map(row=>row.wallet.coins),[25,25]);
+  const bulk = await call('lobby',{action:'claimAllDaily'});
+  // Remaining: play_1 (10) + online_1 (25) + mode_fives (20) + skill_clean_x (40) + daily_chest (40) = 135; total = 25 + 135 = 160
+  assert.equal(bulk.claimedCoins, 135);
+  assert.equal(bulk.wallet.coins, 160);
+  assert.equal(bulk.dailyChest.claimed, true);
 });
 
 test('leaderboard seasons count only ranked games inside UTC calendar periods and expose safe profiles', async t => {

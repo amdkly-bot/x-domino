@@ -36,20 +36,59 @@
       };
       const challengeCatalogText = {
         play_1: {
+          icon: '🎲',
           ar: { title: 'العب عشرة اليوم', desc: 'أكمل مباراة واحدة اليوم في أي وضع وأنت مسجّل الدخول.' },
           en: { title: 'Play 1 Match Today', desc: 'Complete 1 full match today while signed in.' }
         },
         win_1: {
+          icon: '🏆',
           ar: { title: 'اكسب عشرة اليوم', desc: 'اكسب مباراة كاملة النهاردة في إكس أو العادي أو الأمريكاني.' },
           en: { title: 'Win 1 Match Today', desc: 'Win a full match in X, Classic, or All Fives today.' }
         },
+        play_3: {
+          icon: '🔥',
+          ar: { title: 'العب ٣ عشرات النهاردة', desc: 'أكمل ٣ مباريات اليوم في أي وضع لربح مكافأة أكبر.' },
+          en: { title: 'Play 3 Matches Today', desc: 'Complete 3 full matches today in any mode.' }
+        },
         points_15: {
+          icon: '⭐',
           ar: { title: 'اجمع ١٥ نقطة مستوى', desc: 'احصد ١٥ نقطة مستوى من المباريات الأونلاين المصنّفة النهاردة.' },
           en: { title: 'Earn 15+ Level Points', desc: 'Earn 15 level points in ranked online matches today.' }
         },
         online_1: {
+          icon: '🌐',
           ar: { title: 'ماتش أونلاين مصنّف', desc: 'أكمل مباراة مصنّفة النهاردة في إكس أو العادي أو الأمريكاني.' },
           en: { title: 'Complete 1 Ranked Match', desc: 'Finish a ranked match in X, Classic, or All Fives today.' }
+        },
+        mode_classic: {
+          icon: '🎯',
+          ar: { title: 'جولة دومينو عادي', desc: 'أكمل عشرة في الدومينو العادي (زوجي أو فردي) النهاردة.' },
+          en: { title: 'Classic Domino Match', desc: 'Finish 1 Classic Dominoes match (Pairs or 1v1) today.' }
+        },
+        mode_x: {
+          icon: '⚡',
+          ar: { title: 'جولة إكس دومينو', desc: 'أكمل عشرة كاملة في إكس دومينو النهاردة.' },
+          en: { title: 'X Domino Match', desc: 'Finish 1 full X Domino match today.' }
+        },
+        mode_fives: {
+          icon: '5️⃣',
+          ar: { title: 'جولة دومينو أمريكاني', desc: 'أكمل عشرة في الدومينو الأمريكاني (All Fives) النهاردة.' },
+          en: { title: 'American Domino Match', desc: 'Finish 1 American Dominoes (All Fives) match today.' }
+        },
+        skill_x_finish: {
+          icon: '⚡',
+          ar: { title: 'قفلها إكس!', desc: 'تحدي مهارة: اقفل جولة بإكس (-٢٥ نقطة) في إكس دومينو.' },
+          en: { title: 'Finish with X!', desc: 'Skill Quest: Win a round with an X finish (-25 pts) in X Domino.' }
+        },
+        skill_block_win: {
+          icon: '🔒',
+          ar: { title: 'ملك القفلة', desc: 'تحدي مهارة: اكسب جولة بالقفلة في الدومينو العادي.' },
+          en: { title: 'Block Master', desc: 'Skill Quest: Win a blocked round in Classic Dominoes.' }
+        },
+        skill_clean_x: {
+          icon: '🧼',
+          ar: { title: 'عشرة نظيفة', desc: 'تحدي مهارة: أنهِ عشرة إكس بمجموع ٢٥ نقطة أو أقل (بدون ما تبلع).' },
+          en: { title: 'Clean Sweep', desc: 'Skill Quest: Finish an X Domino match with 25 points or fewer.' }
         }
       };
 
@@ -58,9 +97,10 @@
       let clubHistoryUser = null;
       let activeClubSection = 'home';
       let leaderboardSeason = 'all';
-      let clubLobbyState = { leaderboard: [], rooms: [], challenges: [], dayKey: '' };
+      let clubLobbyState = { leaderboard: [], rooms: [], challenges: [], dailyChest: null, dayKey: '', resetsAt: 0 };
       let clubLobbyBusy = false;
       let clubLobbyPollTimer = null;
+      let clubCountdownTimer = null;
 
       function getSetupTitle(mode) {
         return (typeof isEn === 'function' && isEn() ? setupTitlesEn[mode] : setupTitles[mode]) || setupTitles[mode] || '';
@@ -256,7 +296,9 @@
               leaderboard: Array.isArray(data.leaderboard) ? data.leaderboard : [],
               rooms: Array.isArray(data.rooms) ? data.rooms : [],
               challenges: Array.isArray(data.challenges) ? data.challenges : [],
-              dayKey: data.dayKey || ''
+              dailyChest: data.dailyChest || null,
+              dayKey: data.dayKey || '',
+              resetsAt: Number(data.resetsAt) || 0
             };
           }
         } catch {
@@ -275,7 +317,8 @@
         updateLobbyTopBalances();
         renderPresenceControls();
         const roomsCount = clubLobbyState.rooms.length;
-        const claimableCount = clubLobbyState.challenges.filter(c => c.completed && !c.claimed).length;
+        const claimableCount = clubLobbyState.challenges.filter(c => c.completed && !c.claimed).length
+          + (clubLobbyState.dailyChest?.completed && !clubLobbyState.dailyChest?.claimed ? 1 : 0);
 
         const topRooms = document.getElementById('club-top-rooms-count');
         if (topRooms) topRooms.textContent = String(roomsCount);
@@ -412,37 +455,106 @@
         }).join('');
       }
 
+      function formatResetCountdown(resetsAt) {
+        const target = resetsAt || (Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate() + 1));
+        const diff = Math.max(0, Math.floor((target - Date.now()) / 1000));
+        const h = String(Math.floor(diff / 3600)).padStart(2, '0');
+        const m = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
+        const s = String(diff % 60).padStart(2, '0');
+        return isEn() ? `Resets in ${h}:${m}:${s}` : `يتجدد بعد ${h}:${m}:${s}`;
+      }
+
+      function syncChallengesCountdown() {
+        const dayEl = document.getElementById('club-challenges-day');
+        if (!dayEl) return;
+        dayEl.textContent = formatResetCountdown(clubLobbyState.resetsAt);
+        clearInterval(clubCountdownTimer);
+        if (document.getElementById('club-hub-dialog')?.open && activeClubSection === 'challenges') {
+          clubCountdownTimer = setInterval(() => {
+            if (!document.getElementById('club-hub-dialog')?.open) { clearInterval(clubCountdownTimer); return; }
+            dayEl.textContent = formatResetCountdown(clubLobbyState.resetsAt);
+          }, 1000);
+        }
+      }
+
       function renderDailyChallengesList() {
         const list = document.getElementById('club-challenges-list');
-        const dayEl = document.getElementById('club-challenges-day');
-        if (dayEl) dayEl.textContent = clubLobbyState.dayKey || new Date().toISOString().slice(0, 10);
+        const chestBox = document.getElementById('club-challenges-chest');
+        syncChallengesCountdown();
         if (!list) return;
         const items = clubLobbyState.challenges.length
           ? clubLobbyState.challenges
           : [
-              { id: 'play_1', progress: 0, target: 1, reward: 10, completed: false, claimed: false },
-              { id: 'win_1', progress: 0, target: 1, reward: 20, completed: false, claimed: false },
-              { id: 'points_15', progress: 0, target: 15, reward: 25, completed: false, claimed: false },
-              { id: 'online_1', progress: 0, target: 1, reward: 25, completed: false, claimed: false }
+              { id: 'play_1', kind: 'daily', progress: 0, target: 1, reward: 10, completed: false, claimed: false },
+              { id: 'points_15', kind: 'daily', progress: 0, target: 15, reward: 25, completed: false, claimed: false },
+              { id: 'win_1', kind: 'daily', progress: 0, target: 1, reward: 20, completed: false, claimed: false },
+              { id: 'mode_classic', kind: 'daily', progress: 0, target: 1, reward: 20, completed: false, claimed: false },
+              { id: 'skill_x_finish', kind: 'skill', progress: 0, target: 1, reward: 35, completed: false, claimed: false }
             ];
+        const chest = clubLobbyState.dailyChest || { id: 'daily_chest', progress: 0, target: 4, reward: 40, completed: false, claimed: false };
+        const claimableItems = items.filter(c => c.completed && !c.claimed);
+        const totalClaimableCoins = claimableItems.reduce((sum, c) => sum + c.reward, 0) + (chest.completed && !chest.claimed ? chest.reward : 0);
+
+        if (chestBox) {
+          const chestPct = Math.min(100, Math.round((chest.progress / chest.target) * 100));
+          let chestAction = '';
+          if (!account) {
+            chestAction = `<span class="club-reward-pill">+${chest.reward} 🪙</span>`;
+          } else if (chest.claimed) {
+            chestAction = `<span class="club-claimed-pill">✓ ${tr('تم فتح الصندوق', 'Chest Claimed')}</span>`;
+          } else if (chest.completed) {
+            chestAction = `<button type="button" class="primary-action" onclick="UI.claimDailyChallenge('daily_chest', this)">${tr('افتح الصندوق 🎁', 'Open Chest 🎁')} (+${chest.reward} 🪙)</button>`;
+          } else {
+            chestAction = `<span class="club-reward-pill">+${chest.reward} 🪙</span>`;
+          }
+          const claimAllHTML = account && totalClaimableCoins > 0 && (claimableItems.length + (chest.completed && !chest.claimed ? 1 : 0)) >= 2
+            ? `<button type="button" class="club-claim-all-btn" onclick="UI.claimAllDailyChallenges(this)">${tr('استلام الكل دفعة واحدة', 'Claim All Rewards')} (+${totalClaimableCoins} 🪙)</button>`
+            : '';
+          chestBox.innerHTML = `
+            ${claimAllHTML}
+            <article class="club-chest-card ${chest.completed && !chest.claimed ? 'is-ready' : ''}">
+              <div class="club-challenge-head">
+                <div class="club-challenge-title-wrap">
+                  <span class="club-challenge-icon" aria-hidden="true">🎁</span>
+                  <div>
+                    <h3>${tr('صندوق القهوة اليومي', 'Daily Cafe Chest')}</h3>
+                    <p>${tr(`أكمل ${chest.target} تحديات اليوم لفتح الصندوق الإضافي.`, `Complete ${chest.target} daily quests to unlock the bonus chest.`)}</p>
+                  </div>
+                </div>
+                ${chestAction}
+              </div>
+              <div class="club-challenge-progress">
+                <div class="club-progress-track"><span style="width:${chestPct}%"></span></div>
+                <small dir="ltr">${chest.progress} / ${chest.target}</small>
+              </div>
+            </article>
+          `;
+        }
+
         list.innerHTML = items.map(item => {
-          const copy = challengeCatalogText[item.id]?.[siteLang] || challengeCatalogText.play_1.ar;
+          const meta = challengeCatalogText[item.id] || challengeCatalogText.play_1;
+          const copy = meta[siteLang] || meta.ar;
           const pct = Math.min(100, Math.round((item.progress / item.target) * 100));
+          const isSkill = item.kind === 'skill';
           let actionHTML = '';
           if (!account) {
-            actionHTML = `<button type="button" class="secondary-action" onclick="UI.closeClubDialog('club-hub-dialog'); UI.openClubAccount()">${tr('سجّل الدخول للحفظ', 'Sign in to track')}</button>`;
+            actionHTML = `<button type="button" class="secondary-action" onclick="UI.closeClubDialog('club-hub-dialog'); UI.openClubAccount()">${tr('سجّل الدخول', 'Sign in')}</button>`;
           } else if (item.claimed) {
             actionHTML = `<span class="club-claimed-pill">✓ ${tr('تم الاستلام', 'Claimed')}</span>`;
           } else if (item.completed) {
-            actionHTML = `<button type="button" class="primary-action" onclick="UI.claimDailyChallenge('${item.id}', this)">${tr('استلم المكافأة', 'Claim Reward')} (+${item.reward} 🪙)</button>`;
+            actionHTML = `<button type="button" class="primary-action" onclick="UI.claimDailyChallenge('${item.id}', this)">${tr('استلم', 'Claim')} (+${item.reward} 🪙)</button>`;
           } else {
             actionHTML = `<span class="club-reward-pill">+${item.reward} 🪙</span>`;
           }
-          return `<article class="club-challenge-card ${item.completed ? 'is-complete' : ''}">
+          return `<article class="club-challenge-card ${item.completed ? 'is-complete' : ''} ${isSkill ? 'is-skill' : ''}">
             <div class="club-challenge-head">
-              <div>
-                <h3>${escapeHTML(copy.title)}</h3>
-                <p>${escapeHTML(copy.desc)}</p>
+              <div class="club-challenge-title-wrap">
+                <span class="club-challenge-icon" aria-hidden="true">${meta.icon || '🎯'}</span>
+                <div>
+                  ${isSkill ? `<span class="club-skill-badge">${tr('⚡ تحدي المهارة', '⚡ Skill Quest')}</span>` : ''}
+                  <h3>${escapeHTML(copy.title)}</h3>
+                  <p>${escapeHTML(copy.desc)}</p>
+                </div>
               </div>
               ${actionHTML}
             </div>
@@ -472,8 +584,42 @@
           if (!res.ok) throw new Error(data.error || tr('تعذّر استلام المكافأة.', 'Could not claim reward.'));
           if (data.wallet) cafeApplyWallet(data.wallet);
           if (Array.isArray(data.challenges)) clubLobbyState.challenges = data.challenges;
+          if (data.dailyChest) clubLobbyState.dailyChest = data.dailyChest;
+          if (data.resetsAt) clubLobbyState.resetsAt = data.resetsAt;
           renderClubLobbyHub();
+          if (typeof cafeCelebrateWin === 'function') cafeCelebrateWin('victory_coins');
           if (statusEl) statusEl.textContent = tr('تمت إضافة العملات لرصيدك بنجاح! 🪙', 'Coins added to your wallet! 🪙');
+        } catch (error) {
+          if (statusEl) statusEl.textContent = error.message;
+          if (button) button.disabled = false;
+        }
+      }
+
+      async function claimAllDailyChallenges(button) {
+        if (!account) {
+          openClubAccount();
+          return;
+        }
+        const statusEl = document.getElementById('club-challenges-status');
+        if (button) button.disabled = true;
+        if (statusEl) statusEl.textContent = tr('جاري استلام جميع المكافآت…', 'Claiming all ready rewards…');
+        try {
+          const res = await fetch('/api/lobby', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'claimAllDaily' })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || tr('تعذّر استلام المكافآت.', 'Could not claim rewards.'));
+          if (data.wallet) cafeApplyWallet(data.wallet);
+          if (Array.isArray(data.challenges)) clubLobbyState.challenges = data.challenges;
+          if (data.dailyChest) clubLobbyState.dailyChest = data.dailyChest;
+          if (data.resetsAt) clubLobbyState.resetsAt = data.resetsAt;
+          renderClubLobbyHub();
+          if (typeof cafeCelebrateWin === 'function') cafeCelebrateWin('victory_coins');
+          if (statusEl) statusEl.textContent = data.claimedCoins
+            ? tr(`تم استلام +${data.claimedCoins} كوين بنجاح! 🪙`, `Claimed +${data.claimedCoins} coins! 🪙`)
+            : tr('تمت إضافة العملات لرصيدك بنجاح! 🪙', 'Coins added to your wallet! 🪙');
         } catch (error) {
           if (statusEl) statusEl.textContent = error.message;
           if (button) button.disabled = false;

@@ -1,70 +1,134 @@
-const dailyChallengeDefs = Object.freeze([
-  { id: 'play_1', metric: 'matches', target: 1, reward: 10 },
-  { id: 'win_1', metric: 'wins', target: 1, reward: 20 },
-  { id: 'points_15', metric: 'points', target: 15, reward: 25 },
-  { id: 'online_1', metric: 'onlineMatches', target: 1, reward: 25 }
+const dailyCoreChallenges = Object.freeze([
+  { id: 'play_1', metric: 'matches', target: 1, reward: 10, kind: 'daily' },
+  { id: 'points_15', metric: 'points', target: 15, reward: 25, kind: 'daily' }
 ]);
+const dailyMatchRotation = Object.freeze([
+  { id: 'win_1', metric: 'wins', target: 1, reward: 20, kind: 'daily' },
+  { id: 'play_3', metric: 'matches', target: 3, reward: 30, kind: 'daily' },
+  { id: 'online_1', metric: 'onlineMatches', target: 1, reward: 25, kind: 'daily' }
+]);
+const dailyModeRotation = Object.freeze([
+  { id: 'mode_classic', metric: 'classicMatches', target: 1, reward: 20, kind: 'daily' },
+  { id: 'mode_x', metric: 'xMatches', target: 1, reward: 20, kind: 'daily' },
+  { id: 'mode_fives', metric: 'fivesMatches', target: 1, reward: 20, kind: 'daily' }
+]);
+const dailySkillRotation = Object.freeze([
+  { id: 'skill_x_finish', metric: 'x_finish', target: 1, reward: 35, kind: 'skill' },
+  { id: 'skill_block_win', metric: 'block_win', target: 1, reward: 35, kind: 'skill' },
+  { id: 'skill_clean_x', metric: 'clean_x', target: 1, reward: 40, kind: 'skill' }
+]);
+const dailyChestDef = Object.freeze({ id: 'daily_chest', target: 4, reward: 40 });
 
 function utcDayBounds(now) {
   const date = new Date(now);
   const dayKey = date.toISOString().slice(0, 10);
   const dayStart = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
-  return { dayKey, dayStart };
+  const dayNumber = Math.floor(dayStart / 86400000);
+  return { dayKey, dayStart, resetsAt: dayStart + 86400000, dayNumber };
+}
+
+function dailyChallengesForDay(dayNumber) {
+  return [
+    ...dailyCoreChallenges,
+    dailyMatchRotation[dayNumber % dailyMatchRotation.length],
+    dailyModeRotation[dayNumber % dailyModeRotation.length],
+    dailySkillRotation[dayNumber % dailySkillRotation.length]
+  ];
 }
 
 async function queryDailyProgress(db, accountId, now) {
-  const { dayKey, dayStart } = utcDayBounds(now);
+  const { dayKey, dayStart, resetsAt, dayNumber } = utcDayBounds(now);
+  const defs = dailyChallengesForDay(dayNumber);
   if (!accountId) {
     return {
       dayKey,
-      items: dailyChallengeDefs.map(def => ({
+      resetsAt,
+      items: defs.map(def => ({
         id: def.id,
+        kind: def.kind,
         progress: 0,
         target: def.target,
         reward: def.reward,
         completed: false,
         claimed: false
-      }))
+      })),
+      chest: {
+        id: dailyChestDef.id,
+        progress: 0,
+        target: dailyChestDef.target,
+        reward: dailyChestDef.reward,
+        completed: false,
+        claimed: false
+      }
     };
   }
   const owner = 'u_' + accountId;
-  const [statsRow, claims] = await Promise.all([
+  const [statsRow, skillRows, claims] = await Promise.all([
     db.prepare(`
       SELECT COUNT(*) AS matches,
         COALESCE(SUM(r.place = 1), 0) AS wins,
         COALESCE(SUM(CASE WHEN d.mode = 'online' AND d.ranked = 1 THEN r.level_points ELSE 0 END), 0) AS points,
-        COALESCE(SUM(d.mode = 'online' AND d.ranked = 1), 0) AS onlineMatches
+        COALESCE(SUM(d.mode = 'online' AND d.ranked = 1), 0) AS onlineMatches,
+        COALESCE(SUM(r.variant = 'x'), 0) AS xMatches,
+        COALESCE(SUM(r.variant = 'classic'), 0) AS classicMatches,
+        COALESCE(SUM(r.variant = 'fives'), 0) AS fivesMatches
       FROM match_results r
       JOIN match_details d USING(account_id, match_id)
       WHERE r.account_id = ? AND r.finished_at >= ? AND r.finished_at < ?
-    `).bind(accountId, dayStart, dayStart + 86400000).first(),
+    `).bind(accountId, dayStart, resetsAt).first(),
+    db.prepare(`
+      SELECT skill, COUNT(*) AS count FROM daily_skill_events
+      WHERE account_id = ? AND day_key = ?
+      GROUP BY skill
+    `).bind(accountId, dayKey).all(),
     db.prepare(`
       SELECT receipt FROM cafe_ledger WHERE owner = ? AND receipt LIKE ?
     `).bind(owner, 'daily:' + dayKey + ':%').all()
   ]);
   const claimedSet = new Set(claims.results.map(row => row.receipt));
+  const skillCounts = Object.fromEntries(skillRows.results.map(row => [row.skill, row.count || 0]));
   const metrics = {
     matches: statsRow?.matches || 0,
     wins: statsRow?.wins || 0,
     points: statsRow?.points || 0,
-    onlineMatches: statsRow?.onlineMatches || 0
+    onlineMatches: statsRow?.onlineMatches || 0,
+    xMatches: statsRow?.xMatches || 0,
+    classicMatches: statsRow?.classicMatches || 0,
+    fivesMatches: statsRow?.fivesMatches || 0,
+    x_finish: skillCounts.x_finish || 0,
+    block_win: skillCounts.block_win || 0,
+    clean_x: skillCounts.clean_x || 0
   };
+  const items = defs.map(def => {
+    const value = metrics[def.metric] || 0;
+    const claimed = claimedSet.has('daily:' + dayKey + ':' + def.id);
+    const completed = claimed || value >= def.target;
+    return {
+      id: def.id,
+      kind: def.kind,
+      progress: claimed ? def.target : Math.min(value, def.target),
+      rawProgress: value,
+      target: def.target,
+      reward: def.reward,
+      completed,
+      claimed
+    };
+  });
+  const completedCount = items.filter(item => item.completed).length;
+  const chestClaimed = claimedSet.has('daily:' + dayKey + ':' + dailyChestDef.id);
+  const chestCompleted = chestClaimed || completedCount >= dailyChestDef.target;
   return {
     dayKey,
-    items: dailyChallengeDefs.map(def => {
-      const value = metrics[def.metric] || 0;
-      const claimed = claimedSet.has('daily:' + dayKey + ':' + def.id);
-      const completed = claimed || value >= def.target;
-      return {
-        id: def.id,
-        progress: claimed ? def.target : Math.min(value, def.target),
-        rawProgress: value,
-        target: def.target,
-        reward: def.reward,
-        completed,
-        claimed
-      };
-    })
+    resetsAt,
+    items,
+    chest: {
+      id: dailyChestDef.id,
+      progress: chestClaimed ? dailyChestDef.target : Math.min(completedCount, dailyChestDef.target),
+      target: dailyChestDef.target,
+      reward: dailyChestDef.reward,
+      completed: chestCompleted,
+      claimed: chestClaimed
+    }
   };
 }
 
@@ -182,24 +246,55 @@ async function handleLobby(request, env) {
       queryPublicRooms(db, now),
       queryDailyProgress(db, account?.id || null, now)
     ]);
-    return json({ leaderboard, season, rooms, challenges: daily.items, dayKey: daily.dayKey });
+    return json({
+      leaderboard, season, rooms,
+      challenges: daily.items,
+      dailyChest: daily.chest,
+      dayKey: daily.dayKey,
+      resetsAt: daily.resetsAt
+    });
   }
   check(request.method === 'POST', 405, 'الطلب غير صالح.');
   check(account, 401, 'سجّل دخولك الأول عشان تستلم مكافأة التحدي.');
   const body = await readBody(request);
-  check(body.action === 'claimDaily', 400, 'الطلب غير صالح.');
-  const challenge = dailyChallengeDefs.find(item => item.id === body.challengeId);
-  check(challenge, 400, 'التحدي غير معروف.');
+  check(body.action === 'claimDaily' || body.action === 'claimAllDaily', 400, 'الطلب غير صالح.');
   const daily = await queryDailyProgress(db, account.id, now);
-  const current = daily.items.find(item => item.id === challenge.id);
-  check(current?.completed, 409, 'لسه ما كملتش التحدي ده النهاردة.');
   const owner = 'u_' + account.id;
-  const receipt = 'daily:' + daily.dayKey + ':' + challenge.id;
-  await db.prepare('INSERT OR IGNORE INTO cafe_ledger(owner, receipt, amount) VALUES (?, ?, ?)')
-    .bind(owner, receipt, challenge.reward).run();
+  let claimedCoins = 0;
+
+  if (body.action === 'claimAllDaily') {
+    const claimable = [
+      ...daily.items.filter(item => item.completed && !item.claimed),
+      ...(daily.chest.completed && !daily.chest.claimed ? [daily.chest] : [])
+    ];
+    check(claimable.length > 0, 409, 'مفيش مكافآت جاهزة للاستلام دلوقتي.');
+    await db.batch(claimable.map(entry =>
+      db.prepare('INSERT OR IGNORE INTO cafe_ledger(owner, receipt, amount) VALUES (?, ?, ?)')
+        .bind(owner, 'daily:' + daily.dayKey + ':' + entry.id, entry.reward)
+    ));
+    claimedCoins = claimable.reduce((sum, entry) => sum + entry.reward, 0);
+  } else {
+    const targetEntry = body.challengeId === dailyChestDef.id
+      ? daily.chest
+      : daily.items.find(item => item.id === body.challengeId);
+    check(targetEntry, 400, 'التحدي غير معروف.');
+    check(targetEntry.completed, 409, 'لسه ما كملتش التحدي ده النهاردة.');
+    const receipt = 'daily:' + daily.dayKey + ':' + targetEntry.id;
+    const inserted = await db.prepare('INSERT OR IGNORE INTO cafe_ledger(owner, receipt, amount) VALUES (?, ?, ?)')
+      .bind(owner, receipt, targetEntry.reward).run();
+    if (inserted.meta.changes) claimedCoins = targetEntry.reward;
+  }
+
   const [updatedDaily, wallet] = await Promise.all([
     queryDailyProgress(db, account.id, now),
-    cafeWallet(db, owner)
+    cafeWallet(db, owner, account)
   ]);
-  return json({ challenges: updatedDaily.items, dayKey: updatedDaily.dayKey, wallet });
+  return json({
+    challenges: updatedDaily.items,
+    dailyChest: updatedDaily.chest,
+    dayKey: updatedDaily.dayKey,
+    resetsAt: updatedDaily.resetsAt,
+    claimedCoins,
+    wallet
+  });
 }

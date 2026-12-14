@@ -826,6 +826,37 @@ async function commitRoom(db, room, row, now, { moveId, departingAccount, charge
         AND EXISTS (SELECT 1 FROM rooms WHERE code = ? AND revision = ? AND payload = ?)
     `).bind(accountId, room.roomCode, room.roomCode, revision, payload));
   }
+  if (room.engine?.turnState === 'ROUND_OVER' && previous.engine?.turnState !== 'ROUND_OVER') {
+    const dayKey = new Date(now).toISOString().slice(0, 10);
+    const sum = room.engine.roundSummary;
+    const skillInserts = [];
+    if (!room.engine.variant && sum?.finishType === 'X' && Number.isInteger(sum.finisherSeat)) {
+      const accountId = room.seats[sum.finisherSeat]?.accountId;
+      if (accountId) skillInserts.push([accountId, 'x_finish', room.roundKey || room.matchId || String(now)]);
+    }
+    if (room.engine.variant === 'classic' && sum?.finishType === 'BLOCK' && Number.isInteger(sum.finisherSeat)) {
+      const winners = room.engine.usesPartners
+        ? [sum.finisherSeat, (sum.finisherSeat + 2) % room.seats.length]
+        : [sum.finisherSeat];
+      for (const seatIdx of winners) {
+        const accountId = room.seats[seatIdx]?.accountId;
+        if (accountId) skillInserts.push([accountId, 'block_win', room.roundKey || room.matchId || String(now)]);
+      }
+    }
+    if (!room.engine.variant && room.engine.matchOver && room.matchId) {
+      room.seats.forEach((seat, index) => {
+        if (seat.accountId && index !== room.engine.balaaSeat && room.engine.scores[index] <= 25) {
+          skillInserts.push([seat.accountId, 'clean_x', room.matchId]);
+        }
+      });
+    }
+    for (const [accountId, skill, refId] of skillInserts) {
+      statements.push(db.prepare(`
+        INSERT OR IGNORE INTO daily_skill_events(account_id, day_key, skill, ref_id)
+        SELECT ?, ?, ?, ? FROM rooms WHERE code = ? AND revision = ? AND payload = ?
+      `).bind(accountId, dayKey, skill, refId, room.roomCode, revision, payload));
+    }
+  }
   if (room.matchId && room.engine?.matchOver && !previous.engine?.matchOver) {
     const ranks = rankDominoMatch(room.engine, room.engine.scores);
     room.seats.forEach((seat, index) => {

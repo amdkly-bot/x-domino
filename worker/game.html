@@ -734,27 +734,30 @@
   </main>
 
   <dialog id="club-hub-dialog" class="club-dialog club-hub-modal" dir="rtl" aria-label="نادي إكس دومينو" data-i18n-aria="clubHubLabel">
-    <div class="club-hub-top">
-      <nav class="club-hub-tabs" aria-label="Club sections">
-        <button type="button" class="club-hub-tab" data-club-nav="rooms" aria-pressed="true" onclick="UI.selectClubSection('rooms')">
-          <span aria-hidden="true">🌐</span>
-          <span data-i18n="navRooms">الغرف الأونلاين</span>
-        </button>
-        <button type="button" class="club-hub-tab" data-club-nav="leaderboard" aria-pressed="false" onclick="UI.selectClubSection('leaderboard')">
-          <span aria-hidden="true">🏆</span>
-          <span data-i18n="navLeaderboard">المتصدرين</span>
-        </button>
-        <button type="button" class="club-hub-tab" data-club-nav="challenges" aria-pressed="false" onclick="UI.selectClubSection('challenges')">
-          <span aria-hidden="true">🎯</span>
-          <span data-i18n="navChallenges">التحديات اليومية</span>
-        </button>
-        <button type="button" class="club-hub-tab" data-club-nav="profile" aria-pressed="false" onclick="UI.selectClubSection('profile')">
-          <span aria-hidden="true">👤</span>
-          <span data-i18n="navProfile">ملفي وإحصائياتي</span>
-        </button>
-      </nav>
-      <button type="button" class="secondary-action shrink-0" onclick="UI.closeClubDialog('club-hub-dialog')" data-i18n="closeBtn">إغلاق</button>
-    </div>
+      <div class="club-hub-top">
+        <div class="club-hub-top-bar">
+          <strong class="club-hub-brand" data-i18n="clubHubLabel">نادي إكس دومينو</strong>
+          <button type="button" class="secondary-action shrink-0" onclick="UI.closeClubDialog('club-hub-dialog')" data-i18n="closeBtn">إغلاق</button>
+        </div>
+        <nav class="club-hub-tabs" aria-label="Club sections">
+          <button type="button" class="club-hub-tab" data-club-nav="rooms" aria-pressed="true" onclick="UI.selectClubSection('rooms')">
+            <span aria-hidden="true">🌐</span>
+            <span data-i18n="navRooms">الغرف</span>
+          </button>
+          <button type="button" class="club-hub-tab" data-club-nav="leaderboard" aria-pressed="false" onclick="UI.selectClubSection('leaderboard')">
+            <span aria-hidden="true">🏆</span>
+            <span data-i18n="navLeaderboard">المتصدرين</span>
+          </button>
+          <button type="button" class="club-hub-tab" data-club-nav="challenges" aria-pressed="false" onclick="UI.selectClubSection('challenges')">
+            <span aria-hidden="true">🎯</span>
+            <span data-i18n="navChallenges">التحديات</span>
+          </button>
+          <button type="button" class="club-hub-tab" data-club-nav="profile" aria-pressed="false" onclick="UI.selectClubSection('profile')">
+            <span aria-hidden="true">👤</span>
+            <span data-i18n="navProfile">ملفي</span>
+          </button>
+        </nav>
+      </div>
 
     <!-- Online Rooms Section -->
     <section id="club-panel-rooms" data-club-panel="rooms" class="club-hub-panel">
@@ -803,6 +806,7 @@
         <span id="club-challenges-day" class="club-day-pill" dir="ltr"></span>
       </div>
       <p id="club-challenges-status" class="text-sm text-sky-200 mb-2" role="status"></p>
+      <div id="club-challenges-chest"></div>
       <div id="club-challenges-list" class="club-challenges-grid"></div>
     </section>
 
@@ -5090,7 +5094,7 @@
       return {
         cafeShop, cafeSoundMenu, openPerformanceReport, dismissMomentClip: stopMomentClip,
         enableMomentAudio,
-        setSiteLanguage, toggleSiteLanguage, selectClubSection, refreshClubLobby, claimDailyChallenge, selectLeaderboardSeason, openRankedPlayer,
+        setSiteLanguage, toggleSiteLanguage, selectClubSection, refreshClubLobby, claimDailyChallenge, claimAllDailyChallenges, selectLeaderboardSeason, openRankedPlayer,
         joinPublicLobbyRoom, quickJoinByCode, togglePresenceMode, chooseLobbySeat,
         computeOrientedVisualTile,
         selectCharacter,
