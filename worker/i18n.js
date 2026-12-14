@@ -15,7 +15,11 @@
         nawal: { ar: 'مدام نوال', en: 'Mme Nawal' },
         mansour: { ar: 'القبطان', en: 'The Captain' },
         gaber: { ar: 'الصعيدي', en: 'El-Saidi' },
-        fouad: { ar: 'الحاج فؤاد', en: 'Hajj Fouad' }
+        fouad: { ar: 'الحاج فؤاد', en: 'Hajj Fouad' },
+        pasha: { ar: 'الباشا', en: 'El-Pasha' },
+        moallema: { ar: 'المعلمة توحة', en: 'El-Moallema' },
+        khawaga: { ar: 'الخواجة', en: 'El-Khawaga' },
+        king: { ar: 'ملك الترابيزة', en: 'Table King' }
       };
 
       const reactionTranslations = {
@@ -41,9 +45,20 @@
       const cafeItemTranslations = {
         cafe: { ar: 'القهوة المصرية الكلاسيكية', en: 'Classic Egyptian Cafe' },
         navy: { ar: 'الكحلي المودرن', en: 'Modern Royal Navy' },
+        khan: { ar: 'خان الخليلي · عنابي وذهبي', en: 'Khan El-Khalili · Burgundy Gold' },
+        vip: { ar: 'صالون VIP · أسود وذهبي', en: 'VIP Lounge · Black Gold' },
         ivory: { ar: 'العاج الكلاسيكي', en: 'Classic Ivory' },
         noir: { ar: 'أبيض وأسود لامع', en: 'Glossy Noir' },
-        gold: { ar: 'الذهبي الملكي', en: 'Royal Gold' }
+        emerald: { ar: 'الزمردي الملكي', en: 'Royal Emerald' },
+        gold: { ar: 'الذهبي الملكي', en: 'Royal Gold' },
+        crystal: { ar: 'الألماسي المضيء', en: 'Luminous Crystal' },
+        throw_shibshib: { ar: 'شبشب القهوة', en: 'Cafe Slipper' },
+        throw_coffee: { ar: 'قهوة مظبوط', en: 'Egyptian Coffee' },
+        throw_bomb: { ar: 'قنبلة إكس', en: 'X Bomb' },
+        victory_classic: { ar: 'الاحتفال العادي', en: 'Classic Finish' },
+        victory_confetti: { ar: 'كونفيتي القهوة', en: 'Cafe Confetti' },
+        victory_coins: { ar: 'مطر الكوينز الذهبي', en: 'Golden Coin Rain' },
+        victory_fireworks: { ar: 'ألعاب نارية ملكية', en: 'Royal Fireworks' }
       };
 
       const i18nStrings = {

@@ -784,12 +784,23 @@ async function commitRoom(db, room, row, now, { moveId, departingAccount, charge
   const statements = [moveId
     ? db.prepare(update + ' AND NOT EXISTS (SELECT 1 FROM room_moves WHERE room_code = ? AND move_id = ?)').bind(...fields, room.roomCode, moveId)
     : db.prepare(update).bind(...fields)];
-  if (charge?.cost) {
+  if (charge?.cost || charge?.unlockReceipt) {
     const receipt = 'throw:' + charge.id;
-    statements[0] = db.prepare(update + ' AND (' + walletSum + ') >= ? AND NOT EXISTS (SELECT 1 FROM cafe_ledger WHERE owner=? AND receipt=?)')
-      .bind(...fields,charge.uid,charge.cost,charge.uid,receipt);
-    statements.push(db.prepare('INSERT OR IGNORE INTO cafe_ledger(owner,receipt,amount) SELECT ?,?,? FROM rooms WHERE code=? AND revision=? AND payload=?')
-      .bind(charge.uid,receipt,-charge.cost,room.roomCode,revision,payload));
+    const conditions = [];
+    const extraBinds = [];
+    if (charge.unlockReceipt) {
+      conditions.push('EXISTS (SELECT 1 FROM cafe_ledger WHERE owner=? AND receipt=?)');
+      extraBinds.push(charge.uid, charge.unlockReceipt);
+    }
+    if (charge.cost) {
+      conditions.push('(' + walletSum + ') >= ? AND NOT EXISTS (SELECT 1 FROM cafe_ledger WHERE owner=? AND receipt=?)');
+      extraBinds.push(charge.uid, charge.cost, charge.uid, receipt);
+    }
+    statements[0] = db.prepare(update + ' AND ' + conditions.join(' AND ')).bind(...fields, ...extraBinds);
+    if (charge.cost) {
+      statements.push(db.prepare('INSERT OR IGNORE INTO cafe_ledger(owner,receipt,amount) SELECT ?,?,? FROM rooms WHERE code=? AND revision=? AND payload=?')
+        .bind(charge.uid, receipt, -charge.cost, room.roomCode, revision, payload));
+    }
   }
   addCafeRewards(statements, db, previous, room, revision, payload);
   if (moveId) {
@@ -991,7 +1002,12 @@ async function handleRoom(request, env, code) {
     }
     const committed = await commitRoom(db, room, row, now, {
       moveId: move && !expiredMove ? body.moveId : null,
-      charge: body?.action === 'throw' ? {uid, id:body.eventId, cost:cafeThrows[body.key][2]} : null,
+      charge: body?.action === 'throw' ? {
+        uid,
+        id: body.eventId,
+        cost: cafeThrows[body.key][2],
+        unlockReceipt: cafeThrows[body.key][3] ? 'shop:' + cafeThrows[body.key][3] : null
+      } : null,
       departingAccount: body?.action === 'leave' ? identity.account?.id : null
     });
     if (timing) timing.room_commit += performance.now() - phaseStarted;
@@ -1012,9 +1028,10 @@ async function handleRoom(request, env, code) {
       }
       return response;
     }
-    if (body?.action === 'throw' && cafeThrows[body.key][2]) {
-      const wallet = await cafeWallet(db,uid);
-      check(wallet.coins >= cafeThrows[body.key][2],409,'رصيدك مش كفاية.');
+    if (body?.action === 'throw' && (cafeThrows[body.key][2] || cafeThrows[body.key][3])) {
+      const wallet = await cafeWallet(db, uid, identity.account);
+      if (cafeThrows[body.key][3]) check(wallet.owned.includes(cafeThrows[body.key][3]), 403, 'افتح الرمية دي من المتجر الأول.');
+      if (cafeThrows[body.key][2]) check(wallet.coins >= cafeThrows[body.key][2], 409, 'رصيدك مش كفاية.');
     }
   }
   if (move) await rejectRepeatedMove(db, code, body.moveId);

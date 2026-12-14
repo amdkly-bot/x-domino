@@ -331,6 +331,28 @@ html[data-cafe-theme="navy"]:is([data-table-color="green"], :not([data-table-col
   --felt-dark: #062b30;
 }
 
+html[data-cafe-theme="khan"] body.at-table #wooden-table {
+  --rim-light: #f3c26b;
+  --rim-dark: #4c171b;
+  --rim-front-top: #8f3a2e;
+  --rim-front-mid: #5b1d20;
+  --rim-front-deep: #290b0f;
+  --felt-light: #7c2438;
+  --felt-middle: #511524;
+  --felt-dark: #2a0912;
+}
+
+html[data-cafe-theme="vip"] body.at-table #wooden-table {
+  --rim-light: #fde68a;
+  --rim-dark: #3a2b10;
+  --rim-front-top: #7d6126;
+  --rim-front-mid: #3a2d15;
+  --rim-front-deep: #141009;
+  --felt-light: #262c34;
+  --felt-middle: #151920;
+  --felt-dark: #090b0f;
+}
+
 .at-table #board-tiles-layer,
 .at-table #board-targets-layer {
   inset: 2% 2.5%;
@@ -416,6 +438,38 @@ html[data-cafe-skin="gold"] {
   --pip-four: #065f46;
   --pip-five: #1e3a8a;
   --pip-six: #991b1b;
+}
+
+html[data-cafe-skin="emerald"] {
+  --tile-top: #1d6b52;
+  --tile-mid: #0f4736;
+  --tile-bottom: #07291f;
+  --tile-border: #6ee7b7;
+  --tile-edge-3d: #0a3629;
+  --tile-edge-dark: #031711;
+  --tile-divider: #34d399;
+  --tile-highlight: rgba(167, 243, 208, 0.35);
+  --tile-shade: rgba(3, 23, 17, 0.55);
+  --pip-neutral: #fde68a;
+  --pip-four: #a7f3d0;
+  --pip-five: #93c5fd;
+  --pip-six: #fca5a5;
+}
+
+html[data-cafe-skin="crystal"] {
+  --tile-top: #eff8ff;
+  --tile-mid: #cce7ff;
+  --tile-bottom: #93c5fd;
+  --tile-border: #ffffff;
+  --tile-edge-3d: #60a5fa;
+  --tile-edge-dark: #1d4ed8;
+  --tile-divider: #3b82f6;
+  --tile-highlight: rgba(255, 255, 255, 0.92);
+  --tile-shade: rgba(29, 78, 216, 0.28);
+  --pip-neutral: #0f172a;
+  --pip-four: #047857;
+  --pip-five: #1d4ed8;
+  --pip-six: #be123c;
 }
 
 body.at-table :is(#board-tiles-layer, #player-hand-container, .move-flight, .drag-floating-ghost) .domino-tile,
@@ -1089,14 +1143,32 @@ html[data-cafe-theme="navy"] .at-table #player-hand-strip::before {
 #cafe-dialog .cafe-options button[data-sample] { flex: 1 1 115px; min-width: 0; align-content: start; font-weight: 700; }
 .cafe-options [data-sample]::before { content: ""; display: block; width: 60px; height: 24px; border-radius: 50%; border: 3px double #be9967; background: radial-gradient(ellipse, #238362, #0b4639); margin: 2px auto 5px; }
 .cafe-options [data-sample="navy"]::before { border-color: #88e4ec; background: radial-gradient(ellipse, #107063, #132232); }
+.cafe-options [data-sample="khan"]::before { border-color: #f3c26b; background: radial-gradient(ellipse, #7c2438, #2a0912); }
+.cafe-options [data-sample="vip"]::before { border-color: #fde68a; background: radial-gradient(ellipse, #262c34, #090b0f); }
 #cafe-dialog .cafe-options button:has(.shop-tile-preview)::before { display: none; }
 
 .shop-tile-preview { display: block; margin: 1px auto 5px; }
 .shop-tile-preview[data-cafe-skin="ivory"] { --tile-top: #fffdf7; --tile-mid: #f8f1e0; --tile-bottom: #ebe1c8; --tile-edge-3d: #baa479; --tile-edge-dark: #7d6945; }
 .shop-tile-preview[data-cafe-skin="noir"] { --tile-top: #455261; --tile-mid: #18222e; --tile-bottom: #080c12; --tile-border: #7f8ea3; --tile-edge-3d: #0d131c; --tile-edge-dark: #03060a; }
+.shop-tile-preview[data-cafe-skin="emerald"] { --tile-top: #1d6b52; --tile-mid: #0f4736; --tile-bottom: #07291f; --tile-border: #6ee7b7; --tile-edge-3d: #0a3629; --tile-edge-dark: #031711; }
 .shop-tile-preview[data-cafe-skin="gold"] { --tile-top: #fff3b0; --tile-mid: #e8c86f; --tile-bottom: #bc8d3e; --tile-border: #ffe28c; --tile-edge-3d: #96661c; --tile-edge-dark: #5a3909; }
-#cafe-dialog .shop-tile-preview[data-cafe-skin="noir"] .domino-tile { --pip-neutral: #f8fafc; --pip-five: #93c5fd; }
-#cafe-dialog .shop-tile-preview:not([data-cafe-skin="noir"]) .domino-tile { --pip-neutral: #292622; --pip-five: #214295; }
+.shop-tile-preview[data-cafe-skin="crystal"] { --tile-top: #eff8ff; --tile-mid: #cce7ff; --tile-bottom: #93c5fd; --tile-border: #ffffff; --tile-edge-3d: #60a5fa; --tile-edge-dark: #1d4ed8; }
+#cafe-dialog .shop-tile-preview:is([data-cafe-skin="noir"], [data-cafe-skin="emerald"]) .domino-tile { --pip-neutral: #fde68a; --pip-five: #93c5fd; }
+#cafe-dialog .shop-tile-preview:not([data-cafe-skin="noir"]):not([data-cafe-skin="emerald"]) .domino-tile { --pip-neutral: #292622; --pip-five: #214295; }
+
+.cafe-shop-tabs { display: flex; flex-wrap: nowrap; gap: 5px; overflow-x: auto; padding: 2px 0 10px; margin-bottom: 6px; border-bottom: 1px solid rgba(170, 129, 71, 0.35); }
+.cafe-shop-tab { flex: 1 0 auto; padding: 6px 10px; border-radius: 999px; border: 1px solid rgba(170, 129, 71, 0.5); background: #261a11; color: #e7d0a5; font-size: .78rem; font-weight: 800; white-space: nowrap; cursor: pointer; }
+.cafe-shop-tab[aria-selected="true"] { background: linear-gradient(180deg, #f59e0b, #d97706); color: #1c1208; border-color: #fde68a; }
+.cafe-shop-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cafe-shop-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#cafe-dialog .cafe-shop-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 100%; min-height: 92px; padding: 9px 6px; text-align: center; font-size: .78rem; cursor: pointer; }
+#cafe-dialog .cafe-shop-card strong { font-weight: 800; line-height: 1.25; }
+.cafe-shop-price { font-size: .72rem; font-weight: 800; color: #fcd34d; opacity: .95; }
+.cafe-shop-big-icon { font-size: 32px; line-height: 1.1; }
+.cafe-victory-item { display: flex; flex-direction: column; gap: 4px; }
+.cafe-shop-preview-btn { width: 100%; padding: 4px 8px; border-radius: 9px; border: 1px solid rgba(251, 191, 36, 0.45); background: #24180f; color: #fde68a; font-size: .72rem; font-weight: 800; cursor: pointer; }
+.cafe-victory-layer { position: fixed; inset: 0; pointer-events: none; z-index: 95; overflow: hidden; }
+.cafe-victory-piece { position: absolute; will-change: transform, opacity; }
 
 #cafe-dialog.social-popover { box-sizing: border-box; width: min(330px, 88vw); max-height: 86dvh; overflow: auto; padding: 10px 12px; }
 #cafe-dialog.social-popover .cafe-options { gap: 4px; margin: 4px 0 7px; }

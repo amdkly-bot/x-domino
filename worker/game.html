@@ -2539,7 +2539,11 @@
         { id: 'nawal', name: 'مدام نوال', role: 'حريفة الدومينو', bg: '#70254d', accent: '#f6a6cf', skin: '#df9f72', hat: 'scarf' },
         { id: 'mansour', name: 'القبطان', role: 'كابتن القعدة', bg: '#184d62', accent: '#67e8ef', skin: '#bd855c', hat: 'sailor' },
         { id: 'gaber', name: 'الصعيدي', role: 'صاحب النكتة', bg: '#4a3573', accent: '#c5a8f0', skin: '#c08c63', hat: 'wrap' },
-        { id: 'fouad', name: 'الحاج فؤاد', role: 'أقدم لاعب', bg: '#4c4e24', accent: '#d6d576', skin: '#ddaa79', hat: 'beret' }
+        { id: 'fouad', name: 'الحاج فؤاد', role: 'أقدم لاعب', bg: '#4c4e24', accent: '#d6d576', skin: '#ddaa79', hat: 'beret' },
+        { id: 'pasha', name: 'الباشا', role: 'هيبة القعدة', bg: '#5a1e24', accent: '#f59e0b', skin: '#dca474', hat: 'tarboosh' },
+        { id: 'moallema', name: 'المعلمة توحة', role: 'ست القهوة', bg: '#681b35', accent: '#fbbf24', skin: '#d89b6c', hat: 'scarf' },
+        { id: 'khawaga', name: 'الخواجة', role: 'إسكندرية زمان', bg: '#3f4a2e', accent: '#e7c27d', skin: '#e2b285', hat: 'cap' },
+        { id: 'king', name: 'ملك الترابيزة', role: 'بطل الدومينو', bg: '#6a1222', accent: '#fde047', skin: '#d5996a', hat: 'tarboosh' }
       ];
     // SITE_I18N
       const avatarAccessories = {
@@ -4480,6 +4484,12 @@
         }
 
         const rank = sum.matchOver ? rankDominoMatch(engine, sum.cumulativeScores) : null;
+        if (rank && !preserveView && !onlineState.watchKey) {
+          const mySeat = onlineState.active ? onlineState.mySeat : 0;
+          if (rank[mySeat]?.place === 1 && typeof cafeCelebrateWin === 'function') {
+            cafeCelebrateWin(cafeWalletState?.victory);
+          }
+        }
         if (rank && !engine.variant) {
           const king = engine.playerNames[rank.findIndex(entry => entry.place === 1)];
           nextInfo.textContent = tr(`👑 ملك العشرة: ${king}`, `👑 Match king: ${king}`);
@@ -4809,7 +4819,12 @@
       function renderAvatarPicker(id, selected, action) {
         const grid = document.getElementById(id);
         if (!grid) return;
-        grid.innerHTML = CHARACTERS.map(c => `
+        const ownedSet = new Set(cafeWalletState?.owned || []);
+        const available = CHARACTERS.filter(c => {
+          const shopId = typeof cafeAvatarShopId === 'function' ? cafeAvatarShopId(c.id) : null;
+          return !shopId || ownedSet.has(shopId) || c.id === selected;
+        });
+        grid.innerHTML = available.map(c => `
           <button type="button" onclick="UI.${action}('${c.id}')" data-char="${c.id}" aria-pressed="${selected === c.id}"
             class="char-pick-btn p-2 rounded-2xl border-2 border-stone-800 bg-stone-950/70 flex flex-col items-center gap-1 transition">
             ${renderAvatarSVG(c, 42, 'happy')}

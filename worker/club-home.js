@@ -27,12 +27,12 @@
       const appearanceKey = 'x-domino-appearance';
       const presenceOfflineKey = 'x-domino-presence-offline';
       const appearanceChoices = {
-        tableColor: { green: 'أخضر', navy: 'كحلي', burgundy: 'عنابي', petrol: 'بترولي' },
-        tileColor: { ivory: 'عاجي', ice: 'ثلجي', sand: 'رملي', graphite: 'فحمي' }
+        tableColor: { cafe: 'أخضر', navy: 'كحلي', khan: 'عنابي', vip: 'VIP' },
+        tileColor: { ivory: 'عاجي', noir: 'أسود', emerald: 'زمردي', gold: 'ذهبي', crystal: 'ألماسي' }
       };
       const appearanceChoicesEn = {
-        tableColor: { green: 'Green', navy: 'Navy', burgundy: 'Burgundy', petrol: 'Petrol' },
-        tileColor: { ivory: 'Ivory', ice: 'Ice', sand: 'Sand', graphite: 'Graphite' }
+        tableColor: { cafe: 'Green', navy: 'Navy', khan: 'Burgundy', vip: 'VIP' },
+        tileColor: { ivory: 'Ivory', noir: 'Noir', emerald: 'Emerald', gold: 'Gold', crystal: 'Crystal' }
       };
       const challengeCatalogText = {
         play_1: {
@@ -158,20 +158,30 @@
         }, 15000);
       }
 
-      function refreshAppearanceLabels() {
+      function refreshAppearanceOwned() {
+        const owned = new Set(cafeWalletState?.owned || []);
+        const selected = { tableColor: cafeWalletState?.theme || 'cafe', tileColor: cafeWalletState?.skin || 'ivory' };
         for (const [key, choices] of Object.entries(appearanceChoices)) {
           const group = document.getElementById('appearance-' + key);
           if (!group) continue;
           const dict = isEn() ? appearanceChoicesEn[key] : choices;
           for (const btn of group.querySelectorAll('button[data-color]')) {
-            const color = btn.dataset.color;
+            const id = btn.dataset.color;
+            const item = cafeItems[id];
+            const unlocked = !item?.cost || owned.has(id);
             const sample = btn.querySelector('.appearance-sample');
-            const labelText = dict[color] || choices[color];
+            const labelText = (dict[id] || choices[id]) + (unlocked ? '' : ' 🔒');
             btn.replaceChildren();
             if (sample) btn.append(sample);
             btn.append(document.createTextNode(labelText));
+            btn.setAttribute('aria-pressed', String(selected[key] === id));
+            btn.dataset.locked = String(!unlocked);
           }
         }
+      }
+
+      function refreshAppearanceLabels() {
+        refreshAppearanceOwned();
       }
 
       function initAppearance() {
@@ -188,30 +198,32 @@
           if (!toggle.checked) stopMomentClip();
           save();
         });
+        delete document.documentElement.dataset.tableColor;
+        delete document.documentElement.dataset.tileColor;
+        const sampleColors = { cafe: 'green', navy: 'navy', khan: 'burgundy', vip: 'petrol' };
         for (const [key, choices] of Object.entries(appearanceChoices)) {
           const group = document.getElementById('appearance-' + key);
-          const dict = isEn() ? appearanceChoicesEn[key] : choices;
           const tile = key === 'tileColor';
-          const preview = tile ? createTileHTML({ a: 4, b: 6 }, { orientation: 'horizontal', halfSize: 15 }) : '';
-          const attribute = tile ? 'data-tile-color' : 'data-table-color';
-          group.innerHTML = Object.entries(choices).map(([color, label]) =>
-            `<button type="button" class="appearance-option" data-color="${color}">
-              <span class="appearance-sample" ${attribute}="${color}" aria-hidden="true">${preview}</span>${dict[color] || label}
-            </button>`).join('');
-          const buttons = group.querySelectorAll('button');
-          function apply(color) {
-            appearance[key] = color;
-            document.documentElement.dataset[key] = color;
-            for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.color === color));
-          }
-          apply(Object.hasOwn(choices, saved?.[key]) ? saved[key] : Object.keys(choices)[0]);
+          group.innerHTML = Object.entries(choices).map(([id, label]) => {
+            const preview = tile
+              ? `<span class="appearance-sample shop-tile-preview" data-cafe-skin="${id}" aria-hidden="true">${createTileHTML({ a: 4, b: 6 }, { orientation: 'horizontal', halfSize: 13 })}</span>`
+              : `<span class="appearance-sample" data-table-color="${sampleColors[id] || 'green'}" aria-hidden="true"></span>`;
+            return `<button type="button" class="appearance-option" data-color="${id}">${preview}${label}</button>`;
+          }).join('');
           group.addEventListener('click', event => {
-            const color = event.target.closest('button')?.dataset.color;
-            if (!Object.hasOwn(choices, color)) return;
-            apply(color);
-            save();
+            const id = event.target.closest('button')?.dataset.color;
+            if (!Object.hasOwn(choices, id)) return;
+            const item = cafeItems[id];
+            const unlocked = !item?.cost || (cafeWalletState?.owned || []).includes(id);
+            if (!unlocked) {
+              document.getElementById('setup-modal')?.classList.add('hidden');
+              cafeShop(tile ? 'skin' : 'theme');
+              return;
+            }
+            cafeWalletRequest(id).catch(() => {});
           });
         }
+        refreshAppearanceOwned();
       }
 
       function updateLobbyTopBalances() {

@@ -155,7 +155,7 @@ test('manual portrait takes effect only when requested and returns to automatic 
 });
 
 test('round and match wins credit once, retrying a purchase never spends twice, and profiles are isolated', async t => {
-  const { path, members, seed } = await startTable(t);
+  const { path, members, seed, sqlite } = await startTable(t);
   const [winner, loser] = members;
   const nearEnd = seed(room => {
     setOpenBoard(room, 0);
@@ -169,13 +169,29 @@ test('round and match wins credit once, retrying a purchase never spends twice, 
   assert.equal((await winner('cafe')).data.coins, 20);
   assert.equal((await loser('cafe')).data.coins, 0);
   assert.equal((await winner('cafe', { item: 'gold', cost: 0 })).status, 409);
+  const winnerUid = (await winner(path)).data.seats[0].uid;
+  sqlite.prepare('INSERT INTO cafe_ledger(owner,receipt,amount) VALUES (?,?,?)').run(winnerUid, 'fixture-topup', 130);
   const purchased = await Promise.all([winner('cafe', { item: 'navy' }), winner('cafe', { item: 'navy' })]);
   assert.ok(purchased.every(r => r.status === 200));
   const wallet = (await winner('cafe')).data;
   assert.deepEqual(wallet.owned, ['navy']);
   assert.equal(wallet.theme, 'navy');
+  assert.equal(wallet.victory, 'victory_classic');
   assert.equal(wallet.coins, 0);
   assert.equal((await loser('cafe')).data.theme, 'cafe');
+
+  // Exclusive shop items: victory effect, character, and gated throwable
+  sqlite.prepare('INSERT INTO cafe_ledger(owner,receipt,amount) VALUES (?,?,?)').run(winnerUid, 'fixture-shop-pack', 1500);
+  assert.equal((await winner(path, { action: 'throw', key: 'bomb', target: 1, eventId: randomUUID() })).status, 403);
+  assert.equal((await winner('cafe', { item: 'throw_bomb' })).status, 200);
+  assert.equal((await winner('cafe', { item: 'char_pasha' })).status, 200);
+  assert.equal((await winner('cafe', { item: 'victory_fireworks' })).status, 200);
+  const upgraded = (await winner('cafe')).data;
+  assert.equal(upgraded.victory, 'victory_fireworks');
+  assert.ok(upgraded.owned.includes('throw_bomb'));
+  assert.ok(upgraded.owned.includes('char_pasha'));
+  assert.equal(upgraded.coins, 50);
+  assert.equal((await winner(path, { action: 'throw', key: 'bomb', target: 1, eventId: randomUUID() })).status, 200);
 });
 
 test('targeted and broadcast reactions validate balance, direction, replay and cooldown', async t => {

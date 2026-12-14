@@ -2,7 +2,7 @@ const encoder = new TextEncoder();
 const sessionOwner = '__Host-domino_session';
 const sessionSeconds = 90 * 24 * 60 * 60;
 const defaultAvatar = 'moallem';
-const avatars = new Set([defaultAvatar, 'osta', 'afandi', 'am_said', 'nawal', 'mansour', 'gaber', 'fouad']);
+const avatars = new Set([defaultAvatar, 'osta', 'afandi', 'am_said', 'nawal', 'mansour', 'gaber', 'fouad', 'pasha', 'moallema', 'khawaga', 'king']);
 const attemptsWindow = 15 * 60 * 1000;
 
 function hex(bytes) {
@@ -207,6 +207,12 @@ async function handleAccount(request, env) {
     check(account, 401, 'سجّل دخولك عشان تحفظ ملفك.');
     const nickname = typeof body.nickname === 'string' ? body.nickname.trim().slice(0, 24) : '';
     check(nickname && avatars.has(body.avatar), 400, 'اختار اسم القعدة والأفاتار.');
+    const avatarShop = cafeAvatarShopId(body.avatar);
+    if (avatarShop && body.avatar !== account.avatar) {
+      const owned = await db.prepare('SELECT 1 FROM cafe_ledger WHERE owner = ? AND receipt = ?')
+        .bind('u_' + account.id, 'shop:' + avatarShop).first();
+      check(owned, 403, 'افتح الشخصية دي من المتجر الأول.');
+    }
     await db.prepare('UPDATE accounts SET nickname = ?, avatar = ? WHERE id = ?').bind(nickname, body.avatar, account.id).run();
     return json({ account: await accountStats(db, { ...account, nickname, avatar: body.avatar }) });
   }

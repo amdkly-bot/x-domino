@@ -5,7 +5,8 @@ function cafeArm(absoluteArm, viewer) {
   return index < 0 ? absoluteArm : directions[(index - viewer + 4) % 4];
 }
 const cafeId = id => document.getElementById(id);
-const cafePortraits = { moallem:'captain', osta:'beats', afandi:'afandi', am_said:'uncle', nawal:'layla', mansour:'sailor', gaber:'saidi', fouad:'bald' };
+const cafePortraits = { moallem:'captain', osta:'beats', afandi:'afandi', am_said:'uncle', nawal:'layla', mansour:'sailor', gaber:'saidi', fouad:'bald', pasha:'pasha', moallema:'moallema', khawaga:'khawaga', king:'king' };
+let cafeShopTab = 'theme';
 let cafeTableActive = false;
 let cafeOwnsPortraitFullscreen = false;
 let cafePortraitLocked = false;
@@ -156,15 +157,19 @@ function cafeButton(label, action, className='') {
 function cafeApplyWallet(wallet) {
   cafeWalletState = wallet;
   document.documentElement.dataset.cafeTheme = wallet.theme || 'cafe';
-  document.documentElement.dataset.cafeSkin = wallet.skin;
+  document.documentElement.dataset.cafeSkin = wallet.skin || 'ivory';
+  document.documentElement.dataset.cafeVictory = wallet.victory || 'victory_classic';
   const topCoins = document.getElementById?.('club-top-coins');
   if (topCoins) topCoins.textContent = String(wallet.coins ?? 0);
+  if (typeof refreshAppearanceOwned === 'function') refreshAppearanceOwned();
+  if (typeof initAvatarPicker === 'function') initAvatarPicker();
 }
 async function cafeWalletRequest(item) {
   const serial = ++cafeStyleSerial;
   const owner = account?.username || '';
   if (cafePracticeMode()) {
     const wallet = cafePractice();
+    wallet.victory ||= 'victory_classic';
     if (item) {
       const entry = cafeItems[item];
       if (entry.cost && !wallet.owned.includes(item)) {
@@ -172,7 +177,7 @@ async function cafeWalletRequest(item) {
         wallet.coins -= entry.cost;
         wallet.owned.push(item);
       }
-      wallet[entry.group] = item;
+      if (entry.group === 'theme' || entry.group === 'skin' || entry.group === 'victory') wallet[entry.group] = item;
       localStorage.setItem(practiceKey,JSON.stringify(wallet));
     }
     cafeApplyWallet(wallet);
@@ -192,7 +197,7 @@ function cafeLoadProfile() {
   const owner = account?.username || 'guest';
   if (owner === cafeStyleUser) return;
   cafeStyleUser = owner;
-  cafeApplyWallet({theme:'cafe',skin:'ivory',coins:0,owned:[]});
+  cafeApplyWallet({theme:'cafe',skin:'ivory',victory:'victory_classic',coins:0,owned:[]});
   cafeWalletRequest().catch(()=>{});
 }
 function cafeDialog(title, compact=false) {
@@ -213,62 +218,243 @@ function cafeGroup(root,label) {
   section.append(heading,row); root.append(section);
   return row;
 }
-async function cafeShop() {
+function cafeCelebrateWin(effect = cafeWalletState?.victory) {
+  if (!effect || effect === 'victory_classic' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const host = cafeId('app');
+  if (!host) return;
+  const layer = document.createElement('div');
+  layer.className = 'cafe-victory-layer';
+  layer.setAttribute('aria-hidden', 'true');
+  const count = effect === 'victory_fireworks' ? 36 : 28;
+  const palette = effect === 'victory_coins'
+    ? ['#fde047', '#f59e0b', '#fbbf24']
+    : ['#fde047', '#34d399', '#f43f5e', '#38bdf8', '#fb923c'];
+  for (let i = 0; i < count; i++) {
+    const piece = document.createElement('span');
+    piece.className = 'cafe-victory-piece';
+    if (effect === 'victory_coins') {
+      piece.textContent = '🪙';
+      piece.style.fontSize = (18 + (i % 4) * 5) + 'px';
+      piece.style.left = ((i * 37) % 94 + 3) + '%';
+      piece.style.top = '-24px';
+      piece.animate([
+        { transform: 'translateY(0) rotate(0deg) scale(0.9)', opacity: 1 },
+        { transform: `translateY(${85 + (i % 5) * 8}dvh) rotate(${360 + (i % 3) * 180}deg) scale(1.05)`, opacity: 0.1 }
+      ], { duration: 1500 + (i % 6) * 260, delay: (i % 8) * 90, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' });
+    } else if (effect === 'victory_fireworks') {
+      const burst = i % 3;
+      const angle = ((i - burst) / 3) * (Math.PI * 2 / 12);
+      const radius = 58 + (i % 4) * 18;
+      piece.style.width = '10px';
+      piece.style.height = '10px';
+      piece.style.borderRadius = '999px';
+      piece.style.background = palette[i % palette.length];
+      piece.style.boxShadow = `0 0 12px ${palette[i % palette.length]}`;
+      piece.style.left = [28, 50, 72][burst] + '%';
+      piece.style.top = [34, 24, 38][burst] + '%';
+      piece.animate([
+        { transform: 'translate(-50%, -50%) scale(0.3)', opacity: 1 },
+        { transform: `translate(calc(-50% + ${Math.cos(angle) * radius}px), calc(-50% + ${Math.sin(angle) * radius}px)) scale(1.15)`, opacity: 1, offset: 0.65 },
+        { transform: `translate(calc(-50% + ${Math.cos(angle) * radius * 1.25}px), calc(-50% + ${Math.sin(angle) * radius * 1.25 + 24}px)) scale(0.2)`, opacity: 0 }
+      ], { duration: 1050, delay: burst * 280, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+    } else {
+      piece.style.width = (7 + (i % 4) * 2) + 'px';
+      piece.style.height = (12 + (i % 3) * 3) + 'px';
+      piece.style.borderRadius = '3px';
+      piece.style.background = palette[i % palette.length];
+      piece.style.left = ((i * 29) % 94 + 3) + '%';
+      piece.style.top = '-18px';
+      piece.animate([
+        { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
+        { transform: `translate(${(i % 2 ? 1 : -1) * (18 + (i % 4) * 10)}px, 92dvh) rotate(${240 + i * 25}deg)`, opacity: 0.15 }
+      ], { duration: 1700 + (i % 5) * 260, delay: (i % 7) * 95, easing: 'ease-out' });
+    }
+    layer.append(piece);
+  }
+  host.append(layer);
+  setTimeout(() => layer.remove(), 2900);
+}
+
+async function cafeShop(requestedTab = null) {
+  if (requestedTab) cafeShopTab = requestedTab;
   const en = typeof isEn === 'function' && isEn();
   const shopTitle = en ? 'Shop & Customize' : 'تخصيص ومتجر';
   const root = cafeDialog(shopTitle);
   const status = cafeId('cafe-dialog-status');
   try { await cafeWalletRequest(); } catch (error) { status.textContent=error.message; return; }
   if (!cafeId('cafe-dialog').open || cafeId('cafe-dialog-title').textContent !== shopTitle) return;
-  root.replaceChildren();
-  const balance = document.createElement('p');
-  balance.className = 'cafe-coins';
-  balance.textContent = (cafePracticeMode()
-    ? (en ? 'Practice Balance' : 'رصيد التدريب')
-    : (en ? 'Club Balance' : 'رصيد القعدة')) + ' · 🪙 ' + cafeWalletState.coins;
-  root.append(balance);
-  const groups = en ? [['theme','Table Theme'],['skin','Domino Tiles']] : [['theme','الطاولة'],['skin','أحجار الدومينو']];
-  for (const [group,title] of groups) {
-    const row = cafeGroup(root,title);
-    for (const [id,item] of Object.entries(cafeItems).filter(([,entry])=>entry.group===group)) {
-      const owned = !item.cost || cafeWalletState.owned.includes(id);
-      const itemTitle = typeof cafeItemLabel === 'function' ? cafeItemLabel(id, item.label) : item.label;
-      const stateLabel = cafeWalletState[group]===id
-        ? (en ? 'Selected' : 'مُختار')
-        : owned ? (en ? 'Owned' : 'متاح') : item.cost + ' 🪙';
-      const button = cafeButton(itemTitle + ' · ' + stateLabel, async()=>{
-        button.disabled=true;
-        try { await cafeWalletRequest(id); await cafeShop(); }
-        catch(error) { status.textContent=error.message; button.disabled=false; }
-      });
-      if(group==='skin') {
-        const sample=document.createElement('span');
-        sample.className='shop-tile-preview';sample.dataset.cafeSkin=id;
-        sample.innerHTML=createTileHTML({a:2,b:5},{orientation:'horizontal',halfSize:14});
-        button.prepend(sample);
+
+  function renderShopBody() {
+    root.replaceChildren();
+    status.textContent = '';
+    const balance = document.createElement('p');
+    balance.className = 'cafe-coins';
+    balance.textContent = (cafePracticeMode()
+      ? (en ? 'Practice Balance' : 'رصيد التدريب')
+      : (en ? 'Club Balance' : 'رصيد القعدة')) + ' · 🪙 ' + cafeWalletState.coins;
+    root.append(balance);
+
+    const tabs = [
+      ['theme', en ? 'Tables' : 'الطاولات'],
+      ['skin', en ? 'Tiles' : 'الأحجار'],
+      ['avatar', en ? 'Avatars' : 'الشخصيات'],
+      ['throw', en ? 'Throws' : 'الرميات'],
+      ['victory', en ? 'Victory' : 'الفوز']
+    ];
+    const tabBar = document.createElement('div');
+    tabBar.className = 'cafe-shop-tabs';
+    tabBar.setAttribute('role', 'tablist');
+    for (const [id, label] of tabs) {
+      const tabBtn = cafeButton(label, () => {
+        cafeShopTab = id;
+        renderShopBody();
+      }, 'cafe-shop-tab');
+      tabBtn.setAttribute('role', 'tab');
+      tabBtn.setAttribute('aria-selected', String(cafeShopTab === id));
+      tabBar.append(tabBtn);
+    }
+    root.append(tabBar);
+
+    const buyOrEquip = async (id, btn) => {
+      btn.disabled = true;
+      status.textContent = '';
+      try {
+        await cafeWalletRequest(id);
+        renderShopBody();
+      } catch (error) {
+        status.textContent = error.message;
+        btn.disabled = false;
       }
-      button.dataset.sample=id;
-      button.setAttribute('aria-pressed',String(cafeWalletState[group]===id));
-      row.append(button);
+    };
+
+    if (cafeShopTab === 'theme' || cafeShopTab === 'skin') {
+      const grid = document.createElement('div');
+      grid.className = 'cafe-options cafe-shop-grid-2';
+      for (const [id, item] of Object.entries(cafeItems).filter(([, entry]) => entry.group === cafeShopTab)) {
+        const owned = !item.cost || cafeWalletState.owned.includes(id);
+        const selected = cafeWalletState[cafeShopTab] === id;
+        const itemTitle = typeof cafeItemLabel === 'function' ? cafeItemLabel(id, item.label) : item.label;
+        const badge = selected ? (en ? 'Selected ✓' : 'مُختار ✓') : owned ? (en ? 'Owned' : 'متاح') : `🔒 ${item.cost} 🪙`;
+        const button = cafeButton('', () => buyOrEquip(id, button), 'cafe-shop-card');
+        if (cafeShopTab === 'skin') {
+          const sample = document.createElement('span');
+          sample.className = 'shop-tile-preview';
+          sample.dataset.cafeSkin = id;
+          sample.innerHTML = createTileHTML({ a: 2, b: 5 }, { orientation: 'horizontal', halfSize: 14 });
+          button.append(sample);
+        }
+        const nameEl = document.createElement('strong');
+        nameEl.textContent = itemTitle;
+        const priceEl = document.createElement('small');
+        priceEl.className = 'cafe-shop-price';
+        priceEl.textContent = badge;
+        button.append(nameEl, priceEl);
+        button.dataset.sample = id;
+        button.setAttribute('aria-pressed', String(selected));
+        grid.append(button);
+      }
+      root.append(grid);
+      return;
+    }
+
+    if (cafeShopTab === 'avatar') {
+      const grid = document.createElement('div');
+      grid.className = 'cafe-options cafe-shop-grid-3';
+      const currentAvatar = account?.avatar || config.selectedCharId;
+      for (const char of CHARACTERS.filter(c => cafePortraits[c.id])) {
+        const shopId = typeof cafeAvatarShopId === 'function' ? cafeAvatarShopId(char.id) : null;
+        const item = shopId ? cafeItems[shopId] : null;
+        const owned = !item || !item.cost || cafeWalletState.owned.includes(shopId) || currentAvatar === char.id;
+        const selected = currentAvatar === char.id;
+        const label = typeof charName === 'function' ? charName(char) : char.name;
+        const badge = selected ? (en ? 'Selected ✓' : 'مُختار ✓') : owned ? (item ? (en ? 'Owned' : 'متاح') : (en ? 'Free' : 'مجاني')) : `🔒 ${item.cost} 🪙`;
+        const button = cafeButton('', async () => {
+          button.disabled = true;
+          status.textContent = '';
+          try {
+            if (onlineState.watchKey) throw Error(en ? 'Customization is for seated players.' : 'التخصيص للاعبين على الطاولة.');
+            if (!owned && shopId) await cafeWalletRequest(shopId);
+            if (onlineState.active && !await onlineAction('avatar', { charId: char.id })) throw Error(en ? 'Could not update avatar.' : 'تعذّر تحديث الشخصية على الطاولة.');
+            if (engine && !onlineState.active) { seatCharacters[0] = char; renderSeats(); }
+            if (account) { account = await accountRequest('profile', { nickname: account.nickname, avatar: char.id }); renderAccount(true); }
+            else { selectCharacter(char.id); localStorage.setItem('cafe-guest-avatar', char.id); }
+            renderShopBody();
+          } catch (error) {
+            status.textContent = error.message;
+            button.disabled = false;
+          }
+        }, 'cafe-shop-card cafe-shop-avatar-card');
+        button.insertAdjacentHTML('afterbegin', renderAvatarSVG(char, 52));
+        const nameEl = document.createElement('strong');
+        nameEl.textContent = label;
+        const priceEl = document.createElement('small');
+        priceEl.className = 'cafe-shop-price';
+        priceEl.textContent = badge;
+        button.append(nameEl, priceEl);
+        button.setAttribute('aria-pressed', String(selected));
+        grid.append(button);
+      }
+      root.append(grid);
+      return;
+    }
+
+    if (cafeShopTab === 'throw') {
+      const grid = document.createElement('div');
+      grid.className = 'cafe-options cafe-shop-grid-3';
+      for (const [id, item] of Object.entries(cafeItems).filter(([, entry]) => entry.group === 'throw')) {
+        const owned = cafeWalletState.owned.includes(id);
+        const throwMeta = cafeThrows[item.throwKey];
+        const title = typeof cafeItemLabel === 'function' ? cafeItemLabel(id, item.label) : item.label;
+        const button = cafeButton('', () => owned ? null : buyOrEquip(id, button), 'cafe-shop-card');
+        const icon = document.createElement('span');
+        icon.className = 'cafe-shop-big-icon';
+        icon.textContent = throwMeta?.[0] || '🎁';
+        const nameEl = document.createElement('strong');
+        nameEl.textContent = title;
+        const priceEl = document.createElement('small');
+        priceEl.className = 'cafe-shop-price';
+        priceEl.textContent = owned ? (en ? 'Unlocked ✓' : 'مفتوحة ✓') : `🔒 ${item.cost} 🪙`;
+        button.append(icon, nameEl, priceEl);
+        button.setAttribute('aria-pressed', String(owned));
+        grid.append(button);
+      }
+      root.append(grid);
+      return;
+    }
+
+    if (cafeShopTab === 'victory') {
+      const grid = document.createElement('div');
+      grid.className = 'cafe-options cafe-shop-grid-2';
+      const icons = { victory_classic: '🏆', victory_confetti: '🎊', victory_coins: '🪙', victory_fireworks: '🎆' };
+      for (const [id, item] of Object.entries(cafeItems).filter(([, entry]) => entry.group === 'victory')) {
+        const owned = !item.cost || cafeWalletState.owned.includes(id);
+        const selected = (cafeWalletState.victory || 'victory_classic') === id;
+        const title = typeof cafeItemLabel === 'function' ? cafeItemLabel(id, item.label) : item.label;
+        const badge = selected ? (en ? 'Selected ✓' : 'مُختار ✓') : owned ? (en ? 'Owned' : 'متاح') : `🔒 ${item.cost} 🪙`;
+        const wrap = document.createElement('div');
+        wrap.className = 'cafe-victory-item';
+        const button = cafeButton('', () => buyOrEquip(id, button), 'cafe-shop-card');
+        const icon = document.createElement('span');
+        icon.className = 'cafe-shop-big-icon';
+        icon.textContent = icons[id] || '✨';
+        const nameEl = document.createElement('strong');
+        nameEl.textContent = title;
+        const priceEl = document.createElement('small');
+        priceEl.className = 'cafe-shop-price';
+        priceEl.textContent = badge;
+        button.append(icon, nameEl, priceEl);
+        button.setAttribute('aria-pressed', String(selected));
+        wrap.append(button);
+        if (id !== 'victory_classic') {
+          const previewBtn = cafeButton(en ? 'Preview ✨' : 'معاينة ✨', () => cafeCelebrateWin(id), 'cafe-shop-preview-btn');
+          wrap.append(previewBtn);
+        }
+        grid.append(wrap);
+      }
+      root.append(grid);
     }
   }
-  const portraits=cafeGroup(root, en ? 'Characters' : 'الشخصيات');
-  for (const char of CHARACTERS.filter(c=>cafePortraits[c.id])) {
-    const label = typeof charName === 'function' ? charName(char) : char.name;
-    const button=cafeButton(label, async()=>{
-      try {
-        if (onlineState.watchKey) throw Error(en ? 'Customization is for seated players.' : 'التخصيص للاعبين على الطاولة.');
-        if (onlineState.active && !await onlineAction('avatar',{charId:char.id})) throw Error(en ? 'Could not update avatar.' : 'تعذّر تحديث الشخصية على الطاولة.');
-        if (engine && !onlineState.active) { seatCharacters[0]=char; renderSeats(); }
-        if (account) { account = await accountRequest('profile',{ nickname:account.nickname,avatar:char.id }); renderAccount(true); }
-        else { selectCharacter(char.id); localStorage.setItem('cafe-guest-avatar',char.id); }
-        await cafeShop();
-      } catch(error) { status.textContent=error.message; }
-    });
-    button.setAttribute('aria-pressed',String((account?.avatar || config.selectedCharId)===char.id));
-    button.insertAdjacentHTML('afterbegin',renderAvatarSVG(char,48));
-    portraits.append(button);
-  }
+  renderShopBody();
 }
 function cafeSoundMenu() {
   const en = typeof isEn === 'function' && isEn();
@@ -343,10 +529,10 @@ function cafeFlight(from,to,key) {
       impact(seat,true);
       if (!sounded) { CafeAudio.play(cafeThrows[key][2]?key:'pick'); sounded=true; }
       if (cafeThrows[key][2] && !reduced) {
-        const sparks=8;
+        const sparks=key==='bomb'?16:8;
         for (let k=0;k<sparks;k++) {
           const angle=(Math.PI*2*k)/sparks;
-          const dist=24+(k%2)*6;
+          const dist=(key==='bomb'?34:24)+(k%2)*8;
           const spark=document.createElement('i'); spark.className='cafe-spark';
           Object.assign(spark.style,{left:end.x+'px',top:end.y+'px'});cafeId('app').append(spark);
           spark.animate([
@@ -374,8 +560,9 @@ function cafeInteract(seat) {
   for (const paid of [false,true]) {
     const row=cafeGroup(root,paid?tr('رميات القهوة', 'Cafe throwables'):tr('إيموجي', 'Emoji'));
     row.classList.add('cafe-throw-grid');
-    const english = { laugh:'Laugh', angry:'Angry', clap:'Clap', shock:'Surprised', wink:'Wink', tea:'Tea glass', tomato:'Tomato', rose:'Rose', tarboosh:'Tarboosh', applause:'Applause' };
-    for (const [key,[glyph,label,cost]] of Object.entries(cafeThrows).filter(([,v])=>Boolean(v[2])===paid)) {
+    const english = { laugh:'Laugh', angry:'Angry', clap:'Clap', shock:'Surprised', wink:'Wink', tea:'Tea glass', tomato:'Tomato', rose:'Rose', tarboosh:'Tarboosh', applause:'Applause', shibshib:'Cafe Slipper', coffee:'Egyptian Coffee', bomb:'X Bomb' };
+    for (const [key,[glyph,label,cost,shopItem]] of Object.entries(cafeThrows).filter(([,v])=>Boolean(v[2])===paid)) {
+      if (shopItem && !cafeWalletState.owned.includes(shopItem)) continue;
       const name=tr(label, english[key]);
       const button=cafeButton('',async()=>{
         const status=cafeId('cafe-dialog-status');

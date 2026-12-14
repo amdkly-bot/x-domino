@@ -34,7 +34,7 @@ const memeArtwork = Object.fromEntries(await Promise.all(faceNames.map(async nam
   return [name, hashedAsset(name + '.jpg', 'image/jpeg', image)];
 })));
 const cafeArt = {};
-for (const name of ['cafe', 'navy', 'captain', 'beats', 'afandi', 'uncle', 'layla', 'sailor', 'saidi', 'bald']) {
+for (const name of ['cafe', 'navy', 'captain', 'beats', 'afandi', 'uncle', 'layla', 'sailor', 'saidi', 'bald', 'pasha', 'moallema', 'khawaga', 'king']) {
   const bytes = await readFile(new URL('./worker/media/cafe/' + name + '.jpg', import.meta.url));
   cafeArt[name] = hashedAsset(name + '.jpg', 'image/jpeg', bytes);
 }
