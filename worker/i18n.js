@@ -200,6 +200,7 @@
         sec25: { ar: '٢٥ ث', en: '25s' },
         sec30: { ar: '٣٠ ث', en: '30s' },
         sec40: { ar: '٤٠ ث', en: '40s' },
+        sec50: { ar: '٥٠ ث', en: '50s' },
         quickAllHint: { ar: '«الكل» بتقبل أي قيمة عند البحث عن طاولة.', en: '"All" matches any table setting when searching.' },
         startAllHint: { ar: 'عند بدء ماتش، «الكل» بتختار قيمة من الاختيارات تلقائيًا.', en: 'When starting a match, "All" picks a supported value automatically.' },
         orientationLabel: { ar: 'اتجاه اللعب', en: 'Table Orientation' },

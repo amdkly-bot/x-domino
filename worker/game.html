@@ -924,6 +924,7 @@
               <button type="button" data-seconds="25" aria-pressed="false" onclick="UI.selectSetting('turnSeconds', 25)" data-i18n="sec25" class="setting-control py-1.5 rounded-xl text-xs font-extrabold">٢٥ ث</button>
               <button type="button" data-seconds="30" aria-pressed="false" onclick="UI.selectSetting('turnSeconds', 30)" data-i18n="sec30" class="hidden setting-control py-1.5 rounded-xl text-xs font-extrabold">٣٠ ث</button>
               <button type="button" data-seconds="40" aria-pressed="false" onclick="UI.selectSetting('turnSeconds', 40)" data-i18n="sec40" class="hidden setting-control py-1.5 rounded-xl text-xs font-extrabold">٤٠ ث</button>
+              <button type="button" data-seconds="50" aria-pressed="false" onclick="UI.selectSetting('turnSeconds', 50)" data-i18n="sec50" class="hidden setting-control py-1.5 rounded-xl text-xs font-extrabold">٥٠ ث</button>
             </div>
           </div>
         </div>
@@ -2107,7 +2108,7 @@
     const defaultTurnSeconds = 20;
     const matchLimits = [101, 151];
     const matchDurations = [15, 20, 25];
-    const fivesDurations = [20, 30, 40];
+    const fivesDurations = [30, 40, 50];
 
     function resolveMatchSetting(value, options, fallback) {
       if (value === 'all') return options[Math.floor(Math.random() * options.length)];
@@ -2117,11 +2118,11 @@
     const botDelayMs = 2000;
 
     function matchTurnSeconds(value) {
-      return [10, 15, 20, 25, 30, 40].includes(value) ? value : defaultTurnSeconds;
+      return [10, 15, 20, 25, 30, 40, 50].includes(value) ? value : defaultTurnSeconds;
     }
 
     function resolveRoomTurnSeconds(value, variant) {
-      if (variant === 'fives') return fivesDurations.includes(value) ? value : defaultTurnSeconds;
+      if (variant === 'fives') return fivesDurations.includes(value) ? value : fivesDurations[0];
       return resolveMatchSetting(value, matchDurations, defaultTurnSeconds);
     }
 
@@ -4874,7 +4875,7 @@
       }
 
       function configuredTurnSeconds(variant) {
-        return variant === 'fives' ? (config.fivesTurnSeconds ?? defaultTurnSeconds) : config.turnSeconds;
+        return variant === 'fives' ? (config.fivesTurnSeconds ?? fivesDurations[0]) : config.turnSeconds;
       }
 
       function settingsGameVariant() {
@@ -4886,7 +4887,7 @@
         const fives = variant === 'fives';
         for (const button of document.querySelectorAll('[data-seconds]')) {
           const value = Number(button.dataset.seconds);
-          const visible = fives ? fivesDurations.includes(value) : ![30, 40].includes(value);
+          const visible = fives ? fivesDurations.includes(value) : !fivesDurations.includes(value);
           button.classList.toggle('hidden', !visible);
           button.setAttribute('aria-pressed', String(visible && String(configuredTurnSeconds(variant)) === button.dataset.seconds));
         }
