@@ -912,7 +912,11 @@
               <button type="button" data-limit="101" aria-pressed="false" onclick="UI.selectSetting('targetLimit', 101)" class="setting-control py-1.5 rounded-xl text-xs font-extrabold">101</button>
               <button type="button" data-limit="151" aria-pressed="false" onclick="UI.selectSetting('targetLimit', 151)" class="setting-control py-1.5 rounded-xl text-xs font-extrabold">151</button>
             </div>
-            <p id="fives-match-limit" hidden class="text-sm font-bold text-amber-100">51</p>
+            <div id="fives-match-limit" hidden>
+              <input type="number" min="1" step="1" value="51" aria-labelledby="limit-setting-label" aria-describedby="fives-limit-hint"
+                oninput="UI.selectSetting('fivesTargetLimit', this.valueAsNumber)" class="w-full bg-stone-900 rounded-lg px-2 py-1 text-sm font-bold text-amber-100">
+              <p id="fives-limit-hint" class="mt-1 text-xs text-amber-100" data-i18n="fivesLimitHint">بعد نهاية الجولة، صاحب أعلى رصيد يكسب العشرة لو وصل للحد أو عدّاه.</p>
+            </div>
           </div>
 
           <div class="rounded-2xl border border-amber-800/50 bg-stone-950/80 p-2.5">
@@ -3137,7 +3141,7 @@
             charId: config.selectedCharId,
             variant: selectedVariant || 'x',
             ...(selectedVariant === 'classic' ? { classicScoring: normalizeClassicScoring(selectedClassicScoring) } : {}),
-            targetLimit: config.targetLimit,
+            targetLimit: configuredTargetLimit(selectedVariant),
             turnSeconds: configuredTurnSeconds(selectedVariant),
             ...(solo ? { botDifficulty: document.getElementById('bot-difficulty').value } : {}),
             ...roomOptions()
@@ -4874,6 +4878,10 @@
         renderHeaderUser();
       }
 
+      function configuredTargetLimit(variant) {
+        return variant === 'fives' ? resolveFivesMatchLimit(config.fivesTargetLimit) : config.targetLimit;
+      }
+
       function configuredTurnSeconds(variant) {
         return variant === 'fives' ? (config.fivesTurnSeconds ?? fivesDurations[0]) : config.turnSeconds;
       }
@@ -4894,6 +4902,11 @@
       }
 
       function selectSetting(key, val) {
+        if (key === 'fivesTargetLimit') {
+          config.fivesTargetLimit = val;
+          clearPublicSuggestion();
+          return;
+        }
         const field = key === 'targetLimit' ? 'limit' : 'seconds';
         if (key === 'turnSeconds' && settingsGameVariant() === 'fives') config.fivesTurnSeconds = val;
         else config[key] = val;
@@ -4943,7 +4956,8 @@
           variant: selectedVariant || 'x',
           ...(classicScoring ? { classicScoring } : {}),
           numPlayers: seatCount,
-          targetLimit: resolveMatchSetting(config.targetLimit, matchLimits, 101),
+          targetLimit: selectedVariant === 'fives'
+            ? configuredTargetLimit(selectedVariant) : resolveMatchSetting(config.targetLimit, matchLimits, 101),
           playerNames: names,
           botDifficulty: document.getElementById('bot-difficulty').value
         });

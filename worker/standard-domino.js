@@ -1,5 +1,6 @@
 const dominoVariants = ['x', 'classic', 'fives'];
 const fivesMatchLimit = 51;
+const resolveFivesMatchLimit = value => Number.isSafeInteger(value) && value > 0 ? value : fivesMatchLimit;
 const fivesArms = ['left', 'right', 'top', 'bottom'];
 const dominoVariant = value => dominoVariants.includes(value) ? value : 'x';
 const normalizeClassicScoring = value => value === 'individual' ? 'individual' : 'pairs';
@@ -32,7 +33,7 @@ class StandardDominoEngine extends XDominoEngine {
     this.variant = config.variant;
     this.botDifficulty = normalizeBotDifficulty(config.botDifficulty);
     if (classicScoring) this.classicScoring = classicScoring;
-    if (this.variant === 'fives') this.targetLimit = fivesMatchLimit;
+    if (this.variant === 'fives') this.targetLimit = resolveFivesMatchLimit(config.targetLimit);
   }
 
   startRound() {
@@ -78,7 +79,7 @@ class StandardDominoEngine extends XDominoEngine {
   }
 
   get usesFourArms() {
-    return this.variant === 'fives' && this.targetLimit === fivesMatchLimit;
+    return this.variant === 'fives';
   }
 
   get usesPartners() {
@@ -137,8 +138,7 @@ class StandardDominoEngine extends XDominoEngine {
     this.turnState = 'NORMAL';
     if (!hand.length || (!this.usesFourArms && this.scores[seat] >= this.targetLimit)) {
       this.finishRound(seat, 'DOMINO', !hand.length);
-    }
-    else {
+    } else {
       this.currentTurn = this.nextSeat(seat);
       if ((this.variant === 'classic' && !this.stock.length) || this.usesFourArms) {
         const placement = this.lastMove;
@@ -310,7 +310,7 @@ class StandardDominoEngine extends XDominoEngine {
     }
     if (this.variant === 'classic' || (this.usesFourArms && finishType === 'DOMINO')) this.openingPriorityPlayer = winner;
     const top = Math.max(...this.scores);
-    const reachedLimit = top >= this.targetLimit && (!this.usesFourArms || finishType === 'DOMINO');
+    const reachedLimit = top >= this.targetLimit;
     this.matchOver = reachedLimit && (this.usesPartners
       ? this.scores[0] !== this.scores[1]
       : this.scores.filter(points => points === top).length === 1);

@@ -800,7 +800,7 @@
           const data = await roomRequest('', 'quickJoin', {
             variant: selectedVariant || 'x',
             ...(selectedVariant === 'classic' ? { classicScoring: normalizeClassicScoring(selectedClassicScoring) } : {}),
-            targetLimit: config.targetLimit, turnSeconds: configuredTurnSeconds(selectedVariant),
+            targetLimit: configuredTargetLimit(selectedVariant), turnSeconds: configuredTurnSeconds(selectedVariant),
             name: document.getElementById('input-player-name').value.trim(), charId: config.selectedCharId,
             ...filters
           });

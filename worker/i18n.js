@@ -134,6 +134,7 @@
         clubDescription: { ar: 'أربع لاعبين على ترابيزة واحدة.', en: 'Four players at one table.' },
         dominoVariant_x: { ar: 'إكس دومينو', en: 'X Domino' },
         dominoVariant_classic: { ar: 'الدومينو العادية', en: 'Classic Dominoes' },
+        fivesLimitHint: { ar: 'بعد نهاية الجولة، صاحب أعلى رصيد يكسب العشرة لو وصل للحد أو عدّاه.', en: 'After the round, the player with the sole highest score wins the match if they reach or pass this score.' },
         dominoVariant_fives: { ar: 'الدومينو الأمريكاني', en: 'American Dominoes · All Fives' },
         classicMode_pairs: { ar: 'زوجي · 4 لاعبين', en: 'Pairs · 4 Players' },
         classicMode_individual: { ar: 'فردي · لاعبين', en: '1v1 · 2 Players' },

@@ -450,7 +450,7 @@ async function createRoom(request, env, body, identity) {
   const variant = dominoVariant(body.variant);
   const classicScoring = variant === 'classic' ? normalizeClassicScoring(body.classicScoring) : null;
   const numPlayers = classicScoring === 'individual' ? 2 : 4;
-  const targetLimit = variant === 'fives' ? fivesMatchLimit : resolveMatchSetting(body.targetLimit, matchLimits, 101);
+  const targetLimit = variant === 'fives' ? resolveFivesMatchLimit(body.targetLimit) : resolveMatchSetting(body.targetLimit, matchLimits, 101);
   const turnSeconds = resolveRoomTurnSeconds(body.turnSeconds, variant);
   const host = { ...player(body, identity), lastSeenAt: now, lobbyReady: true };
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -491,7 +491,7 @@ async function createRoom(request, env, body, identity) {
 async function quickJoinRoom(db, body, identity) {
   const variant = dominoVariant(body.variant);
   const classicScoring = variant === 'classic' ? normalizeClassicScoring(body.classicScoring) : null;
-  const targetLimit = variant === 'fives' ? fivesMatchLimit
+  const targetLimit = variant === 'fives' ? resolveFivesMatchLimit(body.targetLimit)
     : body.targetLimit === 'all' ? null : resolveMatchSetting(body.targetLimit, matchLimits, 101);
   const turnSeconds = body.turnSeconds === 'all' && variant !== 'fives' ? null : resolveRoomTurnSeconds(body.turnSeconds, variant);
   const now = Date.now();
@@ -504,7 +504,6 @@ async function quickJoinRoom(db, body, identity) {
     const room = JSON.parse(row.payload);
     if (effectiveRoomExpiry(room, row.expires_at) <= now || dominoVariant(room.variant) !== variant) return [];
     if (variant === 'classic' && normalizeClassicScoring(room.classicScoring) !== classicScoring) return [];
-    if (variant === 'fives' && room.targetLimit !== fivesMatchLimit) return [];
     if (Object.hasOwn(room.forfeitedSeats ?? {}, identity.uid)) return [];
     const mine = room.seats.some(seat => seat.uid === identity.uid);
     const live = room.seats.some(seat => !seat.isBot && !seat.away && now - seat.lastSeenAt < disconnectMs);

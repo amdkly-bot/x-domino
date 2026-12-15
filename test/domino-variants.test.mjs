@@ -146,7 +146,7 @@ test('All Fives locks one arm per seat, scores the fourth arm and counts a termi
   const tile = (id, a, b) => ({id, a, b});
   const engine = createEngine({variant:'fives',targetLimit:151});
   engine.startRound();
-  assert.equal(engine.targetLimit,51);
+  assert.equal(engine.targetLimit,151);
   engine.currentTurn = 0;
   engine.hands[0] = [tile('opening',6,6),tile('south',0,6),tile('spare',0,1)];
   engine.hands[1] = [tile('west',5,6),tile('double',5,5),tile('spare-a',2,3)];
@@ -187,26 +187,32 @@ test('room picks preserve the game type, separate quick matching, and keep the s
     };
   };
   const players = Array.from({length:4}, client);
-  const {body: room} = await players[0]('', {action:'createPublic', variant:'fives', targetLimit:151, turnSeconds:40});
+  const {body: room} = await players[0]('', {action:'createPublic', variant:'fives', targetLimit:75, turnSeconds:40});
   assert.equal(room.variant, 'fives');
-  assert.equal(room.targetLimit, 51);
+  assert.equal(room.targetLimit, 75);
+  const defaultRoom = await client()('', {action:'create', variant:'fives'});
+  assert.equal(defaultRoom.body.targetLimit, 51);
+  const exact = await players[3]('', {action:'quickJoin', variant:'fives', targetLimit:75, turnSeconds:40});
+  assert.equal(exact.body.roomCode, room.roomCode);
   assert.equal(room.turnSeconds, 40);
   const classic = await client()('', {action:'quickJoin', variant:'classic'});
   assert.equal(classic.body.quickJoin, 'empty');
   const path = '/' + room.roomCode;
-  for (const member of players.slice(1)) assert.equal((await member(path, {action:'join'})).body.variant, 'fives');
+  for (const member of players.slice(1,3)) assert.equal((await member(path, {action:'join'})).body.variant, 'fives');
   for (const member of players) assert.equal((await member(path, {action:'lobbyReady', ready:true})).status, 200);
   const {body: started} = await players[0](path, {action:'start', gameRevision:0});
   assert.equal(started.engineState.variant, 'fives');
-  assert.equal(started.engineState.targetLimit, 51);
+  assert.equal(started.engineState.targetLimit, 75);
   assert.equal(started.turnSeconds, 40);
   assert.ok(started.timerEndsAt - started.serverNow > 39000);
   assert.equal(started.engineState.stockCount, 0);
   assert.equal(Object.hasOwn(started.engineState, 'stock'), false);
   assert.ok(started.engineState.hands[1].every(tile => tile === null));
   const seat = started.engineState.currentTurn;
-  const shooter = players[seat];
-  const {body: view} = await shooter(path);
+  const views = await Promise.all(players.map(member => member(path)));
+  const shooterIndex = views.findIndex(({body}) => body.mySeat === seat);
+  const shooter = players[shooterIndex];
+  const view = views[shooterIndex].body;
   const rank = item => item.a === item.b ? 13 + item.a : item.a + item.b;
   const tile = view.engineState.hands[seat].sort((a,b)=>rank(b)-rank(a))[0];
   assert.ok(tile);
@@ -261,30 +267,34 @@ test('Classic skips blocked seats and the round winner opens the next deal', () 
   assert.deepEqual([...engine.getLegalMovesForPlayer(2)].map(move=>move.tileId),['small','mixed']);
 });
 
-test('reaching 51 waits for a player to empty their hand before deciding the match', () => {
-  const engine = createEngine({variant:'fives'});
-  engine.startRound();
-  engine.board.center = {tile:{a:6,b:6},player:0};
-  for (const arm of Object.values(engine.board.arms)) {
-    arm.openValue = 5;
-    arm.tiles = [{isDouble:false}];
-  }
-  engine.turnState = 'NORMAL';
-  engine.currentTurn = 1;
-  engine.scores[1] = 46;
-  engine.hands[1] = [{id:'double',a:5,b:5},{id:'spare',a:0,b:1}];
-  engine.hands[2] = [{id:'last-five',a:0,b:5}];
-  assert.equal(engine.playTile(1,'double','left').ok,true);
-  assert.equal(engine.scores[1],51);
-  assert.equal(engine.hands[1].length,1);
-  assert.equal(engine.turnState,'NORMAL');
-  assert.equal(engine.matchOver,false);
-  assert.equal(engine.currentTurn,2);
-  assert.equal(engine.playTile(2,'last-five','right').ok,true);
-  assert.equal(engine.roundSummary.finisherSeat,2);
-  assert.equal(engine.matchOver,true);
-  assert.equal(engine.scores[1],51);
-});
+for (const [limit, startingScore, spare, expected, wins] of [
+  [undefined,46,1,51,true], [75,73,1,78,true], [51,46,5,50,false]
+]) {
+  test('American match checks the final round score against ' + (limit ?? 51) + ' with spare ' + spare, () => {
+    const engine = createEngine({variant:'fives',targetLimit:limit});
+    engine.startRound();
+    assert.equal(engine.usesFourArms,true);
+    engine.board.center = {tile:{a:6,b:6},player:0};
+    for (const arm of Object.values(engine.board.arms)) {
+      arm.openValue = 5;
+      arm.tiles = [{isDouble:false}];
+    }
+    engine.turnState = 'NORMAL';
+    engine.currentTurn = 1;
+    engine.scores[1] = startingScore;
+    engine.hands[1] = [{id:'double',a:5,b:5},{id:'spare',a:1,b:spare}];
+    engine.hands[2] = [{id:'last-five',a:0,b:5}];
+    assert.equal(engine.playTile(1,'double','left').ok,true);
+    assert.equal(engine.scores[1],startingScore+5);
+    assert.equal(engine.matchOver,false);
+    assert.equal(engine.turnState,'NORMAL');
+    assert.equal(engine.playTile(2,'last-five','right').ok,true);
+    assert.equal(engine.turnState,'ROUND_OVER');
+    assert.equal(engine.roundSummary.finisherSeat,2);
+    assert.equal(engine.scores[1],expected);
+    assert.equal(engine.matchOver,wins);
+  });
+}
 
 test('four fives score four points or five with a 5/5 at one of the ends', () => {
   const engine = createEngine({variant:'fives'});
@@ -351,7 +361,7 @@ test('All Fives automatically skips blocked seats during and after arm opening',
   assert.equal(engine.publicEvents.at(-1).player,1);
 });
 
-test('a blocked American round ends without a winner or match finish', () => {
+test('a blocked American round can settle the match without a round finisher', () => {
   const engine = createEngine({variant:'fives'});
   engine.startRound();
   engine.board.center = {tile:{a:6,b:6},player:0};
@@ -366,7 +376,7 @@ test('a blocked American round ends without a winner or match finish', () => {
   engine.scores = [0,0,51,0];
   assert.equal(engine.drawOrPass(0).ok,true);
   assert.equal(engine.roundSummary.finisherSeat,null);
-  assert.equal(engine.matchOver,false);
+  assert.equal(engine.matchOver,true);
   assert.deepEqual([...engine.scores],[0,0,51,0]);
 });
 
@@ -445,7 +455,7 @@ test('Classic professional partners avoid feeding an opponent who already passed
   assert.equal(engine.chooseBotMove(0).tileId, 'opens');
 });
 
-test('training rooms retain the requested bot difficulty in the engine', async t => {
+test('training rooms preserve bot difficulty and persist a win at a custom target', async t => {
   const {env, sqlite} = localDatabase();
   t.after(() => sqlite.close());
   const id = randomUUID();
@@ -456,10 +466,42 @@ test('training rooms retain the requested bot difficulty in the engine', async t
     .run(createHash('sha256').update(token).digest('hex'),id,Date.now()+60000);
   const response = await worker.fetch(new Request('https://domino.test/api/rooms', {
     method:'POST',headers:{Cookie:'__Host-domino_session='+token,'Content-Type':'application/json'},
-    body:JSON.stringify({action:'solo',variant:'fives',botDifficulty:'easy'})
+    body:JSON.stringify({action:'solo',variant:'fives',botDifficulty:'easy',targetLimit:75})
   }),env);
   assert.equal(response.status, 201);
   const room = await response.json();
   assert.equal(room.botDifficulty, 'easy');
+  assert.equal(room.engineState.targetLimit,75);
   assert.equal(JSON.parse(sqlite.prepare('SELECT payload FROM rooms').get().payload).engine.botDifficulty, 'easy');
+
+  const stored = JSON.parse(sqlite.prepare('SELECT payload FROM rooms').get().payload);
+  const engine = stored.engine;
+  engine.board.center = {tile:{a:6,b:6},player:0};
+  for (const arm of Object.values(engine.board.arms)) {
+    arm.openValue = 5;
+    arm.tiles = [{tile:{a:5,b:6},player:2,inward:6,outward:5,isDouble:false}];
+  }
+  engine.turnState = 'NORMAL';
+  engine.currentTurn = 0;
+  engine.scores[0] = 72;
+  engine.hands[0] = [{id:'double',a:5,b:5}];
+  stored.clockSeat = 0;
+  stored.turnDueAt = Date.now()+50000;
+  stored.botDueAt = null;
+  sqlite.prepare('UPDATE rooms SET payload=? WHERE code=?').run(JSON.stringify(stored),room.roomCode);
+
+  const last = await worker.fetch(new Request('https://domino.test/api/rooms/'+room.roomCode, {
+    method:'POST',headers:{Cookie:'__Host-domino_session='+token,'Content-Type':'application/json'},
+    body:JSON.stringify({action:'play',roomId:room.roomCode,roundNumber:1,turnVersion:room.turnVersion,
+      moveId:randomUUID(),tileId:'double',arm:'left'})
+  }),env);
+  assert.equal(last.status,200);
+  const finished = await last.json();
+  assert.equal(finished.engineState.matchOver,true);
+  assert.equal(finished.engineState.roundSummary.finisherSeat,0);
+  assert.equal(finished.engineState.hands[0].length,0);
+  const result = sqlite.prepare('SELECT target_limit, score FROM match_details WHERE account_id=?').get(id);
+  assert.equal(result.target_limit,75);
+  assert.equal(result.score,77);
+  assert.equal(sqlite.prepare('SELECT place FROM match_results WHERE account_id=?').get(id).place,1);
 });
