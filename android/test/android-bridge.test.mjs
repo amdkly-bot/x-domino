@@ -15,6 +15,9 @@ test('the Android shell loads one copy of each game asset without embedded media
   const style = html.match(/href="\/(assets\/game\.[a-f\d]+\.css)"/)[1];
   const module = await readFile(new URL(script, assets), 'utf8');
   const css = await readFile(new URL(style, assets), 'utf8');
+  assert.match(html, /id="game-hall"/);
+  const covers = css.match(/url\("\/(assets\/games\.[a-f\d]+\.jpg)"\)/)[1];
+  assert.ok((await readFile(new URL(covers, assets))).length > 0);
   assert.match(css, /#timer-pill/);
   const videos = [...new Set([...module.matchAll(/\/(assets\/[\w.-]+\.mp4)/g)].map(match => match[1]))];
   assert.ok(videos.length >= 3);
@@ -22,6 +25,18 @@ test('the Android shell loads one copy of each game asset without embedded media
     const file = await readFile(new URL(path, assets));
     assert.equal(file.toString('ascii', 4, 8), 'ftyp');
   }
+});
+
+test('the Android games entrance runs locally and routes only online boards or dominoes to the shell', async () => {
+  const source = await readFile(new URL('../web/android-client.js', import.meta.url),'utf8');
+  const document = {documentElement:{dataset:{}}};
+  const location = new URL('https://appassets.androidplatform.net/?mode=hall');
+  const window = {};
+  vm.runInNewContext(source,{document,location,window,URL,URLSearchParams,Response});
+  assert.equal(document.documentElement.dataset.androidMode,'hall');
+  const main = await readFile(new URL('../src/com/hammadali/xdomino/MainActivity.java', import.meta.url),'utf8');
+  assert.match(main,/onCreate\(Bundle state\)[^}]+showGames\(\)/);
+  assert.match(main,/GameAssets\.ORIGIN \+ "\/\?mode=hall"/);
 });
 
 test('Android host processes a two-player room through the bundled engine and SQL bridge', async t => {

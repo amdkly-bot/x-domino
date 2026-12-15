@@ -635,10 +635,12 @@
   <span id="friends-alert" role="status"></span>
 
 
+  <main id="game-hall" hidden></main>
   <main id="club-home" aria-labelledby="club-title">
     <div class="club-wrap">
       <header class="club-header">
         <div class="club-header-left">
+          <button id="back-to-games" class="club-install-btn" type="button">الألعاب</button>
           <button id="club-install-btn" class="club-install-btn" type="button" aria-label="تحميل وتثبيت تطبيق إكس دومينو" data-i18n-aria="installAria">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>
             <span data-i18n="installBtn">تحميل التطبيق</span>
@@ -2539,6 +2541,7 @@
      * 5. EGYPTIAN CAFE UI & CONTROLLER (UI)
      * ============================================================================
      */
+    // BOARD_GAMES
     const UI = (() => {
       const CHARACTERS = [
         { id: 'moallem', name: 'المعلم حنفي', role: 'صاحب القهوة', bg: '#78350f', accent: '#fbbf24', skin: '#d99b66', hat: 'tarboosh' },
@@ -2819,6 +2822,7 @@
     // CAFE_VIEW
     // CLUB_UI
     // CLUB_HOME
+    // GAME_HALL
 
       function escapeHTML(value) {
         const characters = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -5033,11 +5037,18 @@
       window.addEventListener('DOMContentLoaded', () => {
         document.documentElement.dataset.cafeTheme ||= 'cafe';
         applyDomTranslations();
+        if (document.documentElement.dataset.androidMode === 'hall') {
+          document.getElementById('app').inert = true;
+          document.addEventListener('pointerdown', SoundFX.unlock, { once:true });
+          initGameHall();
+          return;
+        }
         initAvatarPicker();
         const guestFace=localStorage.getItem('cafe-guest-avatar');
         if (cafePortraits[guestFace]) selectCharacter(guestFace);
         renderHeaderUser();
         initClubHome();
+        initGameHall();
         if (performanceReport) {
           for (const button of document.querySelectorAll('[data-performance-button]')) button.hidden = false;
           requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -5102,7 +5113,7 @@
             else if (section==='account') openClubAccount();
             else if (section==='online') showOnlineHome();
           }
-          if (section!=='account') restoreOnlineSeat(roomInviteCode());
+          if (section!=='account' && (roomInviteCode() || !params.has('board'))) restoreOnlineSeat(roomInviteCode());
         }
       });
 

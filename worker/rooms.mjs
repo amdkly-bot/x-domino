@@ -727,6 +727,7 @@ function roomExpiry(room, previous, expiresAt, now) {
 
 async function cleanupRooms(db, now) {
   await db.batch([
+    db.prepare('DELETE FROM board_rooms WHERE code IN (SELECT code FROM board_rooms WHERE expires_at <= ? ORDER BY expires_at LIMIT 100)').bind(now),
     db.prepare('DELETE FROM rooms WHERE code IN (SELECT code FROM rooms WHERE expires_at <= ? ORDER BY expires_at LIMIT 100)').bind(now),
     db.prepare(`
       DELETE FROM rooms WHERE code IN (
@@ -1143,6 +1144,8 @@ export default {
 
     const route = pathname.match(/^\/api\/rooms(?:\/([A-HJ-NP-Z2-9]{8}))?$/);
     try {
+      const boardRoute = pathname.match(/^\/api\/boards(?:\/([A-HJ-NP-Z2-9]{8}))?$/);
+      if (boardRoute) return await handleBoardRoom(request,env,boardRoute[1]);
       if (pathname === '/api/cafe') return await handleCafe(request,env);
       if (pathname === '/api/account') return await handleAccount(request, env);
       if (pathname === '/api/lobby') {

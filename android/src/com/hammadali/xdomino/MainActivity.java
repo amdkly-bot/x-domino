@@ -66,12 +66,18 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        showMenu();
+        showGames();
     }
 
     @Override public void onBackPressed() {
-        if ("offline-menu".equals(mode)) showMenu();
+        if ("hall".equals(mode)) {
+            game.evaluateJavascript("window.boardBack?.()", handled -> {
+                if ("hall".equals(mode) && !"true".equals(handled)) finish();
+            });
+        }
+        else if ("offline-menu".equals(mode)) showMenu();
         else if ("hotspot-menu".equals(mode)) showOfflineMenu();
+        else if ("domino-menu".equals(mode) || isBoardGame(mode)) showGames();
         else if (!mode.isEmpty()) goHome();
         else super.onBackPressed();
     }
@@ -102,11 +108,33 @@ public final class MainActivity extends Activity {
         return content;
     }
 
+    private boolean isBoardGame(String value) {
+        return "chess".equals(value) || "regular".equals(value) || "mahbousa".equals(value);
+    }
+
+    private void showGames() {
+        closeGame();
+        mode = "hall";
+        LinearLayout outer = scene();
+        game = new WebView(this);
+        game.setBackgroundColor(BACKGROUND);
+        GameAssets.configure(game, true);
+        game.setWebViewClient(new GameAssets(this, false, selected -> {
+            if (!"hall".equals(mode)) return;
+            if ("domino".equals(selected)) showMenu();
+            else if (isBoardGame(selected)) openGame(selected, null);
+        }));
+        outer.addView(game, new LinearLayout.LayoutParams(-1, -1));
+        game.loadUrl(GameAssets.ORIGIN + "/?mode=hall");
+    }
+
     private void showMenu() {
         LinearLayout content = menuScene("");
+        mode = "domino-menu";
         addMenuButton(content, "Online", true, () -> openGame("online", null));
         addMenuButton(content, "Offline", false, this::showOfflineMenu);
         addMenuButton(content, "حسابي", false, () -> openGame("account", null));
+        addMenuButton(content, "كل الألعاب", false, this::showGames);
     }
 
     private void showOfflineMenu() {
@@ -285,14 +313,14 @@ public final class MainActivity extends Activity {
             String title = "account".equals(mode) ? "حسابي" : "online".equals(mode) ? "Online" : "solo".equals(mode) ? "ضد الكمبيوتر" : "هوتسبوت";
             toolbar.addView(label(title, 16, GOLD, true), new LinearLayout.LayoutParams(0, dp(44), 2));
         }
-        outer.addView(toolbar, new LinearLayout.LayoutParams(-1, -2));
+        if (!isBoardGame(mode)) outer.addView(toolbar, new LinearLayout.LayoutParams(-1, -2));
         game = new WebView(this);
         game.setBackgroundColor(BACKGROUND);
         game.setKeepScreenOn("host".equals(mode));
         GameAssets.configure(game, true);
         game.getSettings().setMediaPlaybackRequiresUserGesture(false);
         outer.addView(game, new LinearLayout.LayoutParams(-1, 0, 1));
-        if ("online".equals(mode) || "account".equals(mode)) {
+        if ("online".equals(mode) || "account".equals(mode) || isBoardGame(mode)) {
             GameAssets.markOnlineApp(game);
             game.setWebViewClient(new WebViewClient() {
                 @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -309,7 +337,7 @@ public final class MainActivity extends Activity {
                     }
                 }
             });
-            game.loadUrl(ONLINE + "?section=" + mode);
+            game.loadUrl(ONLINE + (isBoardGame(mode) ? "?board=" : "?section=") + mode);
         } else {
             game.setWebViewClient(new GameAssets(this, false));
             game.addJavascriptInterface(new GameBridge(game, engine, invite), "AndroidGame");

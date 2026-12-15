@@ -24,10 +24,16 @@ final class GameAssets extends WebViewClient {
     private static final Pattern BYTE_RANGE = Pattern.compile("bytes=(\\d*)-(\\d*)");
     private final Context context;
     private final boolean engine;
+    private final java.util.function.Consumer<String> gameSelection;
 
     GameAssets(Context context, boolean engine) {
+        this(context, engine, null);
+    }
+
+    GameAssets(Context context, boolean engine, java.util.function.Consumer<String> gameSelection) {
         this.context = context;
         this.engine = engine;
+        this.gameSelection = gameSelection;
     }
 
     static void configure(WebView web, boolean savePreferences) {
@@ -45,6 +51,13 @@ final class GameAssets extends WebViewClient {
 
     @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
         Uri url = request.getUrl();
+        if (gameSelection != null && request.isForMainFrame() && isLocal(url) && "/".equals(url.getPath())) {
+            String game = url.getQueryParameter("play");
+            if ("domino".equals(game) || "chess".equals(game) || "regular".equals(game) || "mahbousa".equals(game)) {
+                view.post(() -> gameSelection.accept(game));
+                return true;
+            }
+        }
         return !isLocal(url) || !(engine ? "/android-host.html".equals(url.getPath()) : "/".equals(url.getPath()));
     }
 

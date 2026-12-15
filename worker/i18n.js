@@ -407,8 +407,11 @@
       function setSiteLanguage(nextLang) {
         const normalized = nextLang === 'en' ? 'en' : 'ar';
         siteLang = normalized;
+        const gamesLink = document.getElementById('back-to-games');
+        if (gamesLink) gamesLink.textContent = tr('كل الألعاب','All games');
         try { localStorage.setItem(langStorageKey, normalized); } catch {}
         applyDomTranslations();
+        if (document.documentElement.dataset.androidMode === 'hall') return;
         if (typeof setChatUnread === 'function') setChatUnread(onlineState.chatUnread || 0);
         const mode = document.getElementById('setup-modal')?.dataset.mode;
         if (mode) document.getElementById('club-setup-title').textContent = getSetupTitle(mode);

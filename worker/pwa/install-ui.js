@@ -10,7 +10,7 @@
   const appUrl = new URL('/', location.origin).href;
   if (/\bXDominoAndroid\/1\b/.test(navigator.userAgent)) window.AndroidApp = true;
   const isNativeApk = () => Boolean(window.AndroidApp) || location.hostname === 'appassets.androidplatform.net';
-  const atTable = () => document.body?.classList.contains('at-table');
+  const atTable = () => document.body?.classList.contains('at-table') || document.body?.classList.contains('board-playing');
 
   function updateInstallControls() {
     const nativeApk = isNativeApk();

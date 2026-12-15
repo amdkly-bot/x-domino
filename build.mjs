@@ -87,7 +87,21 @@ if (!native) {
   }
 }
 const variants = await readWorkerText('standard-domino.js');
+const chessLibrary = await readWorkerText('vendor/chess.cjs');
+const boardRules = await readWorkerText('board-games.js');
+const boardBundle = `const BoardGames = (() => {
+  const exports = {};
+  ${chessLibrary}
+  ${boardRules}
+  return createBoardGames(exports.Chess);
+})();`;
+const boardRooms = await readWorkerText('board-rooms.mjs');
+const hall = await readWorkerText('board-view.js') + '\n' + await readWorkerText('game-hall.js');
+const covers = hashedAsset('games.jpg','image/jpeg',await readFile(new URL('./worker/media/games.jpg',import.meta.url)));
+const hallStyles = (await readWorkerText('game-hall.css')).replace('games.jpg',covers);
 const assembled = template
+  .replace('// BOARD_GAMES', () => boardBundle)
+  .replace('// GAME_HALL', () => hall)
   .replace('    // STANDARD_DOMINO', () => variants)
   .replace('<!-- ANDROID_PACKAGE_LINK -->', androidLink)
   .replace('// CAFE_AUDIO', () => audio)
@@ -133,7 +147,7 @@ for (const icon of manifest.icons) icon.src = icons[icon.src] ?? icon.src;
 pwaAssets['/app.webmanifest'].bytes = Buffer.from(JSON.stringify(manifest));
 
 const script = hashedAsset('game.js', 'text/javascript; charset=utf-8', code);
-const styles = hashedAsset('game.css', 'text/css; charset=utf-8', utilities + '\n' + clubStyles + '\n' + tableStyles);
+const styles = hashedAsset('game.css', 'text/css; charset=utf-8', [utilities,clubStyles,tableStyles,hallStyles].join('\n'));
 let html = assembled.replace(moduleScript, `<script type="module" src="${script}"></script>`)
   .replace('<!-- GAME_UTILITIES -->', `<link rel="stylesheet" href="${styles}">`)
   .replace('<!-- CLUB_STYLES -->', '');
@@ -164,4 +178,4 @@ if (native) {
   await writeFile(new URL('game.html', output), html);
 }
 await mkdir(new URL('server/', output), { recursive: true });
-await writeFile(new URL('server/index.js', output), `const gameHTML = ${JSON.stringify(native ? '' : html)};\nconst buildVersion = ${JSON.stringify(buildVersion)};\nconst gameEtag = ${JSON.stringify('"' + hash(html) + '"')};\nconst pwaAssets = ${JSON.stringify(assetMetadata)};\nconst roomReactions = ${JSON.stringify(roomReactions)};\n${rules}\n${accounts}\n${social}\n${lobby}\n${roomSync}\n${cafeCatalog}\n${economy}\n${server}`);
+await writeFile(new URL('server/index.js', output), `const gameHTML = ${JSON.stringify(native ? '' : html)};\nconst buildVersion = ${JSON.stringify(buildVersion)};\nconst gameEtag = ${JSON.stringify('"' + hash(html) + '"')};\nconst pwaAssets = ${JSON.stringify(assetMetadata)};\nconst roomReactions = ${JSON.stringify(roomReactions)};\n${rules}\n${accounts}\n${social}\n${lobby}\n${roomSync}\n${cafeCatalog}\n${economy}\n${boardBundle}\n${boardRooms}\n${server}`);

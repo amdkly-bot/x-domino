@@ -1,5 +1,9 @@
 (() => {
   const mode = new URLSearchParams(location.search).get('mode');
+  if (mode === 'hall') {
+    document.documentElement.dataset.androidMode = mode;
+    return;
+  }
   if (!['solo', 'host', 'join'].includes(mode) || !window.AndroidGame) return;
 
   const pending = new Map();

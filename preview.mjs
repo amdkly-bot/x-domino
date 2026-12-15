@@ -12,7 +12,9 @@ createServer(async (request, response) => {
     const parts = [];
     for await (const part of request) parts.push(part);
     const body = parts.length ? Buffer.concat(parts) : undefined;
-    const result = await worker.fetch(new Request(origin + request.url, {
+    const loopback = 'http://127.0.0.1:' + port;
+    const requestOrigin = request.headers.host === '127.0.0.1:' + port ? loopback : origin;
+    const result = await worker.fetch(new Request(requestOrigin + request.url, {
       method: request.method, headers: request.headers, body
     }), env);
     response.writeHead(result.status, Object.fromEntries(result.headers));
