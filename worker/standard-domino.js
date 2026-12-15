@@ -186,7 +186,11 @@ class StandardDominoEngine extends XDominoEngine {
       this.stockCount = this.stock.length;
       this.lastMove = {type: 'DRAW', player: seat};
     } else {
-      this.lastMove = {type: 'PASS', player: seat};
+      const ends = this.openEnds();
+      const revealPass = !this.usesFourArms || ends.every(end => end.played);
+      this.lastMove = revealPass
+        ? {type: 'PASS', player: seat, openPips: [...new Set(ends.map(end => end.pip))]}
+        : {type: 'PASS', player: seat};
       this.currentTurn = this.nextSeat(seat);
       if (++this.consecutivePasses === this.numPlayers) {
         const openingStalled = this.usesFourArms && !this.allowExtraOpeningArm &&
@@ -243,31 +247,72 @@ class StandardDominoEngine extends XDominoEngine {
     }
     const unseen = XDominoEngine.createFullDeck().filter(tile => !seen.has(tileKey(tile)));
     const previousEnds = this.openEnds();
-    const passed = new Set();
-    // An opening-arm pass can come from the one-arm limit even when the player holds a match.
-    if (!this.usesFourArms || previousEnds.every(end => end.played)) {
-      for (let i = this.publicEvents.length - 1; i >= 0 && this.publicEvents[i].type === 'PASS'; i--) {
-        passed.add(this.publicEvents[i].player);
+    const previousPips = previousEnds.map(end => end.pip);
+    const passedPipsBySeat = Array.from({length: this.numPlayers}, () => new Set());
+
+    // Full-round Blackboard memory: remember every pip a player passed on across the whole round.
+    for (const ev of this.publicEvents) {
+      if (!ev || ev.player == null || !passedPipsBySeat[ev.player]) continue;
+      if (ev.type === 'DRAW') {
+        passedPipsBySeat[ev.player].clear();
+      } else if (ev.type === 'PLAY' && ev.tile) {
+        passedPipsBySeat[ev.player].delete(ev.tile.a);
+        passedPipsBySeat[ev.player].delete(ev.tile.b);
+      } else if (ev.type === 'PASS' && Array.isArray(ev.openPips)) {
+        for (const pip of ev.openPips) passedPipsBySeat[ev.player].add(pip);
       }
     }
-    const previousPips = previousEnds.map(end => end.pip);
+    // Compatibility fallback for trailing passes without recorded openPips (e.g. synthetic states).
+    if (!this.usesFourArms || previousEnds.every(end => end.played)) {
+      for (let i = this.publicEvents.length - 1; i >= 0 && this.publicEvents[i].type === 'PASS'; i--) {
+        const ev = this.publicEvents[i];
+        if (!Array.isArray(ev.openPips) && passedPipsBySeat[ev.player]) {
+          for (const pip of previousPips) passedPipsBySeat[ev.player].add(pip);
+        }
+      }
+    }
+
     const next = this.nextSeat(seat);
     const partner = this.usesPartners ? this.nextSeat(next) : null;
+    const otherOpponent = this.usesPartners ? this.nextSeat(partner) : null;
 
     const score = move => {
       const ends = this.openEnds(move, byId.get(move.tileId));
       const values = [...new Set(ends.map(end => end.pip))];
       const follows = hand.filter(tile => tile.id !== move.tileId && (values.includes(tile.a) || values.includes(tile.b))).length;
       const support = player => {
-        const available = passed.has(player) ? values.filter(value => !previousPips.includes(value)) : values;
+        const missing = passedPipsBySeat[player];
+        const available = missing && missing.size ? values.filter(value => !missing.has(value)) : values;
         return unseen.filter(tile => available.includes(tile.a) || available.includes(tile.b)).length;
       };
+      const nextMissing = passedPipsBySeat[next];
       const nextOptions = support(next);
-      const opponentPressure = this.hands[next].length <= 2 ? 2.5 : 0.6;
-      const partnerSupport = partner === null ? 0 : support(partner) * (this.hands[partner].length <= 2 ? 1.3 : 0.35);
-      const block = nextOptions === 0 && (follows || partnerSupport) ? 5 : 0;
+      const opponentPressure = this.hands[next].length <= 2 ? 2.6 : 0.65;
+      const nextFullTrap = nextMissing.size > 0 && values.every(v => nextMissing.has(v)) ? (this.hands[next].length <= 2 ? 6.5 : 3.0) : 0;
+
+      let partnerBonus = 0;
+      if (partner !== null) {
+        const partnerMissing = passedPipsBySeat[partner];
+        const pSupport = support(partner);
+        partnerBonus = pSupport * (this.hands[partner].length <= 2 ? 1.4 : 0.4);
+        if (partnerMissing.size > 0 && values.every(v => partnerMissing.has(v))) {
+          partnerBonus -= 4.0;
+        } else if (partnerMissing.size > 0 && values.some(v => !partnerMissing.has(v))) {
+          partnerBonus += 1.2;
+        }
+      }
+
+      let otherOppPressure = 0;
+      if (otherOpponent !== null) {
+        const otherMissing = passedPipsBySeat[otherOpponent];
+        if (otherMissing.size > 0 && values.every(v => otherMissing.has(v))) {
+          otherOppPressure += this.hands[otherOpponent].length <= 2 ? 3.5 : 1.5;
+        }
+      }
+
+      const block = nextOptions === 0 && (follows || partnerBonus > 0) ? 5 : 0;
       return 12 * this.openEndPoints(ends) + pips(move) * 0.5 + follows * 2
-        - nextOptions * opponentPressure + partnerSupport + block;
+        - nextOptions * opponentPressure + nextFullTrap + partnerBonus + otherOppPressure + block;
     };
     let best = moves[0];
     let bestScore = score(best);

@@ -916,11 +916,15 @@
         const round = onlineState.active ? onlineState.roomData?.roundKey : engine.roundNumber;
         if (moveRound !== round) {
           resetMoveDisplay();
+          if (typeof CafeFeel !== 'undefined') CafeFeel.resetRound();
           moveRound = round;
         }
         const events = engine.publicEvents || [];
         const fresh = events.slice(movesSeen);
-        if (animate && !document.hidden && fresh.some(e=>e.type==='BLOCKED')) SoundFX.playSkip();
+        if (animate && !document.hidden && fresh.some(e=>e.type==='BLOCKED')) {
+          SoundFX.playSkip();
+          if (typeof CafeFeel !== 'undefined') CafeFeel.onBlocked();
+        }
         const added = fresh.filter(event => isBoardMove(event) || event.type === 'GIVE');
         movesSeen = events.length;
         if (!animate || !added.length || document.hidden) return moveRunning ? giftFlightDuration : 0;
@@ -1029,7 +1033,15 @@
           tile?.classList.remove('board-flight-hidden');
         }
         if (sequence !== moveSequence) return;
-        if (!document.hidden) CafeAudio.play(gift ? 'give' : 'slap');
+        if (!document.hidden) {
+          const isDouble = !gift && event.tile && event.tile.a === event.tile.b;
+          CafeAudio.play(gift ? 'give' : isDouble ? 'double' : 'slap');
+          if (!gift && event.points > 0) CafeAudio.play('score');
+          if (typeof CafeFeel !== 'undefined') {
+            if (gift) CafeFeel.onGift(seatElement(event.to));
+            else CafeFeel.onTileLand(event, tile, String(moveRound ?? ''));
+          }
+        }
         origin?.classList.remove('played-this-move');
         setTimeout(() => {
           if (!moveRunning && sequence === moveSequence && caption.textContent.includes(name)) caption.classList.add('hidden');

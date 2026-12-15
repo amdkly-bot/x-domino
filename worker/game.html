@@ -1965,6 +1965,8 @@
      * ============================================================================
      */
     const XDominoAI = (() => {
+      const clamp01 = v => Math.max(0, Math.min(1, v));
+
       function getUnseenNumbersCount(engine, mySeat) {
         const seenCounts = Array(7).fill(0);
         const markTile = (t) => {
@@ -1990,12 +1992,116 @@
         const weakNums = new Set();
         for (const ev of engine.publicEvents) {
           if (ev.type === 'BLOCKED' && ev.player === targetSeat) {
-            for (const v of ev.openValues) {
+            for (const v of ev.openValues || []) {
               if (v !== null && v !== undefined) weakNums.add(v);
             }
+          } else if (ev.type === 'GIVE' && ev.to === targetSeat) {
+            // Receiving a gift may supply previously missing values.
+            weakNums.clear();
+          } else if ((ev.type === 'PLAY' || ev.type === 'SUBSTITUTE') && ev.player === targetSeat && ev.tile) {
+            weakNums.delete(ev.tile.a);
+            weakNums.delete(ev.tile.b);
           }
         }
         return weakNums;
+      }
+
+      function getOpenArmValues(engine) {
+        const vals = [];
+        if (!engine.board?.center) return vals;
+        for (const dir of ['top', 'right', 'bottom', 'left']) {
+          const v = engine.board.arms[dir]?.openValue;
+          if (v !== null && v !== undefined) vals.push(v);
+        }
+        return vals;
+      }
+
+      function buildBlackboard(engine, aiSeat) {
+        const myHand = engine.hands[aiSeat] || [];
+        const targetLimit = Math.max(1, Number(engine.targetLimit) || 101);
+        const myScore = Number(engine.scores?.[aiSeat]) || 0;
+        const balaaDanger = clamp01(myScore / targetLimit);
+        const nextSeat = engine.nextSeat(aiSeat);
+        const nextHandLen = engine.hands[nextSeat]?.length ?? 7;
+        let minOppHandLen = 7;
+        for (let p = 0; p < engine.numPlayers; p++) {
+          if (p !== aiSeat && engine.hands[p]) {
+            minOppHandLen = Math.min(minOppHandLen, engine.hands[p].length);
+          }
+        }
+        return {
+          engine,
+          aiSeat,
+          myHand,
+          myScore,
+          targetLimit,
+          balaaDanger,
+          unseen: getUnseenNumbersCount(engine, aiSeat),
+          nextSeat,
+          nextHandLen,
+          minOppHandLen,
+          nextWeakNums: getInferredWeakNumbersForSeat(engine, nextSeat),
+          openValues: getOpenArmValues(engine)
+        };
+      }
+
+      function scoreMove(bb, move) {
+        const { engine, myHand, balaaDanger, unseen, nextHandLen, minOppHandLen, nextWeakNums, openValues } = bb;
+        const t = move.tile;
+        const remHand = myHand.filter(x => x.id !== t.id);
+
+        // Immediate round finish or X finish (0-0 Balata only left) always wins priority.
+        if (remHand.length === 0 || (remHand.length === 1 && XDominoEngine.isBalata(remHand[0]))) {
+          return 1000 + XDominoEngine.tilePoints(t);
+        }
+
+        const urgency = Math.max(balaaDanger, minOppHandLen <= 2 ? 0.85 : 0);
+        const pip01 = XDominoEngine.tilePoints(t) / 12;
+        let score = pip01 * (28.8 + 14 * urgency);
+
+        // Shed heavy doubles early before they become unplayable traps.
+        if (XDominoEngine.isDouble(t)) {
+          const scarcity = clamp01((7 - unseen[t.a]) / 7);
+          score += (t.a * 1.9) + 4.5 + scarcity * 3.5;
+        }
+
+        let newEndVal = t.a;
+        const nextOpenValues = openValues.slice();
+        if (move.arm !== 'center') {
+          const currentOpen = engine.board.arms[move.arm].openValue;
+          newEndVal = (t.a === currentOpen) ? t.b : t.a;
+          const idx = nextOpenValues.indexOf(currentOpen);
+          if (idx >= 0) nextOpenValues[idx] = newEndVal;
+        } else {
+          nextOpenValues.push(t.a, t.b);
+        }
+
+        // Self-continuity: keep follow-ups on the opened end and broad suit coverage.
+        const mySupport = remHand.filter(x => x.a === newEndVal || x.b === newEndVal).length;
+        const playableFollowUps = remHand.filter(x =>
+          nextOpenValues.some(v => x.a === v || x.b === v)
+        ).length;
+        score += mySupport * 5.5 + Math.min(3, playableFollowUps) * 2.2;
+
+        // Pressure the next player: exploit inferred missing pips and exhausted numbers.
+        const nextThreat = nextHandLen <= 1 ? 1.85 : nextHandLen <= 2 ? 1.35 : 1.0;
+        if (nextWeakNums.has(newEndVal)) score += 9.5 * nextThreat;
+        if (unseen[newEndVal] === 0 && playableFollowUps > 0) score += 6.0 * nextThreat;
+        score += (7 - unseen[newEndVal]) * 1.15;
+
+        // Potential full-board block on the next seat -> triggers free gift / X setup.
+        if (nextOpenValues.length > 0 && nextWeakNums.size > 0 && nextOpenValues.every(v => nextWeakNums.has(v))) {
+          score += 11.0 * nextThreat;
+        }
+
+        // Keep Balata (0-0) protected as a late-game X finisher when possible.
+        if (XDominoEngine.isBalata(t) && remHand.length >= 2) {
+          score -= 7.5;
+        }
+
+        const remPts = XDominoEngine.handPoints(remHand);
+        if (remPts <= 5) score += 10 + 4 * balaaDanger;
+        return score;
       }
 
       function chooseMove(engine, aiSeat) {
@@ -2003,40 +2109,12 @@
         if (legalMoves.length === 0) return null;
         if (legalMoves.length === 1) return legalMoves[0];
 
-        const myHand = engine.hands[aiSeat];
-        const unseen = getUnseenNumbersCount(engine, aiSeat);
-        const nextSeat = engine.nextSeat(aiSeat);
-        const nextWeakNums = getInferredWeakNumbersForSeat(engine, nextSeat);
-
+        const bb = buildBlackboard(engine, aiSeat);
         let bestMove = legalMoves[0];
         let bestScore = -Infinity;
 
         for (const move of legalMoves) {
-          const t = move.tile;
-          const remHand = myHand.filter(x => x.id !== t.id);
-
-          if (remHand.length === 0 || (remHand.length === 1 && XDominoEngine.isBalata(remHand[0]))) {
-            return move;
-          }
-
-          let score = 0;
-          score += XDominoEngine.tilePoints(t) * 2.4;
-          if (XDominoEngine.isDouble(t)) score += (t.a * 1.8) + 4;
-
-          let newEndVal = t.a;
-          if (move.arm !== 'center') {
-            const currentOpen = engine.board.arms[move.arm].openValue;
-            newEndVal = (t.a === currentOpen) ? t.b : t.a;
-          }
-
-          const mySupport = remHand.filter(x => x.a === newEndVal || x.b === newEndVal).length;
-          score += mySupport * 5.5;
-          if (nextWeakNums.has(newEndVal)) score += 9.0;
-          score += (7 - unseen[newEndVal]) * 1.1;
-
-          const remPts = XDominoEngine.handPoints(remHand);
-          if (remPts <= 5) score += 10;
-
+          const score = scoreMove(bb, move);
           if (score > bestScore) {
             bestScore = score;
             bestMove = move;
@@ -2049,27 +2127,50 @@
         const opts = engine.getPrevDecisionOptions();
         if (!opts) return null;
 
-        if (opts.mandatorySubstitute) {
-          const move = opts.legalSubstituteMoves[0];
-          return { action: 'SUBSTITUTE', tileId: move.tileId, arm: move.arm };
+        const bb = buildBlackboard(engine, aiSeat);
+        let bestSub = null;
+        let bestSubScore = -Infinity;
+        for (const move of opts.legalSubstituteMoves || []) {
+          const s = scoreMove(bb, move);
+          if (s > bestSubScore) {
+            bestSubScore = s;
+            bestSub = move;
+          }
         }
 
-        const myHand = engine.hands[aiSeat];
+        if (opts.mandatorySubstitute && bestSub) {
+          return { action: 'SUBSTITUTE', tileId: bestSub.tileId, arm: bestSub.arm };
+        }
+
+        const myHand = bb.myHand;
         const giveableTiles = myHand.filter(t => opts.giveableTileIds.includes(t.id));
         const blockedSeat = engine.blockedPlayer;
+        const blockedHandLen = engine.hands[blockedSeat]?.length ?? 7;
         const blockedWeak = getInferredWeakNumbersForSeat(engine, blockedSeat);
+        const openSet = new Set(bb.openValues);
 
         let bestTile = giveableTiles[0];
-        let bestScore = -Infinity;
+        let bestGiftScore = -Infinity;
 
         for (const t of giveableTiles) {
-          let score = XDominoEngine.tilePoints(t) * 3.0;
-          if (XDominoEngine.isDouble(t) && !XDominoEngine.isBalata(t)) score += 6;
-          if (blockedWeak.has(t.a) && blockedWeak.has(t.b)) score += 7;
-          if (XDominoEngine.isBalata(t)) score -= 10;
-          if (score > bestScore) {
-            bestScore = score;
+          let score = XDominoEngine.tilePoints(t) * (3.0 + 1.5 * bb.balaaDanger);
+          if (XDominoEngine.isDouble(t) && !XDominoEngine.isBalata(t)) score += 6.5;
+          if (blockedWeak.has(t.a) && blockedWeak.has(t.b)) score += 7.5;
+          // Avoid gifting a tile that matches an open arm and immediately frees the blocked seat.
+          const feedsOpenEnd = openSet.has(t.a) || openSet.has(t.b);
+          if (feedsOpenEnd) score -= (blockedHandLen <= 2 ? 9.0 : 4.5);
+          if (XDominoEngine.isBalata(t)) score -= 12;
+          if (score > bestGiftScore) {
+            bestGiftScore = score;
             bestTile = t;
+          }
+        }
+
+        // Play optional substitute if it finishes the round (or X) or prevents handing a 1-tile opponent an instant win.
+        if (bestSub) {
+          const bestGiftFeedsFinisher = blockedHandLen <= 1 && bestTile && (openSet.has(bestTile.a) || openSet.has(bestTile.b));
+          if (bestSubScore >= 1000 || (bestGiftFeedsFinisher && bestSubScore > 20)) {
+            return { action: 'SUBSTITUTE', tileId: bestSub.tileId, arm: bestSub.arm };
           }
         }
 
@@ -2077,11 +2178,17 @@
       }
 
       function chooseTayr(engine, aiSeat) {
-        const remHand = engine.hands[aiSeat];
+        const bb = buildBlackboard(engine, aiSeat);
+        const remHand = bb.myHand;
         const myPts = XDominoEngine.handPoints(remHand);
         if (myPts === 0) return 'TAYR';
 
-        const unseen = getUnseenNumbersCount(engine, aiSeat);
+        // If close to Balaa, lock in a safe low Tayr instead of gambling for more points.
+        if (bb.balaaDanger >= 0.72 && bb.myScore + myPts < bb.targetLimit) {
+          return 'TAYR';
+        }
+
+        const unseen = bb.unseen;
         let totalUnseenPips = 0;
         let totalUnseenTiles = 0;
         for (let n = 0; n <= 6; n++) {
@@ -3008,6 +3115,7 @@
 
         if (previous?.roundKey !== data.roundKey) {
           cancelTileGesture?.();
+          if (typeof clearTurnInputBuffer === 'function') clearTurnInputBuffer();
           updateHandOrderControls(false);
         }
         const prevState = engine?.turnState;
@@ -3018,17 +3126,21 @@
           CHARACTERS.find(character => character.id === seat.charId) || CHARACTERS[index % CHARACTERS.length]
         );
         if (data.lastEventNote) showBoardToast(data.lastEventNote);
+        if (typeof syncAudioTension === 'function') syncAudioTension();
         renderAll();
         if (previous && data.swapEvent?.id && previous.swapEvent?.id !== data.swapEvent.id) cafeAnimateSwap(data.swapEvent.from,data.swapEvent.to);
         const animationTime = replayMoves(Boolean(previous?.engineState && previous.roundKey === data.roundKey));
         if (engine.turnState === 'ROUND_OVER') {
+          if (typeof clearTurnInputBuffer === 'function') clearTurnInputBuffer();
           queueRoundResult(animationTime, prevState === 'ROUND_OVER', Boolean(previous?.engineState && prevState !== 'ROUND_OVER'));
           if (!data.spectator && account && engine.matchOver && !alreadyFinished) refreshAccount();
           if (!data.spectator && prevState !== 'ROUND_OVER') {
             CafeAudio.play(cafeAwards(engine,cafeIdentitySeat())>0?'win':'loss');
+            if (typeof CafeFeel !== 'undefined') CafeFeel.onRoundOver(engine.roundSummary, String(data.roundKey ?? ''));
           }
         } else {
           document.getElementById('result-modal').classList.add('hidden');
+          if (typeof consumeTurnInputBuffer === 'function') consumeTurnInputBuffer();
         }
       }
 
@@ -3246,6 +3358,14 @@
             renderBoard();
             updateDecisionBar();
             updateStatusHeader();
+            if (action === 'play' && typeof CafeFeel !== 'undefined') {
+              const playedTile = engine?.hands?.[session.mySeat]?.find(t => t.id === details.tileId);
+              if (playedTile) {
+                const pendingEl = document.querySelector('#board-targets-layer .pending-board-tile');
+                const moveType = engine?.turnState === 'PREV_DECISION' ? 'SUBSTITUTE' : 'PLAY';
+                CafeFeel.onTileLand({ tile: playedTile, type: moveType, points: 0 }, pendingEl, String(state.roundKey ?? ''));
+              }
+            }
           }
           if (playStarted !== null && !document.hidden) {
             requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -3326,10 +3446,13 @@
         moveDragGhost(x, y);
       }
 
-      function moveDragGhost(x, y) {
+      function moveDragGhost(x, y, overTarget = false) {
         if (!dragState.ghostEl) return;
         const ghost = dragState.ghostEl;
-        ghost.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%) scale(1.12) rotate(-4deg)`;
+        ghost.classList.toggle('over-target', overTarget);
+        const scale = overTarget ? 1.16 : 1.12;
+        const rot = overTarget ? 0 : -4;
+        ghost.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%) scale(${scale}) rotate(${rot}deg)`;
       }
 
       function removeDragGhost() {
@@ -3367,24 +3490,30 @@
         `;
       }
 
+      const pipDotsCache = (() => {
+        const coords = [
+          [],
+          [[50, 50]],
+          [[26, 26], [74, 74]],
+          [[25, 25], [50, 50], [75, 75]],
+          [[26, 26], [74, 26], [26, 74], [74, 74]],
+          [[25, 25], [75, 25], [50, 50], [25, 75], [75, 75]],
+          [[26, 22], [74, 22], [26, 50], [74, 50], [26, 78], [74, 78]]
+        ];
+        const pipColors = ['neutral', 'neutral', 'neutral', 'neutral', 'four', 'five', 'six'];
+        return coords.map((pts, val) => {
+          const r = val === 6 ? 8.5 : 9.5;
+          const color = pipColors[val];
+          return pts.map(([cx, cy]) =>
+            `<circle cx="${cx}" cy="${cy + 1.5}" r="${r + 0.5}" class="pip-lip-light" />` +
+            `<circle cx="${cx}" cy="${cy}" r="${r}" class="pip-core" style="fill:var(--pip-${color})" />` +
+            `<circle cx="${cx}" cy="${cy - 0.6}" r="${Math.max(1, r - 0.5)}" class="pip-bore-shade" />`
+          ).join('');
+        });
+      })();
+
       function renderHalfPipsSVG(val, size) {
-        const coords = {
-          0: [],
-          1: [[50, 50]],
-          2: [[26, 26], [74, 74]],
-          3: [[25, 25], [50, 50], [75, 75]],
-          4: [[26, 26], [74, 26], [26, 74], [74, 74]],
-          5: [[25, 25], [75, 25], [50, 50], [25, 75], [75, 75]],
-          6: [[26, 22], [74, 22], [26, 50], [74, 50], [26, 78], [74, 78]]
-        };
-        const pipColor = ['neutral', 'neutral', 'neutral', 'neutral', 'four', 'five', 'six'][val];
-        const r = val === 6 ? 8.5 : 9.5;
-        const dots = (coords[val] || []).map(([cx, cy]) =>
-          `<circle cx="${cx}" cy="${cy + 1.5}" r="${r + 0.5}" class="pip-lip-light" />` +
-          `<circle cx="${cx}" cy="${cy}" r="${r}" class="pip-core" style="fill:var(--pip-${pipColor})" />` +
-          `<circle cx="${cx}" cy="${cy - 0.6}" r="${Math.max(1, r - 0.5)}" class="pip-bore-shade" />`
-        ).join('');
-        return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" class="block">${dots}</svg>`;
+        return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" class="block">${pipDotsCache[val] || ''}</svg>`;
       }
 
       function createTileHTML(tile, options = {}) {
@@ -3922,18 +4051,30 @@
         let startX = 0, startY = 0, moved = false, pointerActive = false;
         let previewFrame = null;
         let previewX, previewY;
+        let wasOverTarget = false;
+        let cachedTargets = null;
+
+        const cacheDragTargets = () => {
+          cachedTargets = Array.from(document.querySelectorAll('.board-drop-target'), target => ({
+            target, rect: cafeRect(target)
+          }));
+        };
 
         const drawDragPreview = () => {
           previewFrame = null;
-          const targets = Array.from(document.querySelectorAll('.board-drop-target'), target => ({
-            target, rect: cafeRect(target)
-          }));
-          moveDragGhost(previewX, previewY);
-          for (const { target, rect } of targets) {
+          if (!cachedTargets || (cachedTargets.length && !cachedTargets[0].target.isConnected)) {
+            cacheDragTargets();
+          }
+          let anyOver = false;
+          for (const { target, rect } of cachedTargets) {
             const over = previewX >= rect.left - 24 && previewX <= rect.right + 24 &&
               previewY >= rect.top - 24 && previewY <= rect.bottom + 24;
             target.classList.toggle('drag-over', over);
+            if (over) anyOver = true;
           }
+          moveDragGhost(previewX, previewY, anyOver);
+          if (anyOver && !wasOverTarget && typeof CafeFeel !== 'undefined') CafeFeel.haptic('tick');
+          wasOverTarget = anyOver;
         };
 
         const onPointerDown = (e) => {
@@ -3981,8 +4122,11 @@
                 dragState.sourceEl = el.firstElementChild;
                 dragState.sourceEl?.classList.add('dragging-source');
                 selectedTileId = tile.id;
+                wasOverTarget = false;
+                if (typeof CafeFeel !== 'undefined') CafeFeel.haptic('tap');
                 createDragGhost(tile, x, y);
                 renderBoard();
+                cacheDragTargets();
               }
             }
             return;
@@ -4016,6 +4160,7 @@
         const cleanupListeners = () => {
           if (previewFrame !== null) cancelAnimationFrame(previewFrame);
           previewFrame = null;
+          cachedTargets = null;
           window.removeEventListener('pointermove', onPointerMove);
           window.removeEventListener('pointerup', onPointerUp);
           window.removeEventListener('pointercancel', onPointerCancel);
@@ -4081,12 +4226,69 @@
         });
       }
 
+      const TURN_INPUT_BUFFER_MS = 180;
+      let turnInputBuffer = null;
+
+      function clearTurnInputBuffer() {
+        if (turnInputBuffer?.timer) clearTimeout(turnInputBuffer.timer);
+        turnInputBuffer = null;
+        if (typeof document !== 'undefined') {
+          for (const el of document.querySelectorAll('#player-hand-container .tile-buffered')) {
+            el.classList.remove('tile-buffered');
+          }
+        }
+      }
+
+      function bufferTurnTileTap(tileId) {
+        clearTurnInputBuffer();
+        const now = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
+        turnInputBuffer = {
+          tileId,
+          expiresAt: now + TURN_INPUT_BUFFER_MS,
+          timer: setTimeout(clearTurnInputBuffer, TURN_INPUT_BUFFER_MS + 20)
+        };
+        if (typeof document !== 'undefined') {
+          const tileEl = document.querySelector(`#player-hand-container [data-tile-id="${tileId}"] .domino-tile`);
+          if (tileEl) tileEl.classList.add('tile-buffered');
+        }
+      }
+
+      function consumeTurnInputBuffer() {
+        if (!turnInputBuffer) return false;
+        const buffered = turnInputBuffer;
+        const now = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
+        clearTurnInputBuffer();
+        if (now > buffered.expiresAt || !isHumanActingTurn() || !engine || reorderMode) return false;
+        const mySeat = onlineState.active ? onlineState.mySeat : 0;
+        const hand = engine.hands?.[mySeat] || [];
+        const tile = hand.find(t => t.id === buffered.tileId);
+        if (!tile) return false;
+        const isPrevDec = engine.turnState === 'PREV_DECISION';
+        const prevOpts = isPrevDec ? engine.getPrevDecisionOptions() : null;
+        const legalMoves = engine.turnState !== 'TAYR_PROMPT'
+          ? (isPrevDec ? (prevOpts?.legalSubstituteMoves || []) : engine.getLegalMovesForPlayer(mySeat))
+          : [];
+        const isPlayable = legalMoves.some(m => m.tileId === tile.id);
+        const isGiveable = Boolean(isPrevDec && prevOpts?.canGive && prevOpts.giveableTileIds?.includes(tile.id));
+        if (!isPlayable && !isGiveable) return false;
+        handleTileClick(tile, isPlayable, isGiveable);
+        return true;
+      }
+
       function handleTileClick(tile, isPlayable, isGiveable) {
-        if (!isHumanActingTurn()) return;
+        if (!isHumanActingTurn()) {
+          if (typeof engine !== 'undefined' && engine && engine.turnState !== 'ROUND_OVER' && !onlineState?.watchKey && !reorderMode && typeof bufferTurnTileTap === 'function') {
+            bufferTurnTileTap(tile.id);
+            if (typeof CafeFeel !== 'undefined') CafeFeel.haptic('tap');
+          }
+          return;
+        }
+        if (typeof clearTurnInputBuffer === 'function') clearTurnInputBuffer();
 
         if (!isPlayable) {
           if (engine.turnState === 'PREV_DECISION' && isGiveable) {
             selectedTileId = tile.id;
+            if (typeof CafeFeel !== 'undefined') CafeFeel.haptic('tap');
             updateDecisionBar();
             renderHand();
             renderBoard();
@@ -4110,6 +4312,7 @@
           selectedTileId = null;
         } else {
           selectedTileId = tile.id;
+          if (typeof CafeFeel !== 'undefined') CafeFeel.haptic('tap');
         }
         updateDecisionBar();
         renderHand();
@@ -4294,15 +4497,26 @@
         return !seatInfo || seatInfo.isBot === true;
       }
 
+      function syncAudioTension() {
+        if (!engine || typeof CafeAudio === 'undefined' || typeof CafeAudio.setTension !== 'function') return;
+        const scores = Array.isArray(engine.scores) ? engine.scores : [];
+        const topScore = scores.length ? Math.max(0, ...scores) : 0;
+        const limit = Math.max(1, Number(engine.targetLimit) || 101);
+        CafeAudio.setTension(topScore / limit);
+      }
+
       function onEngineStateChanged() {
         clearTimeout(aiTimeout);
+        syncAudioTension();
         renderAll();
         cafePracticeReward();
         const animationTime = replayMoves();
 
         if (engine.turnState === 'ROUND_OVER') {
           stopTurnTimer();
+          if (typeof clearTurnInputBuffer === 'function') clearTurnInputBuffer();
           CafeAudio.play(cafeAwards(engine,cafeIdentitySeat())>0?'win':'loss');
+          if (typeof CafeFeel !== 'undefined') CafeFeel.onRoundOver(engine.roundSummary, String(engine.roundNumber));
 
           queueRoundResult(Math.max(450, animationTime));
           return;
@@ -4310,6 +4524,7 @@
 
         if (engine.currentTurn === 0) {
           if (!turnClock) setTurnClock('local', performance.now() + localTurnSeconds * 1000, true, handleLocalTimeout);
+          if (typeof consumeTurnInputBuffer === 'function') consumeTurnInputBuffer();
         } else {
           stopTurnTimer();
           scheduleAITurn();
@@ -4388,28 +4603,41 @@
           if (!document.hidden) SoundFX.playYourTurn();
         }
 
+        let lastSeconds = -1;
+        let lastSeat = null;
+        let lastAvatar = null;
+
         function tick() {
           const seconds = Math.max(0, Math.ceil((clock.deadline - performance.now()) / 1000));
-          pill.textContent = tr(`${seconds}ث`, `${seconds}s`);
-          pill.classList.toggle('timer-urgent', seconds <= 5);
-          const seat = onlineState.active ? onlineState.roomData?.engineState?.currentTurn : engine?.currentTurn;
-          const room = onlineState.roomData;
-          const duration = room?.botInMs != null ? botDelayMs / 1000 : onlineState.active ? matchTurnSeconds(room?.turnSeconds) : localTurnSeconds;
-          const avatar = document.querySelector(`[data-clock-seat="${seat}"]`);
-          if (avatar) {
-            avatar.dataset.countdown = String(seconds);
-            avatar.style.setProperty('--remaining', `${Math.min(100, seconds * 100 / duration)}%`);
-          }
-          if (seconds > 0 && seconds <= 3 && clock.mine && !clock.warned && !document.hidden) {
-            clock.warned = true;
-            SoundFX.playTimeWarning();
+          if (!document.hidden) {
+            const seat = onlineState.active ? onlineState.roomData?.engineState?.currentTurn : engine?.currentTurn;
+            const avatar = (seat === lastSeat && lastAvatar && lastAvatar.isConnected)
+              ? lastAvatar
+              : document.querySelector(`[data-clock-seat="${seat}"]`);
+            if (seconds !== lastSeconds || seat !== lastSeat || avatar !== lastAvatar) {
+              lastSeconds = seconds;
+              lastSeat = seat;
+              lastAvatar = avatar;
+              pill.textContent = tr(`${seconds}ث`, `${seconds}s`);
+              pill.classList.toggle('timer-urgent', seconds <= 5);
+              if (avatar) {
+                const room = onlineState.roomData;
+                const duration = room?.botInMs != null ? botDelayMs / 1000 : onlineState.active ? matchTurnSeconds(room?.turnSeconds) : localTurnSeconds;
+                avatar.dataset.countdown = String(seconds);
+                avatar.style.setProperty('--remaining', `${Math.min(100, seconds * 100 / duration)}%`);
+              }
+            }
+            if (seconds > 0 && seconds <= 3 && clock.mine && !clock.warned) {
+              clock.warned = true;
+              SoundFX.playTimeWarning();
+            }
           }
           if (seconds === 0 && clock.onExpire) {
             stopTurnTimer();
             clock.onExpire();
           }
         }
-        timerInterval = setInterval(tick, 100);
+        timerInterval = setInterval(tick, 200);
         tick();
       }
 

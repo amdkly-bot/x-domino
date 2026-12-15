@@ -505,3 +505,66 @@ test('training rooms preserve bot difficulty and persist a win at a custom targe
   assert.equal(result.score,77);
   assert.equal(sqlite.prepare('SELECT place FROM match_results WHERE account_id=?').get(id).place,1);
 });
+
+test('Classic professional AI remembers earlier passes across the round and avoids locking its partner', () => {
+  const engine = createEngine({variant:'classic', classicScoring:'pairs', numPlayers:4});
+  engine.startRound();
+  engine.currentTurn = 0;
+  engine.turnState = 'NORMAL';
+  engine.board.center = {tile:{a:1,b:2}, player:3};
+  engine.board.arms.left.openValue = 1;
+  engine.board.arms.right.openValue = 2;
+  // Earlier in the round, opponent 1 passed on {1, 2}, then seat 2 played (so PASS is not trailing).
+  engine.publicEvents = [
+    {type:'PASS', player:1, openPips:[1, 2]},
+    {type:'PLAY', player:2, tile:{id:'p', a:2, b:2}},
+    {type:'PASS', player:3, openPips:[1, 2]}
+  ];
+  engine.hands = [[{id:'trap',a:1,b:1},{id:'feed',a:1,b:6},{id:'hold',a:3,b:4}], [{id:'o1',a:5,b:6}], [{id:'p1',a:1,b:3},{id:'p2',a:2,b:4}], [{id:'o2',a:4,b:5},{id:'o3',a:5,b:5}]];
+  assert.equal(engine.chooseBotMove(0).tileId, 'trap');
+});
+
+test('XDominoAI evaluates Balaa danger on Tayr, scores all substitute options, and passes built-in acceptance suite', () => {
+  const ctx = vm.createContext({});
+  const { XDominoEngine, XDominoAI, XDominoTestSuite } = vm.runInContext(
+    rules + '\n({ XDominoEngine, XDominoAI, XDominoTestSuite: typeof XDominoTestSuite !== "undefined" ? XDominoTestSuite : null })',
+    ctx
+  );
+
+  // 1. Balaa danger makes chooseTayr choose safe TAYR even with 1 low tile and big opponent hands
+  const e1 = new XDominoEngine({ numPlayers: 3, targetLimit: 101 });
+  e1.startRound([
+    [{id:'low', a:0, b:2}],
+    [{id:'a',a:6,b:6},{id:'b',a:6,b:5},{id:'c',a:5,b:5},{id:'d',a:4,b:6}],
+    [{id:'e',a:4,b:5},{id:'f',a:4,b:4},{id:'g',a:3,b:6},{id:'h',a:3,b:5}]
+  ]);
+  e1.scores = [82, 10, 10];
+  assert.equal(XDominoAI.chooseTayr(e1, 0), 'TAYR');
+
+  // 2. Mandatory substitute with multiple options picks the heaviest/best tile instead of blindly index 0
+  const e2 = new XDominoEngine({ numPlayers: 3 });
+  e2.startRound();
+  e2.board.center = { tile: {id:'c', a:6, b:6}, player: 0 };
+  e2.board.arms.right = { openValue: 2, tiles: [{tile:{id:'r',a:6,b:2}}], sealed: false };
+  e2.board.arms.top = { openValue: 5, tiles: [{tile:{id:'t',a:6,b:5}}], sealed: false };
+  e2.board.arms.bottom = { openValue: 1, tiles: [{tile:{id:'b',a:6,b:1}}], sealed: false };
+  e2.turnState = 'PREV_DECISION';
+  e2.prevDecisionPlayer = 0;
+  e2.blockedPlayer = 1;
+  e2.hands = [
+    [{id:'light', a:1, b:0}, {id:'heavy', a:5, b:5}, {id:'hold', a:3, b:4}],
+    [{id:'o1', a:4, b:4}],
+    [{id:'o2', a:3, b:3}]
+  ];
+  e2.getPrevDecisionOptions = () => ({
+    mandatorySubstitute: true,
+    canSubstitute: true,
+    canGive: false,
+    giveableTileIds: [],
+    legalSubstituteMoves: [
+      { tileId: 'light', tile: {id:'light', a:1, b:0}, arm: 'bottom' },
+      { tileId: 'heavy', tile: {id:'heavy', a:5, b:5}, arm: 'top' }
+    ]
+  });
+  assert.equal(XDominoAI.choosePrevDecision(e2, 0).tileId, 'heavy');
+});

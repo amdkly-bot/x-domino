@@ -415,3 +415,285 @@ test('decision bar stacks above the wooden table apron on desktop viewports', ()
   const css = source('table-view.css');
   assert.match(css, /body\.at-table #decision-bar\s*\{[^}]*position:\s*relative;[^}]*z-index:\s*35;/);
 });
+
+test('CafeFeel applies trauma-based shake that decays to rest, yields during drag, respects reduced motion, and deduplicates tile cues', () => {
+  const tableJs = source('table-view.js');
+  const slice = tableJs.slice(tableJs.indexOf('const CafeFeel = (() => {'));
+  let reduced = false;
+  let rafCallback = null;
+  const tableEl = { style: { transform: '' } };
+  const vibrations = [];
+  const dragState = { active: false };
+  const context = vm.createContext({
+    dragState,
+    matchMedia: () => ({ matches: reduced }),
+    navigator: { vibrate: pattern => vibrations.push(pattern) },
+    performance: { now: () => 1000 },
+    requestAnimationFrame: cb => { rafCallback = cb; return 1; },
+    cancelAnimationFrame: () => { rafCallback = null; },
+    setTimeout,
+    clearTimeout,
+    document: { hidden: false, getElementById: id => (id === 'wooden-table' ? tableEl : null) }
+  });
+  vm.runInContext(slice + '\nglobalThis.CafeFeel = CafeFeel;', context);
+
+  // Regular vs double vs large classification & duplicate suppression
+  const firstTier = context.CafeFeel.onTileLand({ tile: { id: '6-6', a: 6, b: 6 }, type: 'PLAY', points: 0 }, null, 'r1');
+  assert.equal(firstTier, 'medium');
+  assert.equal(context.CafeFeel.onTileLand({ tile: { id: '6-6', a: 6, b: 6 }, type: 'PLAY', points: 0 }, null, 'r1'), false);
+  assert.equal(vibrations.length, 1);
+
+  // Trauma shakes table visually, yields during drag, then snaps cleanly to '' at rest
+  assert.ok(context.CafeFeel.getTrauma() > 0.3);
+  rafCallback(16);
+  assert.match(tableEl.style.transform, /translate3d\(/);
+  dragState.active = true;
+  rafCallback(32);
+  assert.equal(tableEl.style.transform, '');
+  dragState.active = false;
+  for (let t = 48; t <= 1200 && rafCallback; t += 48) {
+    const fn = rafCallback;
+    rafCallback = null;
+    fn(t);
+  }
+  assert.equal(context.CafeFeel.getTrauma(), 0);
+  assert.equal(tableEl.style.transform, '');
+
+  // Reduced motion disables shake completely
+  reduced = true;
+  context.CafeFeel.addTrauma(0.8);
+  assert.equal(context.CafeFeel.getTrauma(), 0);
+});
+
+test('turn input buffer queues an early tile tap and consumes it when the human turn opens within 180ms', () => {
+  const start = html.indexOf('const TURN_INPUT_BUFFER_MS = 180;');
+  const end = html.indexOf('function handleTargetClick(');
+  let now = 1000;
+  let acting = false;
+  const context = vm.createContext({
+    performance: { now: () => now },
+    setTimeout: () => 1,
+    clearTimeout() {},
+    onlineState: { active: false, watchKey: null, mySeat: 0 },
+    reorderMode: false,
+    selectedTileId: null,
+    engine: {
+      turnState: 'PLAYING',
+      hands: [[{ id: '3-5', a: 3, b: 5 }]],
+      getLegalMovesForPlayer: () => [{ tileId: '3-5', arm: 'right' }]
+    },
+    isHumanActingTurn: () => acting,
+    updateDecisionBar() {},
+    renderHand() {},
+    renderBoard() {},
+    updateStatusHeader() {},
+    showBoardToast() {},
+    document: { querySelectorAll: () => [], querySelector: () => null }
+  });
+  vm.runInContext(html.slice(start, end), context);
+
+  // Tap slightly before turn unlocks -> buffered, not selected yet
+  context.handleTileClick({ id: '3-5', a: 3, b: 5 }, true, false);
+  assert.equal(context.selectedTileId, null);
+
+  // Turn opens 100ms later -> buffer consumed and tile selected automatically
+  now = 1100;
+  acting = true;
+  assert.equal(context.consumeTurnInputBuffer(), true);
+  assert.equal(context.selectedTileId, '3-5');
+
+  // Expired buffer (>180ms) is ignored
+  acting = false;
+  context.selectedTileId = null;
+  context.handleTileClick({ id: '3-5', a: 3, b: 5 }, true, false);
+  now = 1350;
+  acting = true;
+  assert.equal(context.consumeTurnInputBuffer(), false);
+  assert.equal(context.selectedTileId, null);
+});
+
+test('table visuals define per-theme spotlight lighting, smart tile contrast, safe areas, and live shop preview', () => {
+  const tableCss = source('table-view.css');
+  const tableJs = source('table-view.js');
+  // Per-theme lighting & smart tile contrast
+  assert.match(tableCss, /--felt-spotlight:/);
+  assert.match(tableCss, /html\[data-cafe-theme="khan"\][\s\S]*--felt-spotlight:/);
+  assert.match(tableCss, /html\[data-cafe-theme="vip"\][\s\S]*--felt-spotlight:/);
+  assert.match(tableCss, /html\[data-cafe-skin="emerald"\] body\.at-table #board-tiles-layer \.domino-tile:not\(\.last-played\)/);
+  // HUD active-turn shape/label + side seat clamp + safe areas
+  assert.match(tableCss, /\.compact-seat-badge \.seat-turn-label::before\s*\{[^}]*content:\s*"▸"/);
+  assert.match(tableCss, /:is\(#seat-left,\s*#seat-right\) \.truncate\s*\{[^}]*-webkit-line-clamp:\s*2/);
+  assert.match(tableCss, /body\.at-table #decision-bar\s*\{[^}]*env\(safe-area-inset-left\)/);
+  // Shop live mini-table preview & clear state badges
+  assert.match(tableJs, /stage\.id = 'shop-live-preview'/);
+  assert.match(tableJs, /cafe-shop-badge--/);
+  assert.match(tableCss, /\.cafe-shop-live-stage\[data-preview-theme="vip"\]/);
+  assert.match(tableCss, /\.cafe-shop-badge--locked/);
+});
+
+test('AudioManager routes through a master limiter, ducks ambience independently of player volume, applies tension hysteresis, and plays custom SFX', async () => {
+  const audioSrc = source('audio-manager.js');
+  const connections = [];
+  const duckTargets = [];
+  let releaseCb = null;
+  let nowMs = 1000;
+  let startedNodes = 0;
+
+  const makeParam = (onTarget) => ({
+    value: 0,
+    setValueAtTime() {},
+    exponentialRampToValueAtTime() {},
+    setTargetAtTime(v) { onTarget?.(v); }
+  });
+
+  class FakeAudioContext {
+    state = 'running';
+    currentTime = 1;
+    sampleRate = 8000;
+    destination = { kind: 'destination' };
+    createGain() {
+      const node = { kind: 'gain', gain: makeParam(v => node._onTarget?.(v)), connect(dest) { connections.push([node, dest]); }, disconnect() {} };
+      return node;
+    }
+    createDynamicsCompressor() {
+      const comp = {
+        kind: 'limiter',
+        threshold: { value: 0 }, knee: { value: 0 }, ratio: { value: 0 },
+        attack: { value: 0 }, release: { value: 0 },
+        connect(dest) { connections.push([comp, dest]); }
+      };
+      return comp;
+    }
+    createBuffer() { return { getChannelData: () => new Float32Array(16) }; }
+    createOscillator() {
+      return {
+        type: 'sine', frequency: makeParam(),
+        connect() {}, disconnect() {},
+        start() { startedNodes++; }, stop() {}
+      };
+    }
+    createBufferSource() {
+      return {
+        buffer: null, loop: false,
+        connect() {}, disconnect() {},
+        start() { startedNodes++; }, stop() {}
+      };
+    }
+    createBiquadFilter() {
+      return { type: 'bandpass', Q: { value: 1 }, frequency: { value: 1000 }, connect() {}, disconnect() {} };
+    }
+    async resume() {}
+  }
+
+  const context = vm.createContext({
+    window: { AudioContext: FakeAudioContext },
+    document: { hidden: false, addEventListener() {} },
+    localStorage: { getItem: () => null, setItem() {} },
+    performance: { now: () => nowMs },
+    setTimeout: (fn) => { releaseCb = fn; return 1; },
+    clearTimeout() {}
+  });
+  vm.runInContext(audioSrc, context);
+  const audio = vm.runInContext('CafeAudio', context);
+  await audio.unlock();
+
+  // Verify bus routing: ambience -> ambienceDuck -> master -> limiter -> destination
+  assert.ok(audio.master && audio.limiter && audio.ambienceDuck);
+  assert.ok(connections.some(([a, b]) => a === audio.buses.ambience && b === audio.ambienceDuck));
+  assert.ok(connections.some(([a, b]) => a === audio.ambienceDuck && b === audio.master));
+  assert.ok(connections.some(([a, b]) => a === audio.buses.effects && b === audio.master));
+  assert.ok(connections.some(([a, b]) => a === audio.master && b === audio.limiter));
+  assert.ok(connections.some(([a, b]) => a === audio.limiter && b === audio.context.destination));
+
+  // Ducking dips ambienceDuck without modifying player's ambience channel setting
+  audio.ambienceDuck._onTarget = v => duckTargets.push(v);
+  const beforeVol = audio.get('ambience').volume;
+  audio.play('double');
+  assert.equal(audio.get('ambience').volume, beforeVol);
+  assert.ok(duckTargets.some(v => v < 0.7));
+  releaseCb();
+  assert.equal(duckTargets.at(-1), 1);
+
+  // Custom SFX + hover cooldown
+  const beforeBomb = startedNodes;
+  audio.play('bomb');
+  audio.play('shibshib');
+  audio.play('coffee');
+  audio.play('score');
+  assert.ok(startedNodes > beforeBomb + 6);
+
+  const beforeHover = startedNodes;
+  audio.play('hover');
+  audio.play('hover'); // suppressed by cooldown
+  assert.equal(startedNodes - beforeHover, 2);
+  nowMs += 80;
+  audio.play('hover');
+  assert.equal(startedNodes - beforeHover, 4);
+
+  // Tension hysteresis
+  assert.equal(audio.setTension(0.65), 0);
+  assert.equal(audio.setTension(0.75), 1);
+  assert.equal(audio.setTension(0.65), 1);
+  assert.equal(audio.setTension(0.55), 0);
+});
+
+test('performance budget: cached tile SVG rendering, bot AI, throttled turn clock, drag rect cache, and GPU-composited halo stay under 16.67ms', () => {
+  const tableCss = source('table-view.css');
+
+  // 1. GPU-composited turn halo (no box-shadow keyframe animation) + CSS contain on hot layers
+  const haloBlock = tableCss.match(/@keyframes seatTurnHalo\s*\{[\s\S]*?\n\}/)?.[0] || '';
+  assert.ok(haloBlock.includes('opacity') && haloBlock.includes('transform'));
+  assert.doesNotMatch(haloBlock, /box-shadow/);
+  assert.match(tableCss, /#board-targets-layer\s*\{[^}]*contain:\s*layout style/);
+  assert.match(tableCss, /\.compact-seat-badge\s*\{[^}]*contain:\s*layout style/);
+  assert.match(tableCss, /#player-hand-container\s*\{[^}]*contain:\s*layout style/);
+
+  // 2. Drag preview caches target rects once per drag instead of querying DOM every frame
+  assert.match(html, /const cacheDragTargets = \(\) =>/);
+  assert.match(html, /renderBoard\(\);\s*cacheDragTargets\(\);/);
+
+  // 3. Turn clock skips redundant DOM writes when the integer second has not changed
+  let now = 0;
+  let tick;
+  let writes = 0;
+  const pill = {
+    set textContent(v) { writes++; this._t = v; },
+    get textContent() { return this._t; },
+    classList: { add() {}, remove() {}, toggle() {} }
+  };
+  const clockCtx = vm.createContext({
+    turnClock: null, timerInterval: null, onlineState: {}, engine: { currentTurn: 0 }, localTurnSeconds: 20,
+    performance: { now: () => now }, setInterval: fn => { tick = fn; }, clearInterval() {}, tr: (_, en) => en,
+    document: { hidden: false, getElementById: () => pill, querySelector: () => null, querySelectorAll: () => [] }
+  });
+  vm.runInContext(html.slice(html.indexOf('function setTurnClock('), html.indexOf('function handleLocalTimeout(')), clockCtx);
+  clockCtx.setTurnClock('perf', 20000, false);
+  assert.equal(writes, 1);
+  for (const ms of [100, 200, 400, 600, 800]) { now = ms; tick(); }
+  assert.equal(writes, 1); // still 20s -> zero redundant DOM writes
+  now = 1100;
+  tick();
+  assert.equal(writes, 2); // changed to 19s -> updated once
+
+  // 4. Cached pip SVG rendering + AI decision frame-budget check (< 16.67ms for 100 tiles + 20 AI decisions)
+  const tileSlice = html.slice(html.indexOf('const pipDotsCache = (() => {'), html.indexOf('function computeOrientedVisualTile('));
+  const tileCtx = vm.createContext({});
+  vm.runInContext(tileSlice + '\nglobalThis.createTileHTML = createTileHTML;', tileCtx);
+  const t0 = performance.now();
+  for (let i = 0; i < 100; i++) {
+    const out = tileCtx.createTileHTML({ a: i % 7, b: (i * 3) % 7 }, { halfSize: 24 });
+    assert.ok(out.includes('domino-tile'));
+  }
+  const tileMs = performance.now() - t0;
+  assert.ok(tileMs < 16.67, `100 tile renders took ${tileMs.toFixed(2)}ms (budget < 16.67ms)`);
+
+  const rules = html.slice(html.indexOf('    class XDominoEngine'), html.indexOf('    // STANDARD_DOMINO'));
+  const aiCtx = vm.createContext({});
+  const { XDominoEngine, XDominoAI } = vm.runInContext(rules + '\n({ XDominoEngine, XDominoAI })', aiCtx);
+  const eng = new XDominoEngine({ numPlayers: 4 });
+  eng.startRound();
+  const aiStart = performance.now();
+  for (let i = 0; i < 20; i++) XDominoAI.chooseMove(eng, eng.currentTurn);
+  const aiMs = performance.now() - aiStart;
+  assert.ok(aiMs < 16.67, `20 AI decisions took ${aiMs.toFixed(2)}ms (budget < 16.67ms)`);
+});

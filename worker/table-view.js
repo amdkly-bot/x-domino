@@ -284,6 +284,9 @@ async function cafeShop(requestedTab = null) {
   try { await cafeWalletRequest(); } catch (error) { status.textContent=error.message; return; }
   if (!cafeId('cafe-dialog').open || cafeId('cafe-dialog-title').textContent !== shopTitle) return;
 
+  let previewTheme = cafeWalletState.theme || 'cafe';
+  let previewSkin = cafeWalletState.skin || 'ivory';
+
   function renderShopBody() {
     root.replaceChildren();
     status.textContent = '';
@@ -320,6 +323,8 @@ async function cafeShop(requestedTab = null) {
       status.textContent = '';
       try {
         await cafeWalletRequest(id);
+        previewTheme = cafeWalletState.theme || previewTheme;
+        previewSkin = cafeWalletState.skin || previewSkin;
         renderShopBody();
       } catch (error) {
         status.textContent = error.message;
@@ -327,14 +332,44 @@ async function cafeShop(requestedTab = null) {
       }
     };
 
+    const applyCardState = (btn, priceEl, selected, owned) => {
+      const state = selected ? 'selected' : owned ? 'owned' : 'locked';
+      btn.classList.add('is-' + state);
+      priceEl.classList.add('cafe-shop-badge--' + state);
+    };
+
     if (cafeShopTab === 'theme' || cafeShopTab === 'skin') {
+      const stage = document.createElement('div');
+      stage.id = 'shop-live-preview';
+      stage.className = 'cafe-shop-live-stage';
+      stage.dataset.previewTheme = previewTheme;
+      const tilesRow = document.createElement('div');
+      tilesRow.className = 'cafe-shop-live-tiles';
+      for (const sampleTile of [{ a: 6, b: 6, ori: 'vertical' }, { a: 3, b: 5, ori: 'horizontal' }]) {
+        const holder = document.createElement('span');
+        holder.className = 'shop-tile-preview';
+        holder.dataset.cafeSkin = previewSkin;
+        holder.innerHTML = createTileHTML({ a: sampleTile.a, b: sampleTile.b }, { orientation: sampleTile.ori, halfSize: 15 });
+        tilesRow.append(holder);
+      }
+      const caption = document.createElement('span');
+      caption.className = 'cafe-shop-live-caption';
+      const themeName = typeof cafeItemLabel === 'function' ? cafeItemLabel(previewTheme, cafeItems[previewTheme]?.label || previewTheme) : (cafeItems[previewTheme]?.label || previewTheme);
+      const skinName = typeof cafeItemLabel === 'function' ? cafeItemLabel(previewSkin, cafeItems[previewSkin]?.label || previewSkin) : (cafeItems[previewSkin]?.label || previewSkin);
+      caption.textContent = `${themeName} · ${skinName}`;
+      stage.append(tilesRow, caption);
+      root.append(stage);
+
       const grid = document.createElement('div');
       grid.className = 'cafe-options cafe-shop-grid-2';
       for (const [id, item] of Object.entries(cafeItems).filter(([, entry]) => entry.group === cafeShopTab)) {
         const owned = !item.cost || cafeWalletState.owned.includes(id);
         const selected = cafeWalletState[cafeShopTab] === id;
+        const isPreviewed = (cafeShopTab === 'theme' ? previewTheme : previewSkin) === id;
         const itemTitle = typeof cafeItemLabel === 'function' ? cafeItemLabel(id, item.label) : item.label;
-        const badge = selected ? (en ? 'Selected ✓' : 'مُختار ✓') : owned ? (en ? 'Owned' : 'متاح') : `🔒 ${item.cost} 🪙`;
+        const badge = selected ? (en ? 'Selected ✓' : 'مُختار ✓') : owned ? (en ? 'Owned' : 'مملوك') : `🔒 ${item.cost} 🪙`;
+        const wrap = document.createElement('div');
+        wrap.className = 'cafe-shop-card-wrap';
         const button = cafeButton('', () => buyOrEquip(id, button), 'cafe-shop-card');
         if (cafeShopTab === 'skin') {
           const sample = document.createElement('span');
@@ -348,10 +383,25 @@ async function cafeShop(requestedTab = null) {
         const priceEl = document.createElement('small');
         priceEl.className = 'cafe-shop-price';
         priceEl.textContent = badge;
+        applyCardState(button, priceEl, selected, owned);
         button.append(nameEl, priceEl);
         button.dataset.sample = id;
         button.setAttribute('aria-pressed', String(selected));
-        grid.append(button);
+        wrap.append(button);
+        if (!selected) {
+          const previewBtn = cafeButton(
+            isPreviewed ? (en ? 'Previewing 👁' : 'قيد المعاينة 👁') : (en ? 'Preview 👁' : 'معاينة 👁'),
+            () => {
+              if (cafeShopTab === 'theme') previewTheme = id;
+              else previewSkin = id;
+              renderShopBody();
+            },
+            'cafe-shop-preview-btn'
+          );
+          previewBtn.setAttribute('aria-pressed', String(isPreviewed));
+          wrap.append(previewBtn);
+        }
+        grid.append(wrap);
       }
       root.append(grid);
       return;
@@ -367,7 +417,7 @@ async function cafeShop(requestedTab = null) {
         const owned = !item || !item.cost || cafeWalletState.owned.includes(shopId) || currentAvatar === char.id;
         const selected = currentAvatar === char.id;
         const label = typeof charName === 'function' ? charName(char) : char.name;
-        const badge = selected ? (en ? 'Selected ✓' : 'مُختار ✓') : owned ? (item ? (en ? 'Owned' : 'متاح') : (en ? 'Free' : 'مجاني')) : `🔒 ${item.cost} 🪙`;
+        const badge = selected ? (en ? 'Selected ✓' : 'مُختار ✓') : owned ? (item ? (en ? 'Owned' : 'مملوك') : (en ? 'Free' : 'مجاني')) : `🔒 ${item.cost} 🪙`;
         const button = cafeButton('', async () => {
           button.disabled = true;
           status.textContent = '';
@@ -390,6 +440,7 @@ async function cafeShop(requestedTab = null) {
         const priceEl = document.createElement('small');
         priceEl.className = 'cafe-shop-price';
         priceEl.textContent = badge;
+        applyCardState(button, priceEl, selected, owned);
         button.append(nameEl, priceEl);
         button.setAttribute('aria-pressed', String(selected));
         grid.append(button);
@@ -414,6 +465,7 @@ async function cafeShop(requestedTab = null) {
         const priceEl = document.createElement('small');
         priceEl.className = 'cafe-shop-price';
         priceEl.textContent = owned ? (en ? 'Unlocked ✓' : 'مفتوحة ✓') : `🔒 ${item.cost} 🪙`;
+        applyCardState(button, priceEl, owned, owned);
         button.append(icon, nameEl, priceEl);
         button.setAttribute('aria-pressed', String(owned));
         grid.append(button);
@@ -430,7 +482,7 @@ async function cafeShop(requestedTab = null) {
         const owned = !item.cost || cafeWalletState.owned.includes(id);
         const selected = (cafeWalletState.victory || 'victory_classic') === id;
         const title = typeof cafeItemLabel === 'function' ? cafeItemLabel(id, item.label) : item.label;
-        const badge = selected ? (en ? 'Selected ✓' : 'مُختار ✓') : owned ? (en ? 'Owned' : 'متاح') : `🔒 ${item.cost} 🪙`;
+        const badge = selected ? (en ? 'Selected ✓' : 'مُختار ✓') : owned ? (en ? 'Owned' : 'مملوك') : `🔒 ${item.cost} 🪙`;
         const wrap = document.createElement('div');
         wrap.className = 'cafe-victory-item';
         const button = cafeButton('', () => buyOrEquip(id, button), 'cafe-shop-card');
@@ -442,6 +494,7 @@ async function cafeShop(requestedTab = null) {
         const priceEl = document.createElement('small');
         priceEl.className = 'cafe-shop-price';
         priceEl.textContent = badge;
+        applyCardState(button, priceEl, selected, owned);
         button.append(icon, nameEl, priceEl);
         button.setAttribute('aria-pressed', String(selected));
         wrap.append(button);
@@ -743,3 +796,255 @@ function installBoardCredit() {
   for(const event of ['pointerup','pointercancel','pointerleave']) board.addEventListener(event,cancel);
   board.addEventListener('contextmenu',e=>{if(e.target.closest('[data-played-by]'))e.preventDefault();});
 }
+
+const CafeFeel = (() => {
+  let trauma = 0;
+  let rafId = null;
+  let lastFrameAt = 0;
+  let phase = 0;
+  let lastFlashAt = 0;
+  let lastRoundCueKey = null;
+  const seenTileCues = new Set();
+
+  function reducedMotion() {
+    return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  function nowMs() {
+    return typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
+  }
+
+  function haptic(tier) {
+    if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    const patterns = {
+      tick: 6,
+      tap: 9,
+      small: 12,
+      medium: [16, 22, 18],
+      large: [24, 28, 36]
+    };
+    const pattern = patterns[tier];
+    if (!pattern) return;
+    try { navigator.vibrate(pattern); } catch {}
+  }
+
+  function stepShake(timestamp) {
+    const target = typeof document !== 'undefined' ? document.getElementById('wooden-table') : null;
+    if (!target || reducedMotion()) {
+      trauma = 0;
+      rafId = null;
+      if (target) target.style.transform = '';
+      return;
+    }
+    const dt = lastFrameAt ? Math.min(0.05, Math.max(0.001, (timestamp - lastFrameAt) / 1000)) : 1 / 60;
+    lastFrameAt = timestamp;
+    trauma = Math.max(0, trauma - 2.9 * dt);
+    if (trauma <= 0.001) {
+      trauma = 0;
+      rafId = null;
+      target.style.transform = '';
+      return;
+    }
+    if (typeof dragState !== 'undefined' && dragState?.active) {
+      target.style.transform = '';
+    } else {
+      phase += dt;
+      const intensity = trauma * trauma;
+      const ox = (Math.sin(phase * 57) * 0.65 + Math.sin(phase * 93) * 0.35) * 13 * intensity;
+      const oy = (Math.cos(phase * 63) * 0.65 + Math.cos(phase * 99) * 0.35) * 11 * intensity;
+      const rot = Math.sin(phase * 49) * 1.4 * intensity;
+      target.style.transform = `translate3d(${ox.toFixed(2)}px, ${oy.toFixed(2)}px, 0) rotate(${rot.toFixed(2)}deg)`;
+    }
+    rafId = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(stepShake) : null;
+  }
+
+  function addTrauma(amount) {
+    if (reducedMotion() || !Number.isFinite(amount) || amount <= 0) return trauma;
+    trauma = Math.min(1, trauma + amount);
+    if (!rafId && typeof requestAnimationFrame === 'function') {
+      lastFrameAt = 0;
+      rafId = requestAnimationFrame(stepShake);
+    }
+    return trauma;
+  }
+
+  function resetShake() {
+    trauma = 0;
+    if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+    rafId = null;
+    const target = typeof document !== 'undefined' ? document.getElementById('wooden-table') : null;
+    if (target) target.style.transform = '';
+  }
+
+  function tileImpact(tileEl, tier = 'small') {
+    if (reducedMotion() || !tileEl || typeof document === 'undefined') return;
+    const layer = document.getElementById('board-tiles-layer');
+    if (!layer || !tileEl.isConnected) return;
+    const layerRect = layer.getBoundingClientRect();
+    const tileRect = tileEl.getBoundingClientRect();
+    if (!tileRect.width || !tileRect.height) return;
+    const ring = document.createElement('span');
+    ring.className = 'tile-impact-ring' + (tier !== 'small' ? ` tile-impact-ring--${tier}` : '');
+    ring.setAttribute('aria-hidden', 'true');
+    ring.style.left = (tileRect.left - layerRect.left + tileRect.width / 2) + 'px';
+    ring.style.top = (tileRect.top - layerRect.top + tileRect.height / 2) + 'px';
+    layer.append(ring);
+    const cleanup = () => ring.remove();
+    ring.addEventListener('animationend', cleanup, { once: true });
+    setTimeout(cleanup, 540);
+  }
+
+  function floatCallout(anchorEl, text, variant = 'double') {
+    if (reducedMotion() || !text || typeof document === 'undefined') return;
+    const board = document.getElementById('felt-board');
+    if (!board) return;
+    const badge = document.createElement('span');
+    badge.className = 'cafe-float-callout' + (variant ? ` cafe-float-callout--${variant}` : '');
+    badge.setAttribute('aria-hidden', 'true');
+    badge.textContent = text;
+    if (anchorEl && anchorEl.isConnected && typeof board.getBoundingClientRect === 'function') {
+      const boardRect = board.getBoundingClientRect();
+      const rect = anchorEl.getBoundingClientRect();
+      if (boardRect.width && rect.width) {
+        const x = Math.max(48, Math.min(boardRect.width - 48, rect.left - boardRect.left + rect.width / 2));
+        const y = Math.max(36, Math.min(boardRect.height - 32, rect.top - boardRect.top + rect.height / 2));
+        badge.style.left = x + 'px';
+        badge.style.top = y + 'px';
+      }
+    }
+    board.append(badge);
+    const cleanup = () => badge.remove();
+    badge.addEventListener('animationend', cleanup, { once: true });
+    setTimeout(cleanup, 1150);
+  }
+
+  function flashFelt() {
+    if (reducedMotion() || typeof document === 'undefined') return;
+    const now = nowMs();
+    if (now - lastFlashAt < 600) return;
+    lastFlashAt = now;
+    const board = document.getElementById('felt-board');
+    if (!board) return;
+    board.classList.remove('cafe-felt-flash');
+    void board.offsetWidth;
+    board.classList.add('cafe-felt-flash');
+    setTimeout(() => board.classList.remove('cafe-felt-flash'), 440);
+  }
+
+  function label(ar, en) {
+    return typeof tr === 'function' ? tr(ar, en) : ar;
+  }
+
+  function classifyMove(event) {
+    if (!event) return 'small';
+    if (event.points >= 15) return 'large';
+    const isDouble = event.tile && event.tile.a === event.tile.b;
+    if (isDouble || event.points > 0 || event.type === 'SUBSTITUTE') return 'medium';
+    return 'small';
+  }
+
+  function doubleCallout(val) {
+    const arNames = ['بلاطة! 🔥', 'هابيك! 🔥', 'دبارة! 🔥', 'دوسة! 🔥', 'دورجي! 🔥', 'دبش! 🔥', 'دش! 🔥'];
+    const enNames = ['Blank Double! 🔥', 'Double 1! 🔥', 'Double 2! 🔥', 'Double 3! 🔥', 'Double 4! 🔥', 'Double 5! 🔥', 'Double 6! 🔥'];
+    return label(arNames[val] || 'دش! 🔥', enNames[val] || 'Double! 🔥');
+  }
+
+  function onTileLand(event, tileEl, roundKey = '') {
+    if (!event || !event.tile) return false;
+    const cueKey = `${roundKey}:${event.tile.id}:${event.type || 'PLAY'}`;
+    if (seenTileCues.has(cueKey)) return false;
+    seenTileCues.add(cueKey);
+    if (seenTileCues.size > 48) {
+      const oldest = seenTileCues.values().next().value;
+      if (oldest !== undefined) seenTileCues.delete(oldest);
+    }
+    const tier = classifyMove(event);
+    const isDouble = event.tile.a === event.tile.b;
+    tileImpact(tileEl, tier);
+    if (event.points > 0) {
+      floatCallout(tileEl, `+${event.points} ⭐`, event.points >= 15 ? 'epic' : 'score');
+    } else if (isDouble) {
+      floatCallout(tileEl, doubleCallout(event.tile.a), 'double');
+    } else if (event.type === 'SUBSTITUTE') {
+      floatCallout(tileEl, label('بديل! 🔄', 'Sub! 🔄'), 'accent');
+    }
+    if (tier === 'large') {
+      addTrauma(0.88);
+      haptic('large');
+      flashFelt();
+    } else if (tier === 'medium') {
+      addTrauma(0.62);
+      haptic('medium');
+      if (isDouble || event.points > 0) flashFelt();
+    } else {
+      addTrauma(0.38);
+      haptic('small');
+    }
+    return tier;
+  }
+
+  let giftPhraseIdx = 0;
+
+  function onGift(recipientEl) {
+    const phrases = [
+      ['البس يا معلم! 🎁😂', 'Take that! 🎁😂'],
+      ['على حسابي! 🎁🔥', 'On the house! 🎁🔥'],
+      ['خد ده وادعيلي! 🎁😉', "Here's a gift! 🎁😉"],
+      ['هدية القهوة! ☕🎁', 'Cafe special! ☕🎁']
+    ];
+    const [ar, en] = phrases[giftPhraseIdx++ % phrases.length];
+    floatCallout(recipientEl, label(ar, en), 'gift');
+  }
+
+  function onBlocked() {
+    addTrauma(0.54);
+    haptic('medium');
+    floatCallout(null, label('قفلة! 🚫', 'Blocked! 🚫'), 'warn');
+  }
+
+  function onRoundOver(summary, roundKey = '') {
+    if (!summary) return false;
+    const key = `${roundKey}:${summary.finishType || 'END'}`;
+    if (lastRoundCueKey === key) return false;
+    lastRoundCueKey = key;
+    const hasBalaa = Array.isArray(summary.balaaSeats) && summary.balaaSeats.length > 0;
+    const highDrama = summary.finishType === 'X' || hasBalaa;
+    addTrauma(highDrama ? 0.92 : 0.68);
+    haptic(highDrama ? 'large' : 'medium');
+    flashFelt();
+    if (summary.finishType === 'X') {
+      floatCallout(null, label('إكس -25! ⚡', 'X Finish -25! ⚡'), 'epic');
+    } else if (hasBalaa) {
+      floatCallout(null, label('بلع العشرة! 💥', 'Balaa! 💥'), 'warn');
+    } else if (summary.finishType === 'BLOCK') {
+      floatCallout(null, label('قفلة! 🔒', 'Locked! 🔒'), 'accent');
+    } else if (summary.finishType === 'DOMINO') {
+      floatCallout(null, label('دومينو! 🏆', 'Domino! 🏆'), 'score');
+    }
+    return true;
+  }
+
+  function resetRound() {
+    seenTileCues.clear();
+    lastRoundCueKey = null;
+    resetShake();
+  }
+
+  return {
+    addTrauma,
+    resetShake,
+    haptic,
+    tileImpact,
+    floatCallout,
+    flashFelt,
+    classifyMove,
+    onTileLand,
+    onGift,
+    onBlocked,
+    onRoundOver,
+    resetRound,
+    getTrauma: () => trauma,
+    stepShakeForTest: stepShake
+  };
+})();
