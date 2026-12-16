@@ -105,8 +105,9 @@ test('compact table HUD keeps the clock and touch actions in the same single-row
   assert.match(compact, /#table-hud-actions\s*>\s*button\s*\{[^}]*inline-size:\s*34px[^}]*block-size:\s*34px/);
   assert.match(table, /#table-hud :is\(#turn-indicator-dot, #turn-status-text, #timer-pill\)\s*\{\s*display:\s*none !important;\s*\}/);
   assert.match(source('club-home.css'), /\.moment-clip\s*\{[\s\S]*?width:\s*118px;[\s\S]*?\.moment-clip \.reaction-face\s*\{[\s\S]*?object-fit:\s*contain;/);
-  assert.doesNotMatch(compact, /#table-hud-zoom[^{}]*\{[^}]*display:\s*none/);
-  assert.match(html, /id="input-tile-scale"[^>]*oninput="UI\.setTileScale/);
+  assert.match(compact, /#table-hud-zoom\s*\{\s*display:\s*none;\s*\}/);
+  assert.match(table, /#move-caption\s*\{\s*display:\s*none !important;\s*\}/);
+  assert.match(html, /data-setup="settings table"[\s\S]*?id="input-tile-scale"[^>]*oninput="UI\.setTileScale/);
   assert.match(html, /id="menu-table-fullscreen"[^>]*data-setup="settings table"[^>]*onclick="UI\.toggleFullscreenLandscape/);
   assert.match(html, /<main id="arena" class="flex-1/);
   assert.doesNotMatch(table, /#turn-banner\s*\{[^}]*flex:\s*1 1 100%/);
@@ -762,4 +763,52 @@ test('mobile portrait expands the table with floating side seats, removes hand-o
   const verticalFoldLayout = ctx.layoutBoard(longBottomArms, 365, 620, 26, false);
   assert.ok(verticalFoldLayout.halfSize >= 22, `expected big tiles after horizontal fold, got halfSize=${verticalFoldLayout.halfSize}`);
   assert.equal(verticalFoldLayout.placed.bottom.some(tile => tile.dx !== 0), true);
+
+  // Hard exclusion zones: NO tile and NO drop target may ever overlap floating #seat-left or #seat-right corners!
+  const blockedRects = [
+    { x1: 0, y1: 0, x2: 64, y2: 146 },
+    { x1: 301, y1: 0, x2: 365, y2: 146 }
+  ];
+  const crowdedArms = {
+    top: { tiles: [
+      { inward: 6, outward: 4, isDouble: false },
+      { inward: 4, outward: 2, isDouble: false },
+      { inward: 2, outward: 5, isDouble: false },
+      { inward: 5, outward: 3, isDouble: false },
+      { inward: 3, outward: 1, isDouble: false }
+    ] },
+    left: { tiles: [
+      { inward: 6, outward: 1, isDouble: false },
+      { inward: 1, outward: 4, isDouble: false },
+      { inward: 4, outward: 3, isDouble: false },
+      { inward: 3, outward: 5, isDouble: false }
+    ] },
+    right: { tiles: [
+      { inward: 6, outward: 2, isDouble: false },
+      { inward: 2, outward: 1, isDouble: false },
+      { inward: 1, outward: 5, isDouble: false }
+    ] },
+    bottom: { tiles: [
+      { inward: 6, outward: 5, isDouble: false },
+      { inward: 5, outward: 0, isDouble: false },
+      { inward: 0, outward: 2, isDouble: false }
+    ] }
+  };
+  const safeLayout = ctx.layoutBoard(crowdedArms, 365, 620, 26, false, blockedRects);
+  assert.ok(safeLayout);
+  const allBoxes = [
+    safeLayout.center,
+    ...Object.values(safeLayout.placed).flat(),
+    ...Object.values(safeLayout.targets)
+  ];
+  for (const box of allBoxes) {
+    const cx = box.cx * safeLayout.scale;
+    const cy = box.cy * safeLayout.scale;
+    const hw = (box.w * safeLayout.scale) / 2;
+    const hh = (box.h * safeLayout.scale) / 2;
+    for (const z of blockedRects) {
+      const overlaps = (cx + hw > z.x1 + 0.5) && (cx - hw < z.x2 - 0.5) && (cy + hh > z.y1 + 0.5) && (cy - hh < z.y2 - 0.5);
+      assert.equal(overlaps, false, `tile/target overlapped corner seat zone: ${JSON.stringify({ cx, cy, hw, hh, z })}`);
+    }
+  }
 });

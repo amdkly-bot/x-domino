@@ -1330,30 +1330,27 @@ html[data-cafe-theme="navy"] .at-table #player-hand-strip::before {
   display: none !important;
 }
 
+#move-caption {
+  display: none !important;
+}
+
 @media (max-width: 700px), (max-height: 520px) {
   body.at-table #table-hud {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 5px;
-    padding: max(3px, env(safe-area-inset-top)) max(5px, env(safe-area-inset-right))
-      3px max(5px, env(safe-area-inset-left));
+    gap: 8px;
+    padding: max(4px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
+      4px max(6px, env(safe-area-inset-left));
   }
   #table-hud-zoom {
-    block-size: 34px;
-  }
-  #table-hud-zoom > button {
-    padding: 0 7px;
-    block-size: 100%;
-    font-size: 14px;
-  }
-  #header-zoom-label {
-    padding: 0 3px;
-    font-size: 11px;
+    display: none;
   }
   #table-hud-actions {
+    grid-column: 3;
+    justify-self: end;
     flex-wrap: nowrap;
-    gap: 3px;
+    gap: 5px;
   }
   #table-hud-actions > button {
     flex: none;
@@ -1377,11 +1374,12 @@ html[data-cafe-theme="navy"] .at-table #player-hand-strip::before {
     margin: 0;
   }
   body.at-table #turn-banner {
+    grid-column: 1;
     min-width: 0;
     max-width: 100%;
     block-size: 34px;
-    justify-self: center;
-    padding: 0 11px;
+    justify-self: start;
+    padding: 0 13px;
     font-size: 14px;
     line-height: 1;
   }

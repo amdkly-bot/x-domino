@@ -956,7 +956,7 @@
         <button id="menu-table-fullscreen" data-setup="settings table" type="button" class="secondary-action" onclick="UI.toggleFullscreenLandscape()" data-i18n="fullscreen">ملء الشاشة</button>
 
         <!-- Tile Scale Slider -->
-        <div data-setup="settings" class="bg-stone-950/80 border border-amber-800/50 rounded-2xl px-3 py-2 flex items-center justify-between gap-3">
+        <div data-setup="settings table" class="bg-stone-950/80 border border-amber-800/50 rounded-2xl px-3 py-2 flex items-center justify-between gap-3">
           <label for="input-tile-scale" class="text-xs font-bold text-amber-300" data-i18n="tileScaleLabel">حجم كروت الطاولة:</label>
           <input id="input-tile-scale" type="range" min="0.85" max="1.5" step="0.05" value="1.15" oninput="UI.setTileScale(this.value)" class="flex-1 accent-amber-500" />
           <span id="tile-scale-label" class="text-xs font-extrabold text-amber-200 w-10 text-left">115%</span>
@@ -3558,22 +3558,23 @@
       };
       const tileGap = 3;
 
-      function layoutBoard(arms, width, height, preferredSize, horizontalCenter = false) {
+      function layoutBoard(arms, width, height, preferredSize, horizontalCenter = false, blockedRects = []) {
         const directions = Object.keys(armDirections).filter(direction => arms[direction]);
         const order = [...directions].sort((a, b) => arms[b].tiles.length - arms[a].tiles.length);
         const sizes = [];
         for (let size = preferredSize; size >= 7; size -= Math.max(1, Math.floor(size / 9))) sizes.push(size);
         if (sizes.at(-1) !== 7) sizes.push(7);
         for (const halfSize of sizes) {
-          const layout = fitBoard(order, arms, width, height, halfSize, 1, horizontalCenter);
+          const layout = fitBoard(order, arms, width, height, halfSize, 1, horizontalCenter, blockedRects);
           if (layout) return layout;
         }
         // Enough space for all 28 tiles even on unusually short or narrow screens.
         const scale = Math.min(width, height) / 820;
-        return fitBoard(order, arms, width / scale, height / scale, 10, scale, horizontalCenter);
+        return fitBoard(order, arms, width / scale, height / scale, 10, scale, horizontalCenter, blockedRects)
+          || fitBoard(order, arms, width / scale, height / scale, 10, scale, horizontalCenter, []);
       }
 
-      function fitBoard(order, arms, width, height, halfSize, scale, horizontalCenter) {
+      function fitBoard(order, arms, width, height, halfSize, scale, horizontalCenter, blockedRects = []) {
         const short = halfSize + 4;
         const long = halfSize * 2 + 5;
         const center = { cx: 0, cy: 0, w: horizontalCenter ? long : short, h: horizontalCenter ? short : long };
@@ -3589,6 +3590,80 @@
           minY: -center.h / 2,
           maxY: center.h / 2
         };
+        const zones = (blockedRects || []).map(r => ({
+          x1: r.x1 / scale,
+          y1: r.y1 / scale,
+          x2: r.x2 / scale,
+          y2: r.y2 / scale
+        }));
+        const maxZoneY2 = zones.reduce((m, z) => Math.max(m, z.y2), pad);
+
+        function hitsZone(t, sx, sy, z) {
+          return (t.cx + sx + t.w / 2 > z.x1) && (t.cx + sx - t.w / 2 < z.x2) &&
+                 (t.cy + sy + t.h / 2 > z.y1) && (t.cy + sy - t.h / 2 < z.y2);
+        }
+
+        function findSafeShift(extraTile = null) {
+          const bMinX = extraTile ? Math.min(box.minX, extraTile.cx - extraTile.w / 2) : box.minX;
+          const bMaxX = extraTile ? Math.max(box.maxX, extraTile.cx + extraTile.w / 2) : box.maxX;
+          const bMinY = extraTile ? Math.min(box.minY, extraTile.cy - extraTile.h / 2) : box.minY;
+          const bMaxY = extraTile ? Math.max(box.maxY, extraTile.cy + extraTile.h / 2) : box.maxY;
+          const minSX = pad - bMinX;
+          const maxSX = (width - pad) - bMaxX;
+          const minSY = pad - bMinY;
+          const maxSY = (height - pad) - bMaxY;
+          if (minSX > maxSX + 0.01 || minSY > maxSY + 0.01) return null;
+
+          const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+          const cxShift = clamp(width / 2 - (bMinX + bMaxX) / 2, minSX, maxSX);
+          const cyShift = clamp(height / 2 - (bMinY + bMaxY) / 2, minSY, maxSY);
+          if (!zones.length) return { sx: cxShift, sy: cyShift };
+
+          const isShiftSafe = (sx, sy) => {
+            if (sx < minSX - 0.01 || sx > maxSX + 0.01 || sy < minSY - 0.01 || sy > maxSY + 0.01) return false;
+            for (const z of zones) {
+              if (extraTile && hitsZone(extraTile, sx, sy, z)) return false;
+              for (let i = 0; i < occupied.length; i++) {
+                if (hitsZone(occupied[i], sx, sy, z)) return false;
+              }
+            }
+            return true;
+          };
+
+          if (isShiftSafe(cxShift, cyShift)) return { sx: cxShift, sy: cyShift };
+
+          // Compute minimal downward / horizontal nudges to clear any overlapping corner seat badge.
+          let pushDownY = cyShift;
+          let pushRightX = cxShift;
+          let pushLeftX = cxShift;
+          const inspect = (t) => {
+            for (const z of zones) {
+              if (!hitsZone(t, cxShift, cyShift, z)) continue;
+              pushDownY = Math.max(pushDownY, z.y2 - (t.cy - t.h / 2) + 1);
+              if (z.x1 <= width / 2) pushRightX = Math.max(pushRightX, z.x2 - (t.cx - t.w / 2) + 1);
+              if (z.x2 >= width / 2) pushLeftX = Math.min(pushLeftX, z.x1 - (t.cx + t.w / 2) - 1);
+            }
+          };
+          for (let i = 0; i < occupied.length; i++) inspect(occupied[i]);
+          if (extraTile) inspect(extraTile);
+
+          const lowerCenterY = clamp((maxZoneY2 + height - pad) / 2 - (bMinY + bMaxY) / 2, minSY, maxSY);
+          const candidates = [
+            [cxShift, clamp(pushDownY, minSY, maxSY)],
+            [cxShift, lowerCenterY],
+            [clamp(pushRightX, minSX, maxSX), cyShift],
+            [clamp(pushLeftX, minSX, maxSX), cyShift],
+            [clamp(pushRightX, minSX, maxSX), clamp(pushDownY, minSY, maxSY)],
+            [clamp(pushLeftX, minSX, maxSX), clamp(pushDownY, minSY, maxSY)],
+            [cxShift, maxSY],
+            [minSX, maxSY],
+            [maxSX, maxSY]
+          ];
+          for (const [sx, sy] of candidates) {
+            if (isShiftSafe(sx, sy)) return { sx, sy };
+          }
+          return null;
+        }
 
         function isFree(tile) {
           const nMinX = Math.min(box.minX, tile.cx - tile.w / 2);
@@ -3596,10 +3671,15 @@
           const nMinY = Math.min(box.minY, tile.cy - tile.h / 2);
           const nMaxY = Math.max(box.maxY, tile.cy + tile.h / 2);
           if (nMaxX - nMinX > maxW || nMaxY - nMinY > maxH) return false;
-          return occupied.every(other =>
-            Math.abs(other.cx - tile.cx) >= (tile.w + other.w) / 2 + tileGap - 0.001 ||
-            Math.abs(other.cy - tile.cy) >= (tile.h + other.h) / 2 + tileGap - 0.001
-          );
+          for (let i = 0; i < occupied.length; i++) {
+            const other = occupied[i];
+            if (Math.abs(other.cx - tile.cx) < (tile.w + other.w) / 2 + tileGap - 0.001 &&
+                Math.abs(other.cy - tile.cy) < (tile.h + other.h) / 2 + tileGap - 0.001) {
+              return false;
+            }
+          }
+          if (zones.length && !findSafeShift(tile)) return false;
+          return true;
         }
 
         function nextRect(prev, dx, dy, w, h) {
@@ -3676,9 +3756,11 @@
           if (!trace(dir, arms[dir].tiles)) return null;
         }
 
-        // Auto-center the actual chain bounding box on the felt so asymmetric arms stay large and balanced.
-        const shiftX = width / 2 - (box.minX + box.maxX) / 2;
-        const shiftY = height / 2 - (box.minY + box.maxY) / 2;
+        // Auto-center the chain while guaranteeing zero overlap with floating corner seat badges.
+        const safe = findSafeShift();
+        if (!safe) return null;
+        const shiftX = safe.sx;
+        const shiftY = safe.sy;
         center.cx += shiftX;
         center.cy += shiftY;
         for (const dir of order) {
@@ -3814,8 +3896,30 @@
 
         const viewer = onlineState.active ? onlineState.mySeat : 0;
         const center = engine.board.center;
+        const blockedRects = [];
+        for (const seatId of ['seat-left', 'seat-right']) {
+          const seatEl = document.getElementById(seatId);
+          if (!seatEl || seatEl.classList.contains('hidden')) continue;
+          const sRect = cafeRect(seatEl);
+          if (!sRect?.width || !sRect?.height) continue;
+          const margin = 8;
+          const reservedH = Math.max(sRect.height, 134);
+          const x1 = sRect.left - rect.left - margin;
+          const y1 = sRect.top - rect.top - margin;
+          const x2 = sRect.right - rect.left + margin;
+          const y2 = sRect.top - rect.top + reservedH + margin;
+          if (x2 > 0 && x1 < boardW && y2 > 0 && y1 < boardH) {
+            blockedRects.push({
+              x1: Math.max(0, Math.floor(x1)),
+              y1: Math.max(0, Math.floor(y1)),
+              x2: Math.min(boardW, Math.ceil(x2)),
+              y2: Math.min(boardH, Math.ceil(y2))
+            });
+          }
+        }
         const tileKey = JSON.stringify([
           boardW, boardH, preferredSize, viewer, center.tile.id, center.player, latestBoardTile(),
+          blockedRects,
           ...Object.values(engine.board.arms).map(arm => arm.tiles.map(({ tile, player, inward, outward, isDouble }) =>
             [tile.id, player, inward, outward, isDouble]))
         ]);
@@ -3825,7 +3929,7 @@
           const visualArms = standard ? (engine.usesFourArms ? engine.board.arms : {left: engine.board.arms.left, right: engine.board.arms.right})
             : Object.fromEntries(Object.entries(engine.board.arms).map(([dir,value]) => [cafeArm(dir,viewer),value]));
           const horizontalCenter = standard && center.tile.a !== center.tile.b;
-          const layout = layoutBoard(visualArms, boardW, boardH, preferredSize, horizontalCenter);
+          const layout = layoutBoard(visualArms, boardW, boardH, preferredSize, horizontalCenter, blockedRects);
           const { halfSize, scale } = layout;
           const cTile = engine.board.center.tile;
           const lastTile = latestBoardTile();
