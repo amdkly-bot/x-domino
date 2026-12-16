@@ -697,3 +697,69 @@ test('performance budget: cached tile SVG rendering, bot AI, throttled turn cloc
   const aiMs = performance.now() - aiStart;
   assert.ok(aiMs < 16.67, `20 AI decisions took ${aiMs.toFixed(2)}ms (budget < 16.67ms)`);
 });
+
+test('mobile portrait expands the table with floating side seats, removes hand-order button, and auto-centers asymmetric chains', () => {
+  const tableCss = source('table-view.css');
+  assert.doesNotMatch(html, /id="hand-order-btn"/);
+  assert.match(tableCss, /@media \(orientation: portrait\)[\s\S]*--seat-gutter:\s*4px/);
+  assert.match(tableCss, /@media \(orientation: portrait\)[\s\S]*#table-row > :is\(#seat-left,\s*#seat-right\)\s*\{[^}]*position:\s*absolute/);
+
+  const slice = html.slice(html.indexOf('function computeOrientedVisualTile('), html.indexOf('let boardPreview;'));
+  const ctx = vm.createContext({});
+  vm.runInContext(slice + '\nglobalThis.layoutBoard = layoutBoard;', ctx);
+
+  // Asymmetric chain: 4 tiles on right arm, 0 on left arm, inside a 360x500 mobile board
+  const arms = {
+    right: { tiles: [
+      { inward: 6, outward: 5, isDouble: false },
+      { inward: 5, outward: 4, isDouble: false },
+      { inward: 4, outward: 3, isDouble: false },
+      { inward: 3, outward: 2, isDouble: false }
+    ] },
+    left: { tiles: [] },
+    top: { tiles: [] },
+    bottom: { tiles: [] }
+  };
+  const layout = ctx.layoutBoard(arms, 360, 500, 26, false);
+  assert.ok(layout.halfSize >= 20, `expected large auto-centered tiles, got halfSize=${layout.halfSize}`);
+  // Center tile shifts left of geometric center (180) to utilize empty left space!
+  assert.ok(layout.center.cx < 160, `expected center to shift left into empty space, got cx=${layout.center.cx}`);
+
+  // Long 7-tile left arm on portrait turns vertical after ~3 tiles instead of stretching horizontally and shrinking tiles
+  const longLeftArms = {
+    left: { tiles: [
+      { inward: 5, outward: 4, isDouble: false },
+      { inward: 4, outward: 4, isDouble: true },
+      { inward: 4, outward: 2, isDouble: false },
+      { inward: 2, outward: 2, isDouble: true },
+      { inward: 2, outward: 6, isDouble: false },
+      { inward: 6, outward: 4, isDouble: false },
+      { inward: 4, outward: 1, isDouble: false }
+    ] },
+    right: { tiles: [{ inward: 5, outward: 2, isDouble: false }] },
+    top: { tiles: [{ inward: 5, outward: 1, isDouble: false }] },
+    bottom: { tiles: [{ inward: 5, outward: 6, isDouble: false }] }
+  };
+  const portraitLayout = ctx.layoutBoard(longLeftArms, 365, 620, 26, false);
+  assert.ok(portraitLayout.halfSize >= 22, `expected big tiles after vertical bend, got halfSize=${portraitLayout.halfSize}`);
+  const turnedVertical = portraitLayout.placed.left.some(tile => tile.dy !== 0);
+  assert.equal(turnedVertical, true);
+
+  // Long 6-tile bottom arm on portrait also bends horizontally after ~3-4 tiles instead of pushing into the top edge
+  const longBottomArms = {
+    bottom: { tiles: [
+      { inward: 3, outward: 4, isDouble: false },
+      { inward: 4, outward: 2, isDouble: false },
+      { inward: 2, outward: 2, isDouble: true },
+      { inward: 2, outward: 5, isDouble: false },
+      { inward: 5, outward: 4, isDouble: false },
+      { inward: 4, outward: 6, isDouble: false }
+    ] },
+    top: { tiles: [{ inward: 3, outward: 1, isDouble: false }, { inward: 1, outward: 4, isDouble: false }] },
+    left: { tiles: [{ inward: 3, outward: 1, isDouble: false }] },
+    right: { tiles: [{ inward: 3, outward: 6, isDouble: false }] }
+  };
+  const verticalFoldLayout = ctx.layoutBoard(longBottomArms, 365, 620, 26, false);
+  assert.ok(verticalFoldLayout.halfSize >= 22, `expected big tiles after horizontal fold, got halfSize=${verticalFoldLayout.halfSize}`);
+  assert.equal(verticalFoldLayout.placed.bottom.some(tile => tile.dx !== 0), true);
+});

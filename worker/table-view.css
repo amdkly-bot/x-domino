@@ -1447,17 +1447,43 @@ html[data-cafe-theme="navy"] .at-table #player-hand-strip::before {
   }
 }
 
-/* Mobile Portrait: balanced centered table, clean non-overlapping seats, effortless drag */
+/* Mobile Portrait: full-width table with compact floating corner side seats for maximum tile size */
 @media (orientation: portrait) {
   .at-table #arena {
-    padding-inline: max(3px, env(safe-area-inset-left)) max(3px, env(safe-area-inset-right));
+    padding-inline: max(2px, env(safe-area-inset-left)) max(2px, env(safe-area-inset-right));
   }
-  .at-table #seat-left,
-  .at-table #seat-right {
-    width: 60px;
-    padding-inline: 3px;
+  body.at-table #arena {
+    --seat-gutter: 4px;
+    --cabinet-wing: 4px;
+    --cabinet-depth: 18px;
   }
-  body.at-table #arena { --seat-gutter: clamp(40px, 12vw, 60px); --cabinet-wing: clamp(18px, 7vw, 32px); --cabinet-depth: 22px; }
+  body.at-table #table-row {
+    position: relative;
+  }
+  body.at-table #table-row > :is(#seat-left, #seat-right) {
+    position: absolute;
+    top: 8px;
+    margin-top: 0;
+    z-index: 26;
+    width: 52px;
+    padding: 3px 2px;
+    background: rgba(24, 15, 9, 0.84);
+    border-radius: 12px;
+  }
+  body.at-table #table-row > #seat-left { left: 2px; }
+  body.at-table #table-row > #seat-right { right: 2px; }
+  body.at-table #table-row > :is(#seat-left, #seat-right) .cafe-portrait-frame,
+  body.at-table #table-row > :is(#seat-left, #seat-right) .club-seat-avatar svg {
+    width: 30px !important;
+    height: 30px !important;
+  }
+  .at-table #board-tiles-layer,
+  .at-table #board-targets-layer {
+    inset: 1.5% 1.5%;
+  }
+  .table-cabinet-felt::before {
+    inset: 10px 14px 12px;
+  }
   .at-table #player-hand-container { padding-block: 7px 9px; }
 }
 

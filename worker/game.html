@@ -578,9 +578,8 @@
     <!-- Bottom Local Player Hand & El-Moallem Badge Above Hand -->
     <footer class="w-full bg-gradient-to-t from-stone-950 via-stone-950/95 to-stone-900/80 border-t border-amber-800/50 px-2 sm:px-4 pt-1 pb-1.5 z-30 shrink-0 flex flex-col items-center gap-1">
       <!-- Local Player Badge Above Tiles -->
-      <div class="flex w-full max-w-4xl items-center justify-between gap-2 px-1">
+      <div class="flex w-full max-w-4xl items-center justify-center gap-2 px-1">
         <div id="local-seat-badge" class="min-w-0"></div>
-        <button id="hand-order-btn" type="button" onclick="UI.toggleHandOrder()" aria-pressed="false" data-i18n="sortHandBtn" class="hidden shrink-0 rounded-lg border border-amber-600/60 bg-stone-900 px-2 py-1 text-xs font-bold text-amber-200">ترتيب اليد</button>
       </div>
 
       <div id="spectator-hands" class="hidden grid gap-1"></div>
@@ -3017,7 +3016,7 @@
         selectedTileId = null;
         closeClubDialog('reactions-dialog');
         for (const id of ['badge-room', 'lobby-modal', 'chat-drawer', 'btn-chat-toggle', 'btn-reactions', 'result-modal', 'hand-order-btn', 'spectators-active', 'spectator-hands', 'spectator-controls', 'game-join-requests']) {
-          document.getElementById(id).classList.add('hidden');
+          document.getElementById(id)?.classList.add('hidden');
         }
         for (const id of ['lobby-join-requests', 'game-join-requests']) delete document.getElementById(id).dataset.requests;
         const url = new URL(location.href);
@@ -3577,19 +3576,30 @@
       function fitBoard(order, arms, width, height, halfSize, scale, horizontalCenter) {
         const short = halfSize + 4;
         const long = halfSize * 2 + 5;
-        const center = { cx: width / 2, cy: height / 2, w: horizontalCenter ? long : short, h: horizontalCenter ? short : long };
+        const center = { cx: 0, cy: 0, w: horizontalCenter ? long : short, h: horizontalCenter ? short : long };
         const occupied = [center];
         const placed = {};
         const targets = {};
         const pad = 4;
+        const maxW = width - pad * 2;
+        const maxH = height - pad * 2;
+        const box = {
+          minX: -center.w / 2,
+          maxX: center.w / 2,
+          minY: -center.h / 2,
+          maxY: center.h / 2
+        };
 
         function isFree(tile) {
-          return tile.cx - tile.w / 2 >= pad && tile.cx + tile.w / 2 <= width - pad &&
-            tile.cy - tile.h / 2 >= pad && tile.cy + tile.h / 2 <= height - pad &&
-            occupied.every(other =>
-              Math.abs(other.cx - tile.cx) >= (tile.w + other.w) / 2 + tileGap - 0.001 ||
-              Math.abs(other.cy - tile.cy) >= (tile.h + other.h) / 2 + tileGap - 0.001
-            );
+          const nMinX = Math.min(box.minX, tile.cx - tile.w / 2);
+          const nMaxX = Math.max(box.maxX, tile.cx + tile.w / 2);
+          const nMinY = Math.min(box.minY, tile.cy - tile.h / 2);
+          const nMaxY = Math.max(box.maxY, tile.cy + tile.h / 2);
+          if (nMaxX - nMinX > maxW || nMaxY - nMinY > maxH) return false;
+          return occupied.every(other =>
+            Math.abs(other.cx - tile.cx) >= (tile.w + other.w) / 2 + tileGap - 0.001 ||
+            Math.abs(other.cy - tile.cy) >= (tile.h + other.h) / 2 + tileGap - 0.001
+          );
         }
 
         function nextRect(prev, dx, dy, w, h) {
@@ -3607,11 +3617,27 @@
         function trace(dir, tiles) {
           const chain = [];
           const [uX, uY] = armDirections[dir];
+          const isPortrait = height > width;
+          const isShortAxisArm = isPortrait ? (uX !== 0) : (uY !== 0);
+          const isLongAxisArm = isPortrait ? (uY !== 0) : (uX !== 0);
           let budget = 3000;
           function extend(index, prev, dx, dy) {
             if (--budget < 0) return false;
             const item = tiles[index];
-            const candidateDirections = index ? [[dx, dy], [-dy, dx], [dy, -dx]] : [[dx, dy]];
+            let candidateDirections;
+            if (!index) {
+              candidateDirections = [[dx, dy]];
+            } else if (
+              (isShortAxisArm && dx === uX && dy === uY && index >= 2 &&
+                Math.abs(uX ? (prev.cx - center.cx) : (prev.cy - center.cy)) >= long * 1.65) ||
+              (isLongAxisArm && dx === uX && dy === uY && index >= 3 &&
+                Math.abs(uX ? (prev.cx - center.cx) : (prev.cy - center.cy)) >= long * 2.65)
+            ) {
+              // Fold arms in a clean pinwheel (left->up, top->right, right->down, bottom->left) so tiles stay huge and never clip edges.
+              candidateDirections = [[-dy, dx], [dy, -dx], [dx, dy]];
+            } else {
+              candidateDirections = [[dx, dy], [-dy, dx], [dy, -dx]];
+            }
             for (const [x, y] of candidateDirections) {
               const visual = item ? computeOrientedVisualTile(item.inward, item.outward, x, y, item.isDouble) : null;
               const w = visual?.orientation === 'horizontal' ? long : short;
@@ -3620,6 +3646,11 @@
               // Keep each winding path on its own side of the center.
               const outwardDistance = (tile.cx - center.cx) * uX + (tile.cy - center.cy) * uY;
               if (outwardDistance < (uX ? tile.w : tile.h) / 2 + pad || !isFree(tile)) continue;
+              const prevBox = { minX: box.minX, maxX: box.maxX, minY: box.minY, maxY: box.maxY };
+              box.minX = Math.min(box.minX, tile.cx - tile.w / 2);
+              box.maxX = Math.max(box.maxX, tile.cx + tile.w / 2);
+              box.minY = Math.min(box.minY, tile.cy - tile.h / 2);
+              box.maxY = Math.max(box.maxY, tile.cy + tile.h / 2);
               occupied.push(tile);
               if (!item) {
                 targets[dir] = tile;
@@ -3629,6 +3660,10 @@
               if (extend(index + 1, tile, x, y)) return true;
               chain.pop();
               occupied.pop();
+              box.minX = prevBox.minX;
+              box.maxX = prevBox.maxX;
+              box.minY = prevBox.minY;
+              box.maxY = prevBox.maxY;
             }
             return false;
           }
@@ -3639,6 +3674,22 @@
 
         for (const dir of order) {
           if (!trace(dir, arms[dir].tiles)) return null;
+        }
+
+        // Auto-center the actual chain bounding box on the felt so asymmetric arms stay large and balanced.
+        const shiftX = width / 2 - (box.minX + box.maxX) / 2;
+        const shiftY = height / 2 - (box.minY + box.maxY) / 2;
+        center.cx += shiftX;
+        center.cy += shiftY;
+        for (const dir of order) {
+          for (const entry of placed[dir]) {
+            entry.cx += shiftX;
+            entry.cy += shiftY;
+          }
+          if (targets[dir]) {
+            targets[dir].cx += shiftX;
+            targets[dir].cy += shiftY;
+          }
         }
         return { center, placed, targets, halfSize, scale };
       }
@@ -3732,7 +3783,7 @@
         const boardW = rect.width || 640;
         const boardH = rect.height || 380;
 
-        const baseHalf = Math.max(18, Math.min(28, Math.floor(Math.min(boardW, boardH) / 15)));
+        const baseHalf = Math.max(20, Math.min(30, Math.floor(Math.min(boardW, boardH) / 13.5)));
         const preferredSize = Math.round(baseHalf * config.tileScale);
 
         targetsLayer.replaceChildren();
@@ -3788,8 +3839,8 @@
           centerWrapper.dataset.boardTile = cTile.id;
           centerWrapper.dataset.playedBy = engine.board.center.player;
           centerWrapper.style.position = 'absolute';
-          centerWrapper.style.left = `${cx}px`;
-          centerWrapper.style.top = `${cy}px`;
+          centerWrapper.style.left = `${(layout.center?.cx ?? cx) * scale}px`;
+          centerWrapper.style.top = `${(layout.center?.cy ?? cy) * scale}px`;
           centerWrapper.style.transform = `translate(-50%, -50%) scale(${scale})`;
           centerWrapper.innerHTML = createTileHTML(cTile, {
             orientation: horizontalCenter ? 'horizontal' : 'vertical',
@@ -3910,7 +3961,7 @@
         });
 
         if (onlineState.watchKey) {
-          document.getElementById('hand-order-btn').classList.add('hidden');
+          document.getElementById('hand-order-btn')?.classList.add('hidden');
 
           localEl.textContent = '';
           return;
@@ -3918,7 +3969,7 @@
         const myChar = seatCharacters[myAbsSeat] || CHARACTERS[0];
         const away = Boolean(onlineState.roomData?.seats[myAbsSeat]?.away);
         const myTurn = isHumanActingTurn();
-        document.getElementById('hand-order-btn').classList.toggle('hidden', away || engine.turnState === 'ROUND_OVER');
+        document.getElementById('hand-order-btn')?.classList.toggle('hidden', away || engine.turnState === 'ROUND_OVER');
 
         localEl.innerHTML = `
           <div class="compact-seat-badge ${myTurn ? 'active-turn' : ''} flex items-center gap-1.5 bg-stone-900/90 border ${myTurn ? 'border-amber-400 active-seat-ring' : 'border-amber-700/50'} rounded-xl px-2.5 py-0.5 shadow">
@@ -3972,9 +4023,12 @@
       function updateHandOrderControls(enabled) {
         reorderMode = enabled;
         const button = document.getElementById('hand-order-btn');
-        button.setAttribute('aria-pressed', String(enabled));
-        button.textContent = enabled ? tr('تم الترتيب', 'Hand sorted') : tr('ترتيب اليد', 'Sort hand');
-        document.getElementById('player-hand-container').dataset.reorder = String(enabled);
+        if (button) {
+          button.setAttribute('aria-pressed', String(enabled));
+          button.textContent = enabled ? tr('تم الترتيب', 'Hand sorted') : tr('ترتيب اليد', 'Sort hand');
+        }
+        const handContainer = document.getElementById('player-hand-container');
+        if (handContainer) handContainer.dataset.reorder = String(enabled);
       }
 
       function setHandOrderMode(enabled) {
