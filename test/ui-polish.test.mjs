@@ -709,6 +709,34 @@ test('mobile portrait expands the table with floating side seats, removes hand-o
   const ctx = vm.createContext({});
   vm.runInContext(slice + '\nglobalThis.layoutBoard = layoutBoard;', ctx);
 
+  // A full double-six set growing from 6–6 on a 360px phone at 115%.
+  const paths = { top: '655446', right: '6352433226', bottom: '6150413', left: '60011203' };
+  const growing = Object.fromEntries(Object.keys(paths).map(dir => [dir, { tiles: [] }]));
+  const seats = [{ x1: 0, y1: 0, x2: 54, y2: 142 }, { x1: 274, y1: 0, x2: 328, y2: 142 }];
+  let count = 1;
+  for (let i = 1; i < 10; i++) {
+    for (const [dir, path] of Object.entries(paths)) {
+      if (i >= path.length) continue;
+      const inward = Number(path[i - 1]), outward = Number(path[i]);
+      growing[dir].tiles.push({ inward, outward, isDouble: inward === outward });
+      const board = ctx.layoutBoard(growing, 328, 520, 28, false, seats);
+      assert.equal(board.halfSize * board.scale, 28);
+      const boxes = [board.center, ...Object.values(board.placed).flat()];
+      assert.equal(boxes.length, ++count);
+      assert.equal(Object.keys(board.targets).length, count === 28 ? 0 : 4);
+      boxes.push(...Object.values(board.targets));
+      boxes.forEach(({ cx, cy, w, h }, index) => {
+        assert.ok(cx >= w / 2 && cx <= 328 - w / 2 && cy >= h / 2 && cy <= 520 - h / 2);
+        assert.ok(cy - h / 2 >= 142 || (cx - w / 2 >= 54 && cx + w / 2 <= 274));
+        for (const other of boxes.slice(0, index)) {
+          assert.ok(Math.abs(cx - other.cx) >= (w + other.w) / 2 ||
+            Math.abs(cy - other.cy) >= (h + other.h) / 2);
+        }
+      });
+    }
+  }
+  assert.equal(count, 28);
+
   // Asymmetric chain: 4 tiles on right arm, 0 on left arm, inside a 360x500 mobile board
   const arms = {
     right: { tiles: [

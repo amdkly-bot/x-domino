@@ -3694,67 +3694,71 @@
           };
         }
 
-        function trace(dir, tiles) {
-          const chain = [];
-          const [uX, uY] = armDirections[dir];
-          const isPortrait = height > width;
-          const isShortAxisArm = isPortrait ? (uX !== 0) : (uY !== 0);
-          const isLongAxisArm = isPortrait ? (uY !== 0) : (uX !== 0);
-          let budget = 3000;
-          function extend(index, prev, dx, dy) {
-            if (--budget < 0) return false;
-            const item = tiles[index];
-            let candidateDirections;
-            if (!index) {
-              candidateDirections = [[dx, dy]];
-            } else if (
-              (isShortAxisArm && dx === uX && dy === uY && index >= 2 &&
-                Math.abs(uX ? (prev.cx - center.cx) : (prev.cy - center.cy)) >= long * 1.65) ||
-              (isLongAxisArm && dx === uX && dy === uY && index >= 3 &&
-                Math.abs(uX ? (prev.cx - center.cx) : (prev.cy - center.cy)) >= long * 2.65)
-            ) {
-              // Fold arms in a clean pinwheel (left->up, top->right, right->down, bottom->left) so tiles stay huge and never clip edges.
-              candidateDirections = [[-dy, dx], [dy, -dx], [dx, dy]];
-            } else {
-              candidateDirections = [[dx, dy], [-dy, dx], [dy, -dx]];
-            }
-            for (const [x, y] of candidateDirections) {
-              const visual = item ? computeOrientedVisualTile(item.inward, item.outward, x, y, item.isDouble) : null;
-              const w = visual?.orientation === 'horizontal' ? long : short;
-              const h = visual?.orientation === 'vertical' ? long : short;
-              const tile = nextRect(prev, x, y, w, h);
-              // Keep each winding path on its own side of the center.
-              const outwardDistance = (tile.cx - center.cx) * uX + (tile.cy - center.cy) * uY;
-              if (outwardDistance < (uX ? tile.w : tile.h) / 2 + pad || !isFree(tile)) continue;
-              const prevBox = { minX: box.minX, maxX: box.maxX, minY: box.minY, maxY: box.maxY };
-              box.minX = Math.min(box.minX, tile.cx - tile.w / 2);
-              box.maxX = Math.max(box.maxX, tile.cx + tile.w / 2);
-              box.minY = Math.min(box.minY, tile.cy - tile.h / 2);
-              box.maxY = Math.max(box.maxY, tile.cy + tile.h / 2);
-              occupied.push(tile);
-              if (!item) {
-                targets[dir] = tile;
-                return true;
-              }
-              chain.push({ ...item, ...tile, ...visual });
-              if (extend(index + 1, tile, x, y)) return true;
-              chain.pop();
-              occupied.pop();
-              box.minX = prevBox.minX;
-              box.maxX = prevBox.maxX;
-              box.minY = prevBox.minY;
-              box.maxY = prevBox.maxY;
-            }
-            return false;
+        // Grow all arms together so a late collision can undo an earlier bend.
+        const steps = [];
+        const count = order.reduce((n, dir) => n + arms[dir].tiles.length, 1);
+        for (const dir of order) placed[dir] = [];
+        for (let index = 0; index < count; index++) {
+          for (const dir of order) {
+            const length = arms[dir].tiles.length;
+            if (index < length || (index === length && count < 28)) steps.push({ dir, index });
           }
-          if (!extend(0, center, uX, uY)) return false;
-          placed[dir] = chain;
-          return true;
         }
 
-        for (const dir of order) {
-          if (!trace(dir, arms[dir].tiles)) return null;
+        let budget = 1200;
+        function extend(step) {
+          if (step === steps.length) return true;
+          if (--budget < 0) return false;
+          const { dir, index } = steps[step];
+          const tiles = arms[dir].tiles;
+          const chain = placed[dir];
+          const prev = chain.at(-1) || center;
+          const [uX, uY] = armDirections[dir];
+          const dx = prev.dx ?? uX;
+          const dy = prev.dy ?? uY;
+          const isShortAxisArm = height > width ? uX !== 0 : uY !== 0;
+          const isLongAxisArm = !isShortAxisArm;
+          const item = tiles[index];
+          let candidateDirections;
+          if (!index) {
+            candidateDirections = [[dx, dy]];
+          } else if (
+            (isShortAxisArm && dx === uX && dy === uY && index >= 2 &&
+              Math.abs(uX ? (prev.cx - center.cx) : (prev.cy - center.cy)) >= long * 1.65) ||
+            (isLongAxisArm && dx === uX && dy === uY && index >= 3 &&
+              Math.abs(uX ? (prev.cx - center.cx) : (prev.cy - center.cy)) >= long * 2.65)
+          ) {
+            // Fold arms in a clean pinwheel (left->up, top->right, right->down, bottom->left) so tiles stay huge and never clip edges.
+            candidateDirections = [[-dy, dx], [dy, -dx], [dx, dy]];
+          } else {
+            candidateDirections = [[dx, dy], [-dy, dx], [dy, -dx]];
+          }
+          for (const [x, y] of candidateDirections) {
+            const visual = item ? computeOrientedVisualTile(item.inward, item.outward, x, y, item.isDouble) : null;
+            const w = visual?.orientation === 'horizontal' ? long : short;
+            const h = visual?.orientation === 'vertical' ? long : short;
+            const tile = nextRect(prev, x, y, w, h);
+            // Protect the opening lanes, then allow turns into unused space across the centerline.
+            const outwardDistance = (tile.cx - center.cx) * uX + (tile.cy - center.cy) * uY;
+            if ((index < 2 && outwardDistance < (uX ? tile.w : tile.h) / 2 + pad) || !isFree(tile)) continue;
+            const prevBox = { minX: box.minX, maxX: box.maxX, minY: box.minY, maxY: box.maxY };
+            box.minX = Math.min(box.minX, tile.cx - tile.w / 2);
+            box.maxX = Math.max(box.maxX, tile.cx + tile.w / 2);
+            box.minY = Math.min(box.minY, tile.cy - tile.h / 2);
+            box.maxY = Math.max(box.maxY, tile.cy + tile.h / 2);
+            occupied.push(tile);
+            if (item) chain.push({ ...item, ...tile, ...visual });
+            else targets[dir] = tile;
+            if (extend(step + 1)) return true;
+            if (item) chain.pop();
+            else delete targets[dir];
+            occupied.pop();
+            Object.assign(box, prevBox);
+            if (budget <= 0) return false;
+          }
+          return false;
         }
+        if (!extend(0)) return null;
 
         // Auto-center the chain while guaranteeing zero overlap with floating corner seat badges.
         const safe = findSafeShift();
