@@ -136,6 +136,14 @@
   padding: 9px; border: 1px solid transparent; border-radius: 12px; font-size: 15px; background: #081c18;
 }
 .hall-player.current { border-color: #e9bb6d; background: #7763384d; }
+.hall-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1.5px solid #e9bb6d; flex-shrink: 0; }
+.hall-wins { color: var(--gold); font-variant-numeric: tabular-nums; }
+.hall-clock { text-align: center; font-weight: 900; font-size: 16px; font-variant-numeric: tabular-nums; padding: 6px 10px; border-radius: 10px; background: #06211a; border: 1px solid var(--line); color: #ffebc5; }
+.hall-clock.danger { color: #ffd4d4; background: #5a1818; border-color: #ff6b6b; }
+.hall-watch-badge { text-align: center; font-size: 13px; font-weight: 800; padding: 5px 10px; border-radius: 9px; background: #1e3f52; border: 1px solid #6ab3dc; color: #e2f3ff; }
+.hall-share-row { display: flex; align-items: center; gap: 6px; }
+.hall-share-row .hall-code { flex: 1; min-width: 0; font-size: 13px; padding: 7px 10px; }
+.hall-mini { background: #051a1882; border: 1px solid var(--line); border-radius: 10px; min-width: 36px; height: 36px; font-size: 15px; display: grid; place-items: center; color: #f9dfad; }
 .hall-player small { margin-inline-start: auto; color: #e4d8c0; }
 .hall-status { text-align: center; font-size: 19px; font-weight: 800; color: #ffdb92; }
 .hall-code bdi { font: bold 16px monospace; letter-spacing: .08em; user-select: all; }

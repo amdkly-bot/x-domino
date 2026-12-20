@@ -7,29 +7,65 @@ function initGameHall() {
   const nativeHall = nativeMode==='hall';
   const resumeKey = 'x-board-room';
   const botLevelKey = 'x-board-bot-level';
+  const boardTurnPresets = { chess: [30, 60, 120], regular: [20, 30, 45], mahbousa: [20, 30, 45] };
   const readBotLevel = () => {
     const saved = localStorage.getItem(botLevelKey);
     return ['easy','medium','professional'].includes(saved) ? saved : 'medium';
   };
   let botLevel = readBotLevel();
   let botMatchId = null;
+  let selectedTurnSec = null;
+  let watchKey = null;
+  let turnEndsAt = 0;
+  let clockTimer = null;
+  let lastRewardedKey = null;
   let kind, mode, state, room, selected, promotion, timer;
   let busy = false;
   let generation = 0;
+  const escapeText = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  const avatarUrl = id => {
+    if (typeof cafeArt === 'undefined' || typeof cafePortraits === 'undefined') return '';
+    return cafeArt[cafePortraits[id]] || cafeArt[cafePortraits.moallem] || '';
+  };
+  const guestIdentity = () => {
+    try {
+      const cfg = JSON.parse(localStorage.getItem('x-domino-config') || '{}');
+      return {
+        name: typeof cfg.playerName === 'string' ? cfg.playerName.trim().slice(0, 24) : '',
+        charId: typeof cfg.selectedCharId === 'string' ? cfg.selectedCharId : 'moallem'
+      };
+    } catch { return { name: '', charId: 'moallem' }; }
+  };
   const title = () => ({
     domino:tr('دومينو','Dominoes'), chess:tr('شطرنج','Chess'), tawla:tr('طاولة','Backgammon'),
     regular:tr('طاولة عادية','Backgammon'), mahbousa:tr('طاولة محبوسة','Mahbousa')
   });
   const color = seat => seat ? tr('الأسود','Black') : tr('الأبيض','White');
   const active = () => state && state.winner===null && (!room || room.ready);
-  const myTurn = () => active() && (mode==='local' || state.turn===(room?.seat??0));
+  const mySeat = () => room?.spectator ? null : (room?.seat ?? 0);
+  const myTurn = () => active() && !room?.spectator && (mode==='local' || state.turn===(room?.seat??0));
   const backLabel = () => tr('رجوع','Back');
-  const name = seat => mode==='local' ? color(seat) : (seat===(room?.seat??0) ?
-    tr('أنت','You') : mode==='bot' ? tr('الكمبيوتر','Computer') : tr('المنافس','Opponent'));
+  const name = seat => {
+    if (room?.profiles?.[seat]?.name) return room.profiles[seat].name;
+    if (mode==='local') return color(seat);
+    return seat===(room?.seat??0) ? tr('أنت','You') : mode==='bot' ? tr('الكمبيوتر','Computer') : tr('المنافس','Opponent');
+  };
+  const boardShareUrl = (withWatch = false) => {
+    if (!room) return '';
+    const u = new URL('/', location.origin);
+    u.searchParams.set('board', kind);
+    u.searchParams.set('room', room.code);
+    if (withWatch && room.watchKey) u.searchParams.set('watch', room.watchKey);
+    return u.href;
+  };
 
   function reset() {
     generation++;
     clearTimeout(timer);
+    clearInterval(clockTimer);
+    clockTimer = null;
+    turnEndsAt = 0;
+    watchKey = null;
     state = room = mode = selected = promotion = botMatchId = null;
     busy = false;
     document.body.classList.remove('board-playing');
@@ -87,7 +123,11 @@ function initGameHall() {
     const choose = `${levelPicker}<button class="hall-btn gold" data-mode="bot">${tr('ضد الكمبيوتر','Play computer')}</button>
       <button class="hall-btn" data-mode="local">${tr('اتنين على نفس الجهاز','Two on this device')}</button>
       ${nativeMode && !nativeHall?'':`<button class="hall-btn" data-mode="online">${tr('أونلاين بكود غرفة','Online with a room code')}</button>`}`;
-    const connect = `<button class="hall-btn gold" data-action="create">${tr('افتح غرفة','Create room')}</button>
+    const presets = boardTurnPresets[game] || boardTurnPresets.regular;
+    if (!presets.includes(selectedTurnSec)) selectedTurnSec = presets[1];
+    const clockPicker = `<div class="hall-level" role="group" aria-label="${tr('وقت الدور','Turn timer')}">
+      ${presets.map(sec => `<button type="button" data-seconds="${sec}" aria-pressed="${selectedTurnSec===sec}">${sec} ${tr('ث','s')}</button>`).join('')}</div>`;
+    const connect = `${clockPicker}<button class="hall-btn gold" data-action="create">${tr('افتح غرفة','Create room')}</button>
       <form class="hall-join"><input aria-label="${tr('كود الغرفة','Room code')}" required maxlength="8" minlength="8"
         dir="ltr" autocomplete="off" placeholder="${tr('كود الغرفة','Room code')}">
         <button class="hall-btn">${tr('انضم','Join')}</button></form>`;
@@ -109,7 +149,8 @@ function initGameHall() {
     if (state.winner==='draw') return state.reason==='stalemate' ? tr('تعادل بالخنق','Stalemate') : tr('تعادل','Draw');
     if (state.winner!==null) {
       const reason = state.reason==='mate' ? tr('كش مات','Checkmate') :
-        state.reason==='resign' ? tr('انسحاب','Resignation') : tr('خروج كل الأحجار','All checkers off');
+        state.reason==='resign' ? tr('انسحاب','Resignation') :
+        state.reason==='timeout' ? tr('انتهاء الوقت','Time out') : tr('خروج كل الأحجار','All checkers off');
       return `${reason} · ${tr('الفائز','Winner')} ${name(state.winner)}`;
     }
     if (state.opening) return tr('رمية البداية · الأعلى يبدأ','Opening roll · highest starts');
@@ -118,24 +159,65 @@ function initGameHall() {
   }
 
   function player(seat) {
+    const profile = room?.profiles?.[seat];
+    const imgSrc = profile?.avatar ? avatarUrl(profile.avatar) : '';
+    const avatar = imgSrc ? `<img class="hall-avatar" src="${imgSrc}" alt="">` : `<i class="counter ${seat?'ebony':'pearl'}"></i>`;
+    const series = room?.series;
+    const wins = series && (series[0] + series[1] > 0) ? ` · <b class="hall-wins">${series[seat]||0}</b>` : '';
     const score = state.kind==='chess' ? color(seat) :
       `${state.off[seat]} / 15`+(state.bar[seat]?` · ${tr('برّه','Bar')} ${state.bar[seat]}`:'');
-    return `<div class="hall-player ${state.turn===seat&&active()?'current':''}">
-      <i class="counter ${seat?'ebony':'pearl'}"></i><b>${name(seat)}</b>
+    const isCurrent = state.turn===seat && active();
+    return `<div class="hall-player ${isCurrent?'current':''}">
+      ${avatar}<b>${escapeText(name(seat))}${wins}</b>
       <small dir="ltr">${mode==='local' && state.kind==='chess'?'':score}</small></div>`;
+  }
+
+  function renderClock() {
+    const el = hall.querySelector('.hall-clock');
+    if (!el) return;
+    if (!room || !room.ready || state.winner !== null || !turnEndsAt) {
+      el.hidden = true;
+      return;
+    }
+    const left = Math.max(0, Math.ceil((turnEndsAt - Date.now()) / 1000));
+    el.hidden = false;
+    el.textContent = `⏱ ${left}${tr('ث','s')}`;
+    el.classList.toggle('danger', left <= 10);
+    if (left === 0 && !busy) poll();
   }
 
   function render() {
     const chess = kind==='chess';
-    const seat = room?.seat??0;
+    const spectator = Boolean(room?.spectator);
+    const viewSeat = room?.spectator ? 0 : (room?.seat??0);
     const legal = myTurn() ? BoardGames.moves(state) : [];
-    const board = boardViewMarkup(state,selected,legal,seat===1,promotion);
+    const board = boardViewMarkup(state,selected,legal,viewSeat===1,promotion);
     const waiting = room && !room.ready;
     const ended = state.winner!==null;
-    const code = room ? `<button class="hall-code" data-action="copy">${tr('كود الغرفة','Room code')} <bdi>${room.code}</bdi> ⧉</button>` : '';
+    const watchBadge = spectator ? `<div class="hall-watch-badge">👁 ${tr('وضع المشاهدة','Spectator Mode')}</div>` : '';
+    const clock = room && room.ready && !ended ? `<div class="hall-clock" hidden></div>` : '';
+    const code = room && !spectator ? `<div class="hall-share-row">
+      <button class="hall-code" data-action="copy">${tr('كود الغرفة','Room code')} <bdi>${room.code}</bdi> ⧉</button>
+      <button class="hall-mini" data-action="copy-link" title="${tr('نسخ رابط الدعوة','Copy invite link')}">🔗</button>
+      <button class="hall-mini" data-action="whatsapp" title="${tr('مشاركة على واتساب','Share on WhatsApp')}">💬</button>
+      ${room.watchKey ? `<button class="hall-mini" data-action="copy-watch" title="${tr('نسخ رابط المشاهدة','Copy watch link')}">👁</button>` : ''}
+    </div>` : '';
     let controls = '';
-    if (ended) controls = `<button class="hall-btn gold" data-action="again">${tr('لعبة جديدة','New game')}</button>`;
-    else if (!waiting && chess) {
+    if (ended) {
+      if (spectator) controls = `<button class="hall-btn" data-action="exit">${tr('خروج','Exit')}</button>`;
+      else if (room) {
+        if (room.rematchRequested) {
+          controls = `<button class="hall-btn" disabled>${tr('في انتظار موافقة المنافس…','Waiting for opponent…')}</button>`;
+        } else if (room.opponentRematch) {
+          controls = `<button class="hall-btn gold" data-action="rematch">${tr('المنافس طالب ثأر · وافق!','Accept Rematch!')}</button>`;
+        } else {
+          controls = `<button class="hall-btn gold" data-action="rematch">${tr('العب تاني (ثأر)','Rematch')}</button>`;
+        }
+        controls += `<button class="hall-btn" data-action="new-room">${tr('غرفة جديدة','New room')}</button>`;
+      } else {
+        controls = `<button class="hall-btn gold" data-action="again">${tr('لعبة جديدة','New game')}</button>`;
+      }
+    } else if (!waiting && chess) {
       controls = `<div class="ch-log" dir="ltr">${state.log.slice(-8).map(m=>`<span>${m}</span>`).join('')}</div>`;
     } else if (!waiting) {
       controls = diceMarkup(state);
@@ -146,16 +228,19 @@ function initGameHall() {
       <div class="hall-board">${board}</div>
       <aside class="hall-panel">
         <div class="hall-heading"><h1>${title()[kind]}</h1><button class="hall-back" data-action="exit">${tr('خروج','Exit')}</button></div>
-        ${code}
-        <div class="hall-players">${player(1-seat)}${player(seat)}</div>
+        ${watchBadge}${code}${clock}
+        <div class="hall-players">${player(1-viewSeat)}${player(viewSeat)}</div>
         <div class="hall-status" role="status">${status()}</div>
         <div class="hall-controls">${controls}</div>
         <p class="hall-note" role="status"></p>
       </aside></section>`;
+    renderClock();
   }
 
   function update(next, onlineRoom=null) {
     clearTimeout(timer);
+    clearInterval(clockTimer);
+    clockTimer = null;
     const movement = state && next.last && next.reason!=='resign';
     const pieceSelector = ':is(.ch-piece,.counter:last-of-type)';
     const source = movement && hall.querySelector(`[data-square="${next.last.from}"] ${pieceSelector}`)?.getBoundingClientRect();
@@ -168,12 +253,22 @@ function initGameHall() {
     room = onlineRoom;
     kind = state.kind;
     selected = promotion = null;
+    turnEndsAt = room && room.ready && state.winner === null && typeof room.turnInMs === 'number'
+      ? Date.now() + room.turnInMs : 0;
+    if (turnEndsAt) clockTimer = setInterval(renderClock, 500);
     document.body.classList.add('board-playing');
-    if (room) {
+    if (room && !room.spectator) {
       if (state.winner === null) localStorage.setItem(resumeKey,room.code);
       else localStorage.removeItem(resumeKey);
     }
     render();
+    if (room?.reward > 0) {
+      const rewardKey = room.code + ':' + (room.roundNumber || 1);
+      if (rewardKey !== lastRewardedKey) {
+        lastRewardedKey = rewardKey;
+        note(tr(`+${room.reward} كوينز مكافأة الفوز!`, `+${room.reward} coins for winning!`));
+      }
+    }
     if (source && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const piece = hall.querySelector(`[data-square="${next.last.to}"] ${pieceSelector}`);
       if (piece?.animate) {
@@ -189,8 +284,8 @@ function initGameHall() {
 
   function schedule() {
     clearTimeout(timer);
-    if (room && state.winner===null) {
-      timer = setTimeout(poll,document.hidden?4000:myTurn()?2400:850);
+    if (room && (state.winner===null || !room.spectator)) {
+      timer = setTimeout(poll,document.hidden?4000:state.winner!==null?1400:myTurn()?2200:850);
     } else if (mode==='bot' && active() && !myTurn()) {
       timer = setTimeout(()=>submit(BoardGames.bot(state,botLevel)),kind==='chess'?320:480);
     }
@@ -219,13 +314,17 @@ function initGameHall() {
     if (line) line.textContent = message;
   }
 
-  async function request(code,body,since) {
+  async function request(code,body,since,watch) {
     let key = localStorage.getItem('x-domino-player-key');
     if (!key) {
       key = clientUUID();
       localStorage.setItem('x-domino-player-key',key);
     }
-    const url = '/api/boards'+(code?'/'+code:'')+(since?'?since='+since:'');
+    const qs = new URLSearchParams();
+    if (since) qs.set('since', String(since));
+    if (watch) qs.set('watch', watch);
+    const query = qs.toString();
+    const url = '/api/boards'+(code?'/'+code:'')+(query?'?'+query:'');
     const response = await fetch(url,{
       method:body?'POST':'GET',headers:{'X-Player-Key':key,'Content-Type':'application/json'},
       body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(9000)
@@ -247,7 +346,7 @@ function initGameHall() {
       tr('الاتصال اتقطع، جرّب تاني','Connection lost, try again'));
   }
 
-  async function connect(code, resume=false) {
+  async function connect(code, resume=false, watch=null) {
     if (busy) return;
     if (code!==null && !/^[A-HJ-NP-Z2-9]{8}$/.test(code)) {
       note(tr('راجع كود الغرفة','Check the room code'));
@@ -255,9 +354,13 @@ function initGameHall() {
     }
     busy = true;
     const session = generation;
+    watchKey = watch;
     note(tr('جاري الاتصال…','Connecting…'));
     try {
-      const data = await request(code,resume?null:code?{action:'join'}:{action:'create',kind});
+      const payload = resume || watch ? null : code
+        ? {action:'join', ...guestIdentity()}
+        : {action:'create', kind, turnSeconds: selectedTurnSec, ...guestIdentity()};
+      const data = await request(code, payload, undefined, watch);
       if (session!==generation) return;
       mode = 'online';
       update(data.state,data);
@@ -273,7 +376,7 @@ function initGameHall() {
     const session = generation;
     const current = room;
     try {
-      const data = await request(room.code,null,room.revision);
+      const data = await request(room.code,null,room.revision,watchKey);
       if (session!==generation || busy || current!==room) return;
       if (data) update(data.state,data);
       else note('');
@@ -281,6 +384,25 @@ function initGameHall() {
       if (session===generation && !busy && current===room) networkError(error);
     } finally {
       if (session===generation && !busy && current===room) schedule();
+    }
+  }
+
+  async function requestRematch() {
+    if (busy || !room || room.spectator) return;
+    const session = generation;
+    busy = true;
+    clearTimeout(timer);
+    try {
+      const data = await request(room.code,{action:'rematch',revision:room.revision});
+      if (session!==generation) return;
+      update(data.state,data);
+    } catch (error) {
+      if (session===generation) networkError(error);
+    } finally {
+      if (session===generation) {
+        busy = false;
+        schedule();
+      }
     }
   }
 
@@ -332,7 +454,7 @@ function initGameHall() {
   }
 
   function exitMatch() {
-    if (state.winner!==null) return showHall();
+    if (state.winner!==null || room?.spectator) return showHall();
     const message = room?.ready ? tr('تنسحب من المباراة؟ المنافس هيكسب.','Resign this game? Your opponent will win.') :
       room ? tr('تقفل الغرفة؟','Close this room?') : tr('تخرج من اللعبة؟','Leave this game?');
     const dialog = document.createElement('dialog');
@@ -358,7 +480,12 @@ function initGameHall() {
   hall.addEventListener('click',async event=>{
     const button = event.target.closest('button');
     if (!button || busy) return;
-    const {game,mode:choice,square,promote,action,level} = button.dataset;
+    const {game,mode:choice,square,promote,action,level,seconds} = button.dataset;
+    if (seconds) {
+      selectedTurnSec = Number(seconds);
+      hall.querySelectorAll('[data-seconds]').forEach(el => el.setAttribute('aria-pressed',String(Number(el.dataset.seconds)===selectedTurnSec)));
+      return;
+    }
     if (level && ['easy','medium','professional'].includes(level)) {
       botLevel = level;
       localStorage.setItem(botLevelKey,level);
@@ -389,6 +516,8 @@ function initGameHall() {
       case 'resume': connect(localStorage.getItem(resumeKey),true); break;
       case 'roll': submit({roll:true}); break;
       case 'exit': exitMatch(); break;
+      case 'rematch': requestRematch(); break;
+      case 'new-room': setup(kind,true); break;
       case 'again':
         if (room) setup(kind,true);
         else {
@@ -402,6 +531,27 @@ function initGameHall() {
           note(tr('الكود اتنسخ','Room code copied'));
         } catch { note(room.code); }
         break;
+      case 'copy-link': {
+        const url = boardShareUrl(false);
+        try {
+          await navigator.clipboard.writeText(url);
+          note(tr('رابط الدعوة اتنسخ','Invite link copied'));
+        } catch { note(url); }
+        break;
+      }
+      case 'copy-watch': {
+        const url = boardShareUrl(true);
+        try {
+          await navigator.clipboard.writeText(url);
+          note(tr('رابط المشاهدة اتنسخ','Watch link copied'));
+        } catch { note(url); }
+        break;
+      }
+      case 'whatsapp': {
+        const text = `${tr('تعالى نلعب','Join my game of')} ${title()[kind]} — ${boardShareUrl(false)}`;
+        window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener,noreferrer');
+        break;
+      }
     }
   });
   back.addEventListener('click',showHall);
@@ -420,6 +570,11 @@ function initGameHall() {
     showHall();
   } else if (!roomInviteCode() && ['regular','mahbousa','chess'].includes(params.get('board'))) {
     showHall();
-    setup(params.get('board'),true);
+    const boardCode = (params.get('room') || '').trim().toUpperCase();
+    const boardWatch = (params.get('watch') || '').trim();
+    if (/^[A-HJ-NP-Z2-9]{8}$/.test(boardCode)) {
+      kind = params.get('board');
+      connect(boardCode, false, boardWatch || null);
+    } else setup(params.get('board'),true);
   } else if (!dominoLink) showHall();
 }

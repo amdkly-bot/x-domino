@@ -291,3 +291,81 @@ test('playing vs AI grants half online coins for domino and capped board-game re
   assert.equal(capped.remainingToday, 0);
   assert.equal(capped.coins, 18 + 7 * 8);
 });
+
+test('board rooms integrate profiles, timers, timeout rewards, rematch color swap, and spectators', async t => {
+  const { env, sqlite } = localDatabase();
+  t.after(() => sqlite.close());
+
+  const makeAccount = (username, nickname, avatar, fill) => {
+    const id = randomUUID();
+    const token = fill.repeat(64);
+    sqlite.prepare('INSERT INTO accounts(id,username,nickname,avatar,password_hash,password_salt) VALUES (?,?,?,?,?,?)')
+      .run(id, username, nickname, avatar, '', '');
+    sqlite.prepare('INSERT INTO account_sessions VALUES (?,?,?)')
+      .run(createHash('sha256').update(token).digest('hex'), id, Date.now() + 60000);
+    return { id, token };
+  };
+  const p0 = makeAccount('alice_b', 'أليس', 'nawal', '1');
+  const p1 = makeAccount('bob_b', 'بوب', 'afandi', '2');
+
+  const req = (token, path, body, status = 200) => worker.fetch(new Request('https://play.x-domino.com' + path, {
+    method: body ? 'POST' : 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Cookie: '__Host-domino_session=' + token } : {})
+    },
+    body: body ? JSON.stringify(body) : undefined
+  }), env).then(async res => {
+    assert.equal(res.status, status);
+    return res.json();
+  });
+
+  // Create Chess room with 30s turn clock.
+  const created = await req(p0.token, '/api/boards', { action: 'create', kind: 'chess', turnSeconds: 30 });
+  assert.equal(created.turnSeconds, 30);
+  assert.ok(created.watchKey);
+  assert.deepEqual(created.profiles, [{ name: 'أليس', avatar: 'nawal', registered: true }]);
+
+  const joined = await req(p1.token, '/api/boards/' + created.code, { action: 'join' });
+  assert.equal(joined.seat, 1);
+  assert.equal(joined.ready, true);
+  assert.ok(joined.turnInMs > 0 && joined.turnInMs <= 30000);
+  assert.deepEqual(joined.profiles.map(p => p.name), ['أليس', 'بوب']);
+  assert.ok(!('players' in joined));
+
+  // Spectator can read with valid watchKey, cannot act, and wrong key is rejected.
+  const watchView = await req(null, `/api/boards/${created.code}?watch=${created.watchKey}`);
+  assert.equal(watchView.spectator, true);
+  assert.equal(watchView.watchKey, undefined);
+  await req(null, `/api/boards/${created.code}?watch=wrongkey`, undefined, 403);
+
+  // Play 2 legal moves so timeout/resign rewards apply cleanly.
+  const m1 = await req(p0.token, '/api/boards/' + created.code, { action: 'play', revision: joined.revision, move: { from: 'e2', to: 'e4' } });
+  const m2 = await req(p1.token, '/api/boards/' + created.code, { action: 'play', revision: m1.revision, move: { from: 'e7', to: 'e5' } });
+  assert.equal(m2.state.turn, 0);
+
+  // Force seat 0's turn clock to expire; polling commits timeout victory for seat 1 (بوب) and credits 15 coins.
+  const stored = JSON.parse(sqlite.prepare('SELECT payload FROM board_rooms WHERE code = ?').get(created.code).payload);
+  stored.turnDueAt = Date.now() - 1000;
+  sqlite.prepare('UPDATE board_rooms SET payload = ? WHERE code = ?').run(JSON.stringify(stored), created.code);
+
+  const timedOut = await req(p1.token, '/api/boards/' + created.code);
+  assert.equal(timedOut.state.winner, 1);
+  assert.equal(timedOut.state.reason, 'timeout');
+  assert.equal(timedOut.reward, 15);
+  assert.deepEqual(timedOut.series, [0, 1]);
+  const balance = sqlite.prepare('SELECT COALESCE(SUM(amount),0) AS coins FROM cafe_ledger WHERE owner = ?').get('u_' + p1.id).coins;
+  assert.equal(balance, 15);
+
+  // Rematch in the same room swaps colors and keeps series score aligned with seats.
+  const r0 = await req(p0.token, '/api/boards/' + created.code, { action: 'rematch', revision: timedOut.revision });
+  assert.equal(r0.rematchRequested, true);
+  const p1Check = await req(p1.token, '/api/boards/' + created.code);
+  assert.equal(p1Check.opponentRematch, true);
+  const r1 = await req(p1.token, '/api/boards/' + created.code, { action: 'rematch', revision: p1Check.revision });
+  assert.equal(r1.state.winner, null);
+  assert.equal(r1.roundNumber, 2);
+  assert.equal(r1.seat, 0); // بوب (previous seat 1) is now White (seat 0)!
+  assert.deepEqual(r1.profiles.map(p => p.name), ['بوب', 'أليس']);
+  assert.deepEqual(r1.series, [1, 0]);
+});
