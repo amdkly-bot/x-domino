@@ -45,6 +45,7 @@ try {
     Run $java @('-cp', (Join-Path $buildToolsDir 'lib/d8.jar'), 'com.android.tools.r8.D8',
         '--lib', $androidJar, '--min-api', '30', '--output', $dex, $classesJar)
     Run (Join-Path $jdkBin 'jar.exe') @('uf', $unsigned, '-C', $dex, 'classes.dex')
+    Run 'node' @('fix-apk-slashes.mjs', $unsigned)
     Run (Join-Path $buildToolsDir 'zipalign.exe') @('-f', '4', $unsigned, $aligned)
 
     $key = Join-Path $out 'test-keystore.jks'

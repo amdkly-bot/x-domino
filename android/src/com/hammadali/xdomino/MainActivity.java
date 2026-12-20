@@ -126,6 +126,7 @@ public final class MainActivity extends Activity {
         game = new WebView(this);
         game.setBackgroundColor(BACKGROUND);
         GameAssets.configure(game, true);
+        clearCacheOnVersionChange(game);
         game.setWebViewClient(new GameAssets(this, false, selected -> {
             if (!"hall".equals(mode)) return;
             if ("domino".equals(selected)) showMenu();
@@ -533,6 +534,17 @@ public final class MainActivity extends Activity {
 
     private void message(String text) { Toast.makeText(this, text, Toast.LENGTH_LONG).show(); }
     private int dp(int pixels) { return Math.round(pixels * getResources().getDisplayMetrics().density); }
+
+    private void clearCacheOnVersionChange(WebView web) {
+        try {
+            long currentCode = getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode();
+            SharedPreferences prefs = getSharedPreferences("app-updates", MODE_PRIVATE);
+            if (prefs.getLong("cachedVersionCode", 0) != currentCode) {
+                web.clearCache(true);
+                prefs.edit().putLong("cachedVersionCode", currentCode).apply();
+            }
+        } catch (Exception ignored) {}
+    }
 
     private void checkForAppUpdate() {
         if (updateCheckStarted || tasks.isShutdown()) return;

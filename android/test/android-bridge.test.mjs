@@ -39,6 +39,9 @@ test('the Android games entrance runs locally and routes only online boards or d
   assert.match(main,/GameAssets\.ORIGIN \+ "\/\?mode=hall"/);
   assert.match(main,/checkForAppUpdate\(\)/);
   assert.match(main,/ONLINE \+ "api\/version"/);
+  assert.match(main,/clearCacheOnVersionChange\(game\)/);
+  const buildScript = await readFile(new URL('../build.ps1', import.meta.url), 'utf8');
+  assert.match(buildScript, /fix-apk-slashes\.mjs/);
 });
 
 test('Android host processes a two-player room through the bundled engine and SQL bridge', async t => {
