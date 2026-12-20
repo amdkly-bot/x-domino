@@ -73,7 +73,7 @@ function recordBoardResult(statements, db, room, now) {
     .bind(winnerUid, receipt, boardWinCoins));
 }
 
-async function handleBoardRoom(request, env, code) {
+async function handleBoardRoom(request, env, code, context) {
   check(['GET','POST'].includes(request.method),405,'طلب غير صالح.');
   const url = new URL(request.url);
   const body = request.method === 'POST' ? await readBody(request) : null;
@@ -142,7 +142,10 @@ async function handleBoardRoom(request, env, code) {
         'UPDATE board_rooms SET revision = revision + 1, payload = ?, expires_at = ? WHERE code = ? AND revision = ?'
       ).bind(JSON.stringify(room), expires, code, row.revision));
       const res = await env.DB.batch(statements);
-      if (res[0].meta.changes) return boardView(room, null, row.revision + 1, { now, spectator: true });
+      if (res[0].meta.changes) {
+        notifyRoomHub(env, context, 'board', code, row.revision + 1);
+        return boardView(room, null, row.revision + 1, { now, spectator: true });
+      }
     }
     if (!timedOut && url.searchParams.get('since') === String(row.revision)) return unchangedRoom();
     return boardView(room, null, row.revision, { now, spectator: true });
@@ -170,7 +173,10 @@ async function handleBoardRoom(request, env, code) {
           'UPDATE board_rooms SET revision = revision + 1, payload = ?, expires_at = ? WHERE code = ? AND revision = ?'
         ).bind(JSON.stringify(room), expires, code, row.revision));
         const res = await env.DB.batch(statements);
-        if (res[0].meta.changes) return boardView(room, seat, row.revision + 1, { now });
+        if (res[0].meta.changes) {
+          notifyRoomHub(env, context, 'board', code, row.revision + 1);
+          return boardView(room, seat, row.revision + 1, { now });
+        }
       }
       if (url.searchParams.get('since') === String(row.revision)) return unchangedRoom();
       return boardView(room,seat,row.revision,{now});
@@ -182,6 +188,7 @@ async function handleBoardRoom(request, env, code) {
       ).bind(JSON.stringify(room), expires, code, row.revision));
       const res = await env.DB.batch(statements);
       check(res[0].meta.changes, 409, 'حالة اللعبة اتغيرت.');
+      notifyRoomHub(env, context, 'board', code, row.revision + 1);
       return boardView(room, seat, row.revision + 1, { now });
     }
     check(body.revision === row.revision,409,'حالة اللعبة اتغيرت.');
@@ -228,5 +235,6 @@ async function handleBoardRoom(request, env, code) {
   ).bind(JSON.stringify(room),expires,code,row.revision));
   const saved = await env.DB.batch(statements);
   check(saved[0].meta.changes,409,'حالة اللعبة اتغيرت.');
+  notifyRoomHub(env, context, 'board', code, row.revision + 1);
   return boardView(room,seat,row.revision+1,{now});
 }

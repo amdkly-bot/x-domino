@@ -3050,6 +3050,9 @@
         clearInterval(resultTicker);
         localResultDeadline=0;
         clearTimeout(pollTimer);
+        if (onlineState.ws) { try { onlineState.ws.close(); } catch {} }
+        clearTimeout(onlineState.wsRetryTimer);
+        clearInterval(onlineState.wsPingTimer);
         onlineState.pollAbort?.abort();
         if (!onlineState.watchKey) localStorage.removeItem(lastSeatStorage);
         clearTimeout(aiTimeout);
@@ -3203,12 +3206,62 @@
         const now = performance.now();
         // Count part of the round trip toward the wait, with a floor to limit request rate.
         const peerWait = Math.max(120, 220 - (now - (session.lastPollStartedAt ?? now)));
-        const pollInterval = waitingForPlayer ? peerWait : 1000;
+        const pollInterval = session.wsConnected ? 8000 : waitingForPlayer ? peerWait : 1000;
         const wait = session.connectionLost ? Math.min(8000, 1100 * 2 ** Math.min(3, session.pollFailures - 1))
           : session.nextActionAt == null ? 1700
           : Math.max(waitingForPlayer ? 120 : 180, Math.min(pollInterval, session.nextActionAt - now));
         const jitter = waitingForPlayer && !session.connectionLost ? 40 : 90;
         pollTimer = setTimeout(() => pollRoom(session), wait + Math.random() * jitter);
+      }
+
+      function connectRoomSocket(session) {
+        if (typeof WebSocket === 'undefined' || onlineState !== session || !session.active || !session.roomCode) return;
+        if (window.AndroidGame || lanBrowserToken || location.hostname === 'appassets.androidplatform.net') return;
+        if (session.ws && (session.ws.readyState === WebSocket.OPEN || session.ws.readyState === WebSocket.CONNECTING)) return;
+        clearTimeout(session.wsRetryTimer);
+        clearInterval(session.wsPingTimer);
+        const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${proto}//${location.host}/api/rooms/${session.roomCode}/ws`;
+        let socket;
+        try {
+          socket = new WebSocket(wsUrl);
+        } catch {
+          return;
+        }
+        session.ws = socket;
+        socket.addEventListener('open', () => {
+          if (onlineState !== session || session.ws !== socket) { try { socket.close(); } catch {} return; }
+          session.wsConnected = true;
+          session.wsRetries = 0;
+          session.wsPingTimer = setInterval(() => {
+            if (socket.readyState === WebSocket.OPEN) { try { socket.send('ping'); } catch {} }
+          }, 25000);
+          scheduleRoomPoll(session);
+        });
+        socket.addEventListener('message', event => {
+          if (onlineState !== session || session.ws !== socket || event.data === 'pong') return;
+          try {
+            const msg = JSON.parse(event.data);
+            if (msg?.type === 'sync' && (!msg.revision || msg.revision > (session.revision || 0))) {
+              clearTimeout(pollTimer);
+              pollTimer = setTimeout(() => pollRoom(session), 0);
+            }
+          } catch {}
+        });
+        const handleDown = () => {
+          if (session.ws !== socket) return;
+          session.wsConnected = false;
+          session.ws = null;
+          clearInterval(session.wsPingTimer);
+          if (onlineState === session && session.active && !document.hidden) {
+            scheduleRoomPoll(session);
+            const attempt = (session.wsRetries = (session.wsRetries || 0) + 1);
+            const delay = Math.min(15000, 2000 * (2 ** Math.min(3, attempt - 1)));
+            session.wsRetryTimer = setTimeout(() => connectRoomSocket(session), delay);
+          }
+        };
+        socket.addEventListener('close', handleDown);
+        socket.addEventListener('error', handleDown);
       }
 
       function syncState() {
@@ -3223,6 +3276,7 @@
 
       async function pollRoom(session) {
         if (onlineState !== session || session.pollAbort || session.claimingSeat || document.hidden) return;
+        connectRoomSocket(session);
         const force = Boolean(session.needsSnapshot || session.connectionLost);
         session.resyncing = force;
         session.needsSnapshot = false;
@@ -5539,7 +5593,10 @@
           refreshFriendBadge();
           if (document.hidden) {
             clearTimeout(pollTimer);
-            onlineState.pollAbort?.abort();
+            if (onlineState.ws) { try { onlineState.ws.close(); } catch {} }
+        clearTimeout(onlineState.wsRetryTimer);
+        clearInterval(onlineState.wsPingTimer);
+        onlineState.pollAbort?.abort();
           } else syncState();
         });
         window.addEventListener('focus', syncState);

@@ -19,6 +19,11 @@ function initGameHall() {
   let turnEndsAt = 0;
   let clockTimer = null;
   let lastRewardedKey = null;
+  let ws = null;
+  let wsConnected = false;
+  let wsRetryTimer = null;
+  let wsPingTimer = null;
+  let wsRetries = 0;
   let kind, mode, state, room, selected, promotion, timer;
   let busy = false;
   let generation = 0;
@@ -63,6 +68,13 @@ function initGameHall() {
     generation++;
     clearTimeout(timer);
     clearInterval(clockTimer);
+    clearTimeout(wsRetryTimer);
+    clearInterval(wsPingTimer);
+    if (ws) { try { ws.close(); } catch {} }
+    ws = null;
+    wsConnected = false;
+    wsRetryTimer = wsPingTimer = null;
+    wsRetries = 0;
     clockTimer = null;
     turnEndsAt = 0;
     watchKey = null;
@@ -282,10 +294,59 @@ function initGameHall() {
     schedule();
   }
 
+  function connectBoardSocket() {
+    if (typeof WebSocket === 'undefined' || !room || nativeMode || location.hostname === 'appassets.androidplatform.net') return;
+    if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+    clearTimeout(wsRetryTimer);
+    clearInterval(wsPingTimer);
+    const session = generation;
+    const code = room.code;
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    let socket;
+    try {
+      socket = new WebSocket(`${proto}//${location.host}/api/boards/${code}/ws`);
+    } catch { return; }
+    ws = socket;
+    socket.addEventListener('open', () => {
+      if (session !== generation || ws !== socket) { try { socket.close(); } catch {} return; }
+      wsConnected = true;
+      wsRetries = 0;
+      wsPingTimer = setInterval(() => {
+        if (socket.readyState === WebSocket.OPEN) { try { socket.send('ping'); } catch {} }
+      }, 25000);
+      schedule();
+    });
+    socket.addEventListener('message', event => {
+      if (session !== generation || ws !== socket || event.data === 'pong') return;
+      try {
+        const msg = JSON.parse(event.data);
+        if (msg?.type === 'sync' && (!msg.revision || msg.revision > (room?.revision || 0))) {
+          clearTimeout(timer);
+          timer = setTimeout(poll, 0);
+        }
+      } catch {}
+    });
+    const down = () => {
+      if (ws !== socket) return;
+      wsConnected = false;
+      ws = null;
+      clearInterval(wsPingTimer);
+      if (session === generation && room) {
+        schedule();
+        const attempt = ++wsRetries;
+        wsRetryTimer = setTimeout(connectBoardSocket, Math.min(15000, 2000 * (2 ** Math.min(3, attempt - 1))));
+      }
+    };
+    socket.addEventListener('close', down);
+    socket.addEventListener('error', down);
+  }
+
   function schedule() {
     clearTimeout(timer);
     if (room && (state.winner===null || !room.spectator)) {
-      timer = setTimeout(poll,document.hidden?4000:state.winner!==null?1400:myTurn()?2200:850);
+      connectBoardSocket();
+      const base = wsConnected ? 8000 : state.winner!==null ? 1400 : myTurn() ? 2200 : 850;
+      timer = setTimeout(poll, document.hidden ? 6000 : base);
     } else if (mode==='bot' && active() && !myTurn()) {
       timer = setTimeout(()=>submit(BoardGames.bot(state,botLevel)),kind==='chess'?320:480);
     }

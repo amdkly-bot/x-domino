@@ -358,3 +358,66 @@ test('room sync sends one current snapshot when a partial delta would require an
   assert.equal(delta.more,false);
   assert.equal(delta.changes.length,2);
 });
+
+test('RoomHub Durable Object exports cleanly, broadcasts sync events, and falls back when absent', async t => {
+  const { RoomHub } = await import('../dist/server/index.js');
+  assert.equal(typeof RoomHub, 'function');
+
+  // Verify RoomHub broadcast sends sync payload to all active hibernatable sockets and replies pong to ping.
+  const sent = [];
+  const hub = new RoomHub({
+    getWebSockets: () => [{ send: msg => sent.push(msg), close() {} }]
+  }, {});
+  const broadcastRes = await hub.fetch(new Request('https://room-hub/broadcast', {
+    method: 'POST',
+    body: JSON.stringify({ type: 'sync', channel: 'domino', revision: 4 })
+  }));
+  assert.equal(broadcastRes.status, 204);
+  assert.deepEqual(JSON.parse(sent[0]), { type: 'sync', channel: 'domino', revision: 4 });
+  const pongSent = [];
+  hub.webSocketMessage({ send: msg => pongSent.push(msg) }, 'ping');
+  assert.deepEqual(pongSent, ['pong']);
+
+  // Without ROOM_HUB binding (e.g. offline/Android hotspot), WS endpoints return 501 gracefully.
+  const { env, sqlite } = localDatabase();
+  t.after(() => sqlite.close());
+  assert.equal((await worker.fetch(new Request('https://play.x-domino.com/api/rooms/ABCD2345/ws'), env)).status, 501);
+  assert.equal((await worker.fetch(new Request('https://play.x-domino.com/api/boards/ABCD2345/ws'), env)).status, 501);
+
+  // With ROOM_HUB binding, non-upgrade requests return 426 and room mutations notify the deterministic DO name.
+  const broadcasts = [];
+  const waited = [];
+  const hubEnv = {
+    ...env,
+    ROOM_HUB: {
+      idFromName: name => name,
+      get: name => ({
+        fetch: async req => {
+          broadcasts.push({ name, url: req.url, body: req.method === 'POST' ? await req.json() : null });
+          return new Response(null, { status: 204 });
+        }
+      })
+    }
+  };
+  const ctx = { waitUntil: p => waited.push(p) };
+  assert.equal((await worker.fetch(new Request('https://play.x-domino.com/api/rooms/ABCD2345/ws'), hubEnv, ctx)).status, 426);
+
+  const key0 = randomUUID();
+  const key1 = randomUUID();
+  const boardRes = await (await worker.fetch(new Request('https://play.x-domino.com/api/boards', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Player-Key': key0 },
+    body: JSON.stringify({ action: 'create', kind: 'chess' })
+  }), hubEnv, ctx)).json();
+  await worker.fetch(new Request('https://play.x-domino.com/api/boards/' + boardRes.code, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Player-Key': key1 },
+    body: JSON.stringify({ action: 'join' })
+  }), hubEnv, ctx);
+  await Promise.all(waited);
+  assert.ok(broadcasts.some(b => b.name === 'board:' + boardRes.code && b.body?.type === 'sync' && b.body?.revision === 2));
+
+  // Verify CSP allows wss: for WebSocket connections on iOS Safari and older Android WebViews.
+  const page = await worker.fetch(new Request('https://play.x-domino.com/'), hubEnv, ctx);
+  assert.match(page.headers.get('Content-Security-Policy'), /connect-src 'self' wss:/);
+});

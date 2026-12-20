@@ -957,7 +957,7 @@ function readRoomRow(db, code, now, moveId, accountHash) {
   return (hasMove ? statement.bind(moveId, code, now) : statement.bind(code, now)).first();
 }
 
-async function handleRoom(request, env, code) {
+async function handleRoom(request, env, code, context) {
   const db = env.DB;
   const timingStarted = request.method === 'POST' && request.headers.get('X-Domino-Timing') === '1'
     ? performance.now() : null;
@@ -1031,6 +1031,7 @@ async function handleRoom(request, env, code) {
       checkWatchAccess(room, watchKey, uid, identity.account, now);
       claimAwaySeat(room, body, identity, now);
       if (await commitRoom(db, room, row, now)) {
+        notifyRoomHub(env, context, 'domino', code, row.revision + 1);
         return json(publicRoom(room, uid, row.revision + 1, false, now));
       }
       continue;
@@ -1083,6 +1084,7 @@ async function handleRoom(request, env, code) {
     });
     if (timing) timing.room_commit += performance.now() - phaseStarted;
     if (committed) {
+      notifyRoomHub(env, context, 'domino', code, row.revision + 1);
       if (expiredMove) {
         throw new RequestError(409, 'الدور انتهى. الكمبيوتر كمّل اللعب.', 'STALE_TURN');
       }
@@ -1177,7 +1179,7 @@ export default {
           'Referrer-Policy': 'no-referrer',
           'X-Content-Type-Options': 'nosniff',
           'X-Frame-Options': 'DENY',
-          'Content-Security-Policy': "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; media-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+          'Content-Security-Policy': "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; media-src 'self' data:; connect-src 'self' wss:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
         }
       });
     }
@@ -1189,10 +1191,14 @@ export default {
       }
       return json(data, 200, { 'Cache-Control': 'no-cache', 'X-Domino-Build': buildVersion });
     }
+    const wsRoute = pathname.match(/^\/api\/(rooms|boards)\/([A-HJ-NP-Z2-9]{8})\/ws$/);
+    if (wsRoute) {
+      return upgradeRoomSocket(request, env, wsRoute[1] === 'boards' ? 'board' : 'domino', wsRoute[2]);
+    }
     const route = pathname.match(/^\/api\/rooms(?:\/([A-HJ-NP-Z2-9]{8}))?$/);
     try {
       const boardRoute = pathname.match(/^\/api\/boards(?:\/([A-HJ-NP-Z2-9]{8}))?$/);
-      if (boardRoute) return await handleBoardRoom(request,env,boardRoute[1]);
+      if (boardRoute) return await handleBoardRoom(request,env,boardRoute[1],context);
       if (pathname === '/api/cafe') return await handleCafe(request,env);
       if (pathname === '/api/account') return await handleAccount(request, env);
       if (pathname === '/api/lobby') {
@@ -1205,7 +1211,7 @@ export default {
       }
       if (!route) return new Response('Not found', { status: 404 });
       await runRoomCleanup(env.DB, Date.now(), context);
-      return await handleRoom(request, env, route[1]);
+      return await handleRoom(request, env, route[1], context);
     } catch (error) {
       if (error instanceof RequestError) return json({ error: error.message, code: error.code }, error.status);
       if (error instanceof SyntaxError) return json({ error: 'الطلب غير صالح.' }, 400);

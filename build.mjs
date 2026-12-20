@@ -165,6 +165,7 @@ const social = await readWorkerText('social.mjs');
 const lobby = await readWorkerText('lobby.mjs');
 const server = await readWorkerText('rooms.mjs');
 const roomSync = await readWorkerText('room-sync.mjs');
+const roomHub = await readWorkerText('room-hub.mjs');
 const assetTypes = {
   'app.webmanifest': 'application/manifest+json; charset=utf-8',
   'sw.js': 'text/javascript; charset=utf-8',
@@ -221,6 +222,6 @@ if (native) {
 }
 await mkdir(new URL('server/', output), { recursive: true });
 const releaseInfo = { android: androidRelease };
-const serverSource = `const gameHTML = ${JSON.stringify(native ? '' : html)};\nconst buildVersion = ${JSON.stringify(buildVersion)};\nconst gameEtag = ${JSON.stringify('"' + hash(html) + '"')};\nconst pwaAssets = ${JSON.stringify(assetMetadata)};\nconst releaseInfo = ${JSON.stringify(releaseInfo)};\nconst roomReactions = ${JSON.stringify(roomReactions)};\n${rules}\n${accounts}\n${social}\n${lobby}\n${roomSync}\n${cafeCatalog}\n${economy}\n${boardBundle}\n${boardRooms}\n${server}`;
+const serverSource = `const gameHTML = ${JSON.stringify(native ? '' : html)};\nconst buildVersion = ${JSON.stringify(buildVersion)};\nconst gameEtag = ${JSON.stringify('"' + hash(html) + '"')};\nconst pwaAssets = ${JSON.stringify(assetMetadata)};\nconst releaseInfo = ${JSON.stringify(releaseInfo)};\nconst roomReactions = ${JSON.stringify(roomReactions)};\n${rules}\n${accounts}\n${social}\n${lobby}\n${roomSync}\n${roomHub}\n${cafeCatalog}\n${economy}\n${boardBundle}\n${boardRooms}\n${server}`;
 const minifiedServer = await minifyJs(serverSource, 'esm');
 await writeFile(new URL('server/index.js', output), minifiedServer);
