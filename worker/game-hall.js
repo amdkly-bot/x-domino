@@ -6,6 +6,13 @@ function initGameHall() {
   const nativeMode = document.documentElement.dataset.androidMode;
   const nativeHall = nativeMode==='hall';
   const resumeKey = 'x-board-room';
+  const botLevelKey = 'x-board-bot-level';
+  const readBotLevel = () => {
+    const saved = localStorage.getItem(botLevelKey);
+    return ['easy','medium','professional'].includes(saved) ? saved : 'medium';
+  };
+  let botLevel = readBotLevel();
+  let botMatchId = null;
   let kind, mode, state, room, selected, promotion, timer;
   let busy = false;
   let generation = 0;
@@ -23,7 +30,7 @@ function initGameHall() {
   function reset() {
     generation++;
     clearTimeout(timer);
-    state = room = mode = selected = promotion = null;
+    state = room = mode = selected = promotion = botMatchId = null;
     busy = false;
     document.body.classList.remove('board-playing');
   }
@@ -73,7 +80,11 @@ function initGameHall() {
     reset();
     kind = game;
     const labels = title();
-    const choose = `<button class="hall-btn gold" data-mode="bot">${tr('ضد الكمبيوتر','Play computer')}</button>
+    const levelLabel = {easy:tr('سهل','Easy'),medium:tr('متوسط','Medium'),professional:tr('محترف','Pro')};
+    const levelPicker = game!=='tawla' ? `<div class="hall-level" role="group" aria-label="${tr('مستوى الكمبيوتر','Bot difficulty')}">
+      ${['easy','medium','professional'].map(level =>
+        `<button type="button" data-level="${level}" aria-pressed="${botLevel===level}">${levelLabel[level]}</button>`).join('')}</div>` : '';
+    const choose = `${levelPicker}<button class="hall-btn gold" data-mode="bot">${tr('ضد الكمبيوتر','Play computer')}</button>
       <button class="hall-btn" data-mode="local">${tr('اتنين على نفس الجهاز','Two on this device')}</button>
       ${nativeMode && !nativeHall?'':`<button class="hall-btn" data-mode="online">${tr('أونلاين بكود غرفة','Online with a room code')}</button>`}`;
     const connect = `<button class="hall-btn gold" data-action="create">${tr('افتح غرفة','Create room')}</button>
@@ -148,7 +159,10 @@ function initGameHall() {
     const movement = state && next.last && next.reason!=='resign';
     const pieceSelector = ':is(.ch-piece,.counter:last-of-type)';
     const source = movement && hall.querySelector(`[data-square="${next.last.from}"] ${pieceSelector}`)?.getBoundingClientRect();
-    if (state && next.winner!==null && state.winner===null) CafeAudio.play('win');
+    if (state && next.winner!==null && state.winner===null) {
+      CafeAudio.play('win');
+      if (mode==='bot' && next.winner===0 && botMatchId && !nativeMode) claimBotReward(next.kind,botLevel,botMatchId,generation);
+    }
     else if (state && next.last && onlineRoom?.revision!==room?.revision) CafeAudio.play('tile');
     state = next;
     room = onlineRoom;
@@ -178,8 +192,26 @@ function initGameHall() {
     if (room && state.winner===null) {
       timer = setTimeout(poll,document.hidden?4000:myTurn()?2400:850);
     } else if (mode==='bot' && active() && !myTurn()) {
-      timer = setTimeout(()=>submit(BoardGames.bot(state)),kind==='chess'?380:530);
+      timer = setTimeout(()=>submit(BoardGames.bot(state,botLevel)),kind==='chess'?320:480);
     }
+  }
+
+  async function claimBotReward(gameKind, level, matchKey, session) {
+    try {
+      const response = await fetch('/api/cafe',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:'boardBotWin',kind:gameKind,level,matchKey}),
+        signal:AbortSignal.timeout(6000)
+      });
+      if (!response.ok || session!==generation) return;
+      const data = await response.json();
+      if (session!==generation) return;
+      if (data.rewarded && data.amount > 0) {
+        note(tr(`+${data.amount} كوينز مكافأة الفوز على الكمبيوتر (باقي لك ${data.remainingToday} النهاردة)`,`+${data.amount} coins for beating the computer (${data.remainingToday} left today)`));
+      } else if (data.remainingToday === 0) {
+        note(tr('وصلت للحد اليومي لمكافآت الكمبيوتر. العب أونلاين لمكافآت كاملة!','Daily AI reward limit reached. Play online for full rewards!'));
+      }
+    } catch {}
   }
 
   function note(message) {
@@ -326,7 +358,13 @@ function initGameHall() {
   hall.addEventListener('click',async event=>{
     const button = event.target.closest('button');
     if (!button || busy) return;
-    const {game,mode:choice,square,promote,action} = button.dataset;
+    const {game,mode:choice,square,promote,action,level} = button.dataset;
+    if (level && ['easy','medium','professional'].includes(level)) {
+      botLevel = level;
+      localStorage.setItem(botLevelKey,level);
+      hall.querySelectorAll('[data-level]').forEach(el => el.setAttribute('aria-pressed',String(el.dataset.level===level)));
+      return;
+    }
     if (game==='home') return showHall();
     if (game==='domino') return openDomino();
     if (game) return setup(game);
@@ -337,6 +375,7 @@ function initGameHall() {
     }
     if (choice) {
       mode = choice;
+      botMatchId = choice==='bot' ? clientUUID() : null;
       update(BoardGames.start(kind));
       return;
     }
@@ -350,7 +389,13 @@ function initGameHall() {
       case 'resume': connect(localStorage.getItem(resumeKey),true); break;
       case 'roll': submit({roll:true}); break;
       case 'exit': exitMatch(); break;
-      case 'again': if (room) setup(kind,true); else update(BoardGames.start(kind)); break;
+      case 'again':
+        if (room) setup(kind,true);
+        else {
+          botMatchId = mode==='bot' ? clientUUID() : null;
+          update(BoardGames.start(kind));
+        }
+        break;
       case 'copy':
         try {
           await navigator.clipboard.writeText(room.code);

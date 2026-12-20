@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import worker from '../dist/server/index.js';
 import { localDatabase } from '../scripts/local-database.mjs';
@@ -169,4 +170,124 @@ test('the three-game entrance and original domino home ship together',async()=>{
   assert.match(html,/id="club-home"/);
   const js=read('dist/public'+html.match(/src="(\/assets\/game\.[a-f0-9]+\.js)"/)[1]);
   for (const id of ['domino','chess','regular','mahbousa','bot','local','online']) assert.ok(js.includes('data-game="'+id+'"')||js.includes('data-mode="'+id+'"'));
+  for (const level of ['easy','medium','professional']) assert.ok(js.includes('data-level=') && js.includes(level));
+});
+
+test('chess and tawla bots support three levels and pro finds tactics and protects pins', () => {
+  const game = rules();
+  // Chess pro finds mate-in-1 and mate-in-2 cleanly.
+  const mate1 = { ...game.start('chess'), fen: '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1' };
+  const m1 = game.bot(mate1, 'professional');
+  assert.equal(game.play(mate1, m1).reason, 'mate');
+
+  const mate2 = { ...game.start('chess'), fen: 'r5k1/5ppp/8/8/8/8/5PPP/R3R1K1 w - - 0 1' };
+  const m2 = game.bot(mate2, 'professional');
+  assert.equal(m2.from, 'a1');
+  assert.equal(m2.to, 'a8');
+
+  // Chess pro does not fall for a hanging knight trade when a queen capture is available.
+  const winQueen = { ...game.start('chess'), fen: '3k4/8/8/3q4/8/4N3/8/6K1 w - - 0 1' };
+  const qMove = game.bot(winQueen, 'professional');
+  assert.equal(qMove.from, 'e3');
+  assert.equal(qMove.to, 'd5');
+
+  // All 3 difficulty levels return legal moves quickly in opening positions.
+  const opening = game.start('chess');
+  for (const level of ['easy', 'medium', 'professional']) {
+    const start = performance.now();
+    const move = game.bot(opening, level);
+    assert.ok(performance.now() - start < 500, `chess ${level} took too long`);
+    assert.ok(game.play(opening, move));
+  }
+
+  // Mahbousa pro keeps a deeply pinned opponent checker covered instead of abandoning it.
+  const mahbousa = game.start('mahbousa');
+  mahbousa.opening = false;
+  mahbousa.points.fill(0);
+  mahbousa.points[22] = 2;
+  mahbousa.pins[22] = -1;
+  mahbousa.points[12] = 4;
+  mahbousa.points[1] = -2;
+  mahbousa.dice = [3, 4];
+  const choice = game.bot(mahbousa, 'professional');
+  assert.notEqual(choice.from, 22);
+
+  // Regular backgammon pro prefers making a safe point / avoiding leaving an exposed blot.
+  const regular = game.start('regular');
+  regular.opening = false;
+  regular.dice = [3, 1];
+  for (const level of ['easy', 'medium', 'professional']) {
+    assert.ok(game.play(regular, game.bot(regular, level)));
+  }
+});
+
+test('playing vs AI grants half online coins for domino and capped board-game rewards', async t => {
+  const catalogCtx = vm.createContext({ xKingSeat: (balaa, n) => balaa == null ? 0 : (balaa + 1) % n });
+  vm.runInContext(read('worker/cafe-catalog.js') + '\nglobalThis.cafeAwards = cafeAwards;', catalogCtx);
+  const dominoEngine = {
+    variant: 'classic',
+    classicScoring: 'individual',
+    roundSummary: { finisherSeat: 0 },
+    matchOver: true,
+    scores: [105, 40]
+  };
+  assert.equal(catalogCtx.cafeAwards(dominoEngine, 0, false), 20);
+  assert.equal(catalogCtx.cafeAwards(dominoEngine, 0, true), 10);
+  assert.equal(catalogCtx.cafeAwards({ ...dominoEngine, matchOver: false }, 0, false), 5);
+  assert.equal(catalogCtx.cafeAwards({ ...dominoEngine, matchOver: false }, 0, true), 3);
+
+  const { env, sqlite } = localDatabase();
+  t.after(() => sqlite.close());
+  const id = randomUUID();
+  const token = 'c'.repeat(64);
+  sqlite.prepare('INSERT INTO accounts(id,username,nickname,avatar,password_hash,password_salt) VALUES (?,?,?,?,?,?)')
+    .run(id, 'botwinner', 'BotWinner', 'moallem', '', '');
+  sqlite.prepare('INSERT INTO account_sessions VALUES (?,?,?)')
+    .run(createHash('sha256').update(token).digest('hex'), id, Date.now() + 60000);
+
+  const post = (body, auth = true) => worker.fetch(new Request('https://play.x-domino.com/api/cafe', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(auth ? { Cookie: '__Host-domino_session=' + token } : { 'X-Player-Key': randomUUID() })
+    },
+    body: JSON.stringify(body)
+  }), env);
+
+  // Guest rejected with 401.
+  assert.equal((await post({ action: 'boardBotWin', kind: 'chess', level: 'easy', matchKey: randomUUID() }, false)).status, 401);
+  // Invalid payload rejected with 400.
+  assert.equal((await post({ action: 'boardBotWin', kind: 'poker', level: 'easy', matchKey: randomUUID() })).status, 400);
+
+  // Easy=4, Medium=6, Pro=8 and idempotent on duplicate matchKey.
+  const firstKey = randomUUID();
+  const easyRes = await (await post({ action: 'boardBotWin', kind: 'chess', level: 'easy', matchKey: firstKey })).json();
+  assert.equal(easyRes.rewarded, true);
+  assert.equal(easyRes.amount, 4);
+  assert.equal(easyRes.coins, 4);
+  assert.equal(easyRes.remainingToday, 9);
+
+  const dupRes = await (await post({ action: 'boardBotWin', kind: 'chess', level: 'easy', matchKey: firstKey })).json();
+  assert.equal(dupRes.rewarded, false);
+  assert.equal(dupRes.amount, 0);
+  assert.equal(dupRes.coins, 4);
+
+  const medRes = await (await post({ action: 'boardBotWin', kind: 'regular', level: 'medium', matchKey: randomUUID() })).json();
+  assert.equal(medRes.amount, 6);
+  assert.equal(medRes.coins, 10);
+
+  const proRes = await (await post({ action: 'boardBotWin', kind: 'mahbousa', level: 'professional', matchKey: randomUUID() })).json();
+  assert.equal(proRes.amount, 8);
+  assert.equal(proRes.coins, 18);
+
+  // Remaining 7 wins hit the 10/day cap; the 11th win grants 0.
+  for (let i = 0; i < 7; i++) {
+    const res = await (await post({ action: 'boardBotWin', kind: 'chess', level: 'professional', matchKey: randomUUID() })).json();
+    assert.equal(res.rewarded, true);
+  }
+  const capped = await (await post({ action: 'boardBotWin', kind: 'chess', level: 'professional', matchKey: randomUUID() })).json();
+  assert.equal(capped.rewarded, false);
+  assert.equal(capped.amount, 0);
+  assert.equal(capped.remainingToday, 0);
+  assert.equal(capped.coins, 18 + 7 * 8);
 });

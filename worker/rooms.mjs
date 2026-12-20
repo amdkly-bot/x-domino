@@ -464,7 +464,7 @@ async function createRoom(request, env, body, identity) {
       ...(classicScoring ? { classicScoring } : {}),
       targetLimit,
       turnSeconds,
-      ...(solo && variant !== 'x' ? { botDifficulty: normalizeBotDifficulty(body.botDifficulty) } : {}),
+      ...(solo ? { botDifficulty: normalizeBotDifficulty(body.botDifficulty) } : {}),
       status: 'LOBBY',
       visibility: body.action === 'createPublic' ? 'public' : 'private',
       admission: body.action !== 'createPublic' && body.admission === 'approval' ? 'approval' : 'open',

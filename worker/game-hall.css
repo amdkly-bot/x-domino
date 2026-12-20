@@ -107,6 +107,9 @@
 .hall-options { display: grid; align-content: center; gap: 14px; padding: clamp(20px,4vw,45px); text-align: center; }
 .hall-options h1,.hall-heading h1 { font-size: clamp(21px,2vw,30px); font-weight: 900; }
 .hall-options h1 { margin-bottom: 12px; }
+.hall-level { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; padding: 4px; border-radius: 13px; background: #071a17; border: 1px solid var(--line); }
+.hall-level button { min-height: 36px; border-radius: 9px; font-size: 13px; font-weight: 800; color: #e8d5ad; background: transparent; }
+.hall-level button[aria-pressed="true"] { background: linear-gradient(#ffe3a5,#dca75a); color: #2d1d09; }
 .hall-btn,.hall-join input {
   font-weight: 800; color: #fff1ce; background: linear-gradient(#214a40,#16392f);
   min-height: 48px; padding: 9px 18px; border-radius: 13px; border: 1px solid #937848;

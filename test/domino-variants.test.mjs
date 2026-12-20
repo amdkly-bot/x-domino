@@ -568,3 +568,62 @@ test('XDominoAI evaluates Balaa danger on Tayr, scores all substitute options, a
   });
   assert.equal(XDominoAI.choosePrevDecision(e2, 0).tileId, 'heavy');
 });
+
+test('X Domino supports easy, medium, and professional bot difficulty locally and on the server', async t => {
+  const ctx = vm.createContext({});
+  const { XDominoEngine, XDominoAI } = vm.runInContext(
+    rules + '\n({ XDominoEngine, XDominoAI })',
+    ctx
+  );
+
+  // Easy plays highest pip regardless of follow-up support.
+  const easy = new XDominoEngine({ numPlayers: 3, botDifficulty: 'easy' });
+  easy.startRound([
+    [{ id: 'balata', a: 0, b: 0 }, { id: 'light', a: 2, b: 1 }, { id: 'heavy', a: 2, b: 6 }],
+    [{ id: 'o1', a: 4, b: 4 }],
+    [{ id: 'o2', a: 3, b: 3 }]
+  ]);
+  easy.board.center = { tile: { id: 'c', a: 6, b: 6 }, player: 0 };
+  easy.board.arms.right = { openValue: 2, tiles: [{ tile: { id: 'r', a: 6, b: 2 } }], sealed: true };
+  easy.board.arms.top = { openValue: 5, tiles: [{ tile: { id: 't', a: 6, b: 5 } }], sealed: true };
+  easy.board.arms.bottom = { openValue: 4, tiles: [{ tile: { id: 'b', a: 6, b: 4 } }], sealed: true };
+  easy.board.arms.left = { openValue: 3, tiles: [{ tile: { id: 'l', a: 6, b: 3 } }], sealed: true };
+  easy.turnState = 'NORMAL';
+  easy.currentTurn = 0;
+  assert.equal(XDominoAI.chooseMove(easy, 0).tileId, 'heavy');
+
+  // Medium & pro both handle finish/X priority cleanly.
+  const med = new XDominoEngine({ numPlayers: 3, botDifficulty: 'medium' });
+  med.startRound([
+    [{ id: 'balata', a: 0, b: 0 }, { id: 'finish', a: 2, b: 3 }],
+    [{ id: 'o1', a: 4, b: 4 }],
+    [{ id: 'o2', a: 3, b: 3 }]
+  ]);
+  med.board.center = { tile: { id: 'c', a: 6, b: 6 }, player: 0 };
+  med.board.arms.right = { openValue: 2, tiles: [{ tile: { id: 'r', a: 6, b: 2 } }], sealed: true };
+  med.board.arms.top = { openValue: 5, tiles: [{ tile: { id: 't', a: 6, b: 5 } }], sealed: true };
+  med.board.arms.bottom = { openValue: 4, tiles: [{ tile: { id: 'b', a: 6, b: 4 } }], sealed: true };
+  med.board.arms.left = { openValue: 3, tiles: [{ tile: { id: 'l', a: 6, b: 3 } }], sealed: true };
+  med.turnState = 'NORMAL';
+  med.currentTurn = 0;
+  assert.equal(XDominoAI.chooseMove(med, 0).tileId, 'finish');
+
+  // Server persists botDifficulty for solo X Domino rooms too.
+  const { env, sqlite } = localDatabase();
+  t.after(() => sqlite.close());
+  const id = randomUUID();
+  const token = 'b'.repeat(64);
+  sqlite.prepare('INSERT INTO accounts(id,username,nickname,avatar,password_hash,password_salt) VALUES (?,?,?,?,?,?)')
+    .run(id, 'xsolo', 'XSolo', 'moallem', '', '');
+  sqlite.prepare('INSERT INTO account_sessions VALUES (?,?,?)')
+    .run(createHash('sha256').update(token).digest('hex'), id, Date.now() + 60000);
+  const res = await worker.fetch(new Request('https://domino.test/api/rooms', {
+    method: 'POST',
+    headers: { Cookie: '__Host-domino_session=' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'solo', variant: 'x', botDifficulty: 'medium', targetLimit: 101 })
+  }), env);
+  assert.equal(res.status, 201);
+  const room = await res.json();
+  assert.equal(room.botDifficulty, 'medium');
+  assert.equal(JSON.parse(sqlite.prepare('SELECT payload FROM rooms WHERE code = ?').get(room.roomCode).payload).engine.botDifficulty, 'medium');
+});

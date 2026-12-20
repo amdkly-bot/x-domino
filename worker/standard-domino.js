@@ -5,7 +5,7 @@ const fivesArms = ['left', 'right', 'top', 'bottom'];
 const dominoVariant = value => dominoVariants.includes(value) ? value : 'x';
 const normalizeClassicScoring = value => value === 'individual' ? 'individual' : 'pairs';
 
-const normalizeBotDifficulty = value => value === 'easy' ? 'easy' : 'professional';
+const normalizeBotDifficulty = value => value === 'easy' ? 'easy' : value === 'medium' ? 'medium' : 'professional';
 
 function createDominoEngine(config) {
   return dominoVariant(config.variant) === 'x' ? new XDominoEngine(config) : new StandardDominoEngine(config);
@@ -237,6 +237,16 @@ class StandardDominoEngine extends XDominoEngine {
       return moves.reduce((best, move) =>
         this.openEndPoints(this.openEnds(move, hand[0])) > this.openEndPoints(this.openEnds(best, hand[0]))
           ? move : best);
+    }
+
+    if (this.botDifficulty === 'medium') {
+      const mediumScore = move => {
+        const ends = this.openEnds(move, byId.get(move.tileId));
+        const values = [...new Set(ends.map(end => end.pip))];
+        const follows = hand.filter(tile => tile.id !== move.tileId && (values.includes(tile.a) || values.includes(tile.b))).length;
+        return 10 * this.openEndPoints(ends) + pips(move) * 0.8 + follows * 2.2;
+      };
+      return moves.reduce((best, move) => mediumScore(move) > mediumScore(best) ? move : best);
     }
 
     const tileKey = tile => Math.min(tile.a, tile.b) * 7 + Math.max(tile.a, tile.b);

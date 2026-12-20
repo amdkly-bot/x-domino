@@ -938,6 +938,7 @@
           <span data-i18n="botDifficulty">مستوى الكمبيوتر</span>
           <select id="bot-difficulty" class="setting-control rounded-lg px-2 text-sm">
             <option value="easy" data-i18n="botDifficultyEasy">سهل</option>
+            <option value="medium" data-i18n="botDifficultyMedium">متوسط</option>
             <option value="professional" data-i18n="botDifficultyProfessional" selected>محترف</option>
           </select>
         </label>
@@ -1346,6 +1347,7 @@
         this.numPlayers = config.numPlayers === 2 ? 2 : config.numPlayers === 3 ? 3 : 4;
         this.targetLimit = config.targetLimit === 151 ? 151 : 101;
         this.playerNames = (config.playerNames || ['المعلم', 'أبو حميد', 'الأسطى', 'عم سعيد']).slice(0, this.numPlayers);
+        this.botDifficulty = config.botDifficulty === 'easy' ? 'easy' : config.botDifficulty === 'medium' ? 'medium' : 'professional';
         this.resetMatch();
       }
 
@@ -2103,17 +2105,51 @@
         return score;
       }
 
+      function difficultyOf(engine) {
+        return engine?.botDifficulty === 'easy' ? 'easy' : engine?.botDifficulty === 'medium' ? 'medium' : 'professional';
+      }
+
       function chooseMove(engine, aiSeat) {
         const legalMoves = engine.getLegalMovesForPlayer(aiSeat);
         if (legalMoves.length === 0) return null;
         if (legalMoves.length === 1) return legalMoves[0];
 
         const bb = buildBlackboard(engine, aiSeat);
+        const diff = difficultyOf(engine);
+        if (diff === 'easy') {
+          let best = legalMoves[0];
+          let bestPts = XDominoEngine.tilePoints(best.tile);
+          for (let i = 1; i < legalMoves.length; i++) {
+            const pts = XDominoEngine.tilePoints(legalMoves[i].tile);
+            if (pts > bestPts) {
+              bestPts = pts;
+              best = legalMoves[i];
+            }
+          }
+          return best;
+        }
         let bestMove = legalMoves[0];
         let bestScore = -Infinity;
 
         for (const move of legalMoves) {
-          const score = scoreMove(bb, move);
+          let score;
+          if (diff === 'medium') {
+            const t = move.tile;
+            const remHand = bb.myHand.filter(x => x.id !== t.id);
+            if (remHand.length === 0 || (remHand.length === 1 && XDominoEngine.isBalata(remHand[0]))) {
+              score = 1000 + XDominoEngine.tilePoints(t);
+            } else {
+              let endVal = t.a;
+              if (move.arm !== 'center') {
+                const open = engine.board.arms[move.arm].openValue;
+                endVal = t.a === open ? t.b : t.a;
+              }
+              const support = remHand.filter(x => x.a === endVal || x.b === endVal).length;
+              score = XDominoEngine.tilePoints(t) * 2.2 + (XDominoEngine.isDouble(t) ? 5 : 0) + support * 4;
+            }
+          } else {
+            score = scoreMove(bb, move);
+          }
           if (score > bestScore) {
             bestScore = score;
             bestMove = move;
@@ -2130,7 +2166,7 @@
         let bestSub = null;
         let bestSubScore = -Infinity;
         for (const move of opts.legalSubstituteMoves || []) {
-          const s = scoreMove(bb, move);
+          const s = difficultyOf(engine) === 'easy' ? XDominoEngine.tilePoints(move.tile) : scoreMove(bb, move);
           if (s > bestSubScore) {
             bestSubScore = s;
             bestSub = move;
@@ -2143,21 +2179,28 @@
 
         const myHand = bb.myHand;
         const giveableTiles = myHand.filter(t => opts.giveableTileIds.includes(t.id));
+        const diff = difficultyOf(engine);
+        if (diff === 'easy') {
+          const pick = giveableTiles.reduce((best, t) =>
+            XDominoEngine.tilePoints(t) < XDominoEngine.tilePoints(best) ? t : best
+          );
+          return { action: 'GIVE', tileId: pick.id };
+        }
         const blockedSeat = engine.blockedPlayer;
         const blockedHandLen = engine.hands[blockedSeat]?.length ?? 7;
-        const blockedWeak = getInferredWeakNumbersForSeat(engine, blockedSeat);
+        const blockedWeak = difficultyOf(engine) === 'medium' ? new Set() : getInferredWeakNumbersForSeat(engine, blockedSeat);
         const openSet = new Set(bb.openValues);
 
         let bestTile = giveableTiles[0];
         let bestGiftScore = -Infinity;
 
         for (const t of giveableTiles) {
-          let score = XDominoEngine.tilePoints(t) * (3.0 + 1.5 * bb.balaaDanger);
+          let score = XDominoEngine.tilePoints(t) * (3.0 + (difficultyOf(engine) === 'medium' ? 0 : 1.5 * bb.balaaDanger));
           if (XDominoEngine.isDouble(t) && !XDominoEngine.isBalata(t)) score += 6.5;
           if (blockedWeak.has(t.a) && blockedWeak.has(t.b)) score += 7.5;
           // Avoid gifting a tile that matches an open arm and immediately frees the blocked seat.
           const feedsOpenEnd = openSet.has(t.a) || openSet.has(t.b);
-          if (feedsOpenEnd) score -= (blockedHandLen <= 2 ? 9.0 : 4.5);
+          if (feedsOpenEnd) score -= (difficultyOf(engine) === 'medium' ? 2.5 : blockedHandLen <= 2 ? 9.0 : 4.5);
           if (XDominoEngine.isBalata(t)) score -= 12;
           if (score > bestGiftScore) {
             bestGiftScore = score;
@@ -2167,7 +2210,7 @@
 
         // Play optional substitute if it finishes the round (or X) or prevents handing a 1-tile opponent an instant win.
         if (bestSub) {
-          const bestGiftFeedsFinisher = blockedHandLen <= 1 && bestTile && (openSet.has(bestTile.a) || openSet.has(bestTile.b));
+          const bestGiftFeedsFinisher = difficultyOf(engine) === 'professional' && blockedHandLen <= 1 && bestTile && (openSet.has(bestTile.a) || openSet.has(bestTile.b));
           if (bestSubScore >= 1000 || (bestGiftFeedsFinisher && bestSubScore > 20)) {
             return { action: 'SUBSTITUTE', tileId: bestSub.tileId, arm: bestSub.arm };
           }
@@ -2177,6 +2220,7 @@
       }
 
       function chooseTayr(engine, aiSeat) {
+        if (difficultyOf(engine) !== 'professional') return 'TAYR';
         const bb = buildBlackboard(engine, aiSeat);
         const remHand = bb.myHand;
         const myPts = XDominoEngine.handPoints(remHand);
@@ -5382,7 +5426,7 @@
         document.getElementById('setup-clips-toggle').classList.toggle('hidden', inTableMenu);
         document.getElementById('menu-copy-room-link').classList.toggle('hidden', !inTableMenu || !onlineState.active || Boolean(onlineState.roomData?.solo) || Boolean(onlineState.watchKey));
         if (!engine) document.getElementById('table-orientation').hidden = true;
-        document.getElementById('bot-difficulty-setting').hidden = mode !== 'solo' || dominoVariant(selectedVariant) === 'x';
+        document.getElementById('bot-difficulty-setting').hidden = mode !== 'solo';
         document.getElementById('club-setup-title').textContent = inTableMenu
           ? tr('القائمة', 'Menu')
           : (typeof getSetupTitle === 'function' ? getSetupTitle(mode) : setupTitles[mode]);

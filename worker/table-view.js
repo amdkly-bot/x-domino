@@ -757,7 +757,7 @@ function cafePracticeReward() {
   if (onlineState.active || engine?.turnState!=='ROUND_OVER' || !result || creditedPracticeRounds.has(result)) return;
   creditedPracticeRounds.add(result);
   const wallet=cafePractice();
-  wallet.coins+=cafeAwards(engine,0);
+  wallet.coins+=cafeAwards(engine,0,true);
   localStorage.setItem(practiceKey,JSON.stringify(wallet));
 }
 

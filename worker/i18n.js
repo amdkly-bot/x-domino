@@ -164,6 +164,7 @@
         leaderboardMonthly: { ar: 'الشهر الحالي', en: 'This month' },
         botDifficulty: { ar: 'مستوى الكمبيوتر', en: 'Bot difficulty' },
         botDifficultyEasy: { ar: 'سهل', en: 'Easy' },
+        botDifficultyMedium: { ar: 'متوسط', en: 'Medium' },
         botDifficultyProfessional: { ar: 'محترف', en: 'Pro' },
         leaderboardTitle: { ar: 'لوحة المتصدرين', en: 'Global Leaderboard' },
         leaderboardSub: { ar: 'الترتيب حسب نقاط وفوز المباريات الأونلاين المصنّفة.', en: 'Ranked by points and wins in competitive online matches.' },
