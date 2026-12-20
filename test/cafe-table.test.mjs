@@ -715,9 +715,9 @@ test('online placement shows pending feedback before confirmation and clears it 
 });
 
 test('X king follows the explicit right-to-you and you-to-left examples in all rotations', () => {
-  const html = readFileSync(new URL('../worker/game.html', import.meta.url), 'utf8');
+  const engineSource = readFileSync(new URL('../worker/x-domino-engine.js', import.meta.url), 'utf8');
   const context = vm.createContext({});
-  vm.runInContext(html.slice(html.indexOf('function rankMatch('), html.indexOf('// STANDARD_DOMINO')),context);
+  vm.runInContext(engineSource.slice(engineSource.indexOf('function rankMatch(')),context);
   for (const file of ['standard-domino.js','cafe-catalog.js']) {
     vm.runInContext(readFileSync(new URL('../worker/'+file,import.meta.url),'utf8').split('class StandardDominoEngine')[0],context);
   }

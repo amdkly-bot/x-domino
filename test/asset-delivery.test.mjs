@@ -116,3 +116,59 @@ test('/api/version reports the active build token and latest Android APK release
   assert.equal(head.headers.get('X-Domino-Build'), buildHeader);
   assert.equal(await head.text(), '');
 });
+
+test('CafeNotify alerts turns and invites only when backgrounded and sw.js handles notificationclick and push', async () => {
+  const shown = [];
+  let hidden = true;
+  const listeners = {};
+  const storage = new Map();
+  const document = {
+    title: 'X DOMINO',
+    hidden,
+    documentElement: { lang: 'en' },
+    addEventListener: (name, cb) => { listeners[name] = cb; }
+  };
+  Object.defineProperty(document, 'hidden', { get: () => hidden });
+  const Notification = Object.assign(function FakeNotice(title, opts) {
+    shown.push({ title, opts });
+    this.close = () => {};
+  }, { permission: 'granted', requestPermission: async () => 'granted' });
+  const window = { isSecureContext: true, Notification, addEventListener: () => {}, focus: () => {} };
+  const ctx = vm.createContext({
+    window, document, Notification,
+    location: { pathname: '/', search: '?room=ABCD2345' },
+    localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) },
+    navigator: { serviceWorker: { getRegistration: async () => ({ showNotification: async (t, o) => shown.push({ title: t, opts: o }) }) } }
+  });
+  vm.runInContext(read('worker/notifications.js') + '\nglobalThis.CafeNotify = CafeNotify;', ctx);
+
+  await ctx.CafeNotify.setEnabled(true);
+  assert.equal(ctx.CafeNotify.isEnabled(), true);
+  ctx.CafeNotify.turn('ABCD2345:1', 'X Domino');
+  await new Promise(setImmediate);
+  assert.equal(shown.length, 1);
+  assert.equal(shown[0].opts.tag, 'x-domino-turn');
+  assert.match(document.title, /Your turn!/);
+
+  hidden = false;
+  listeners.visibilitychange();
+  assert.equal(document.title, 'X DOMINO');
+  ctx.CafeNotify.turn('ABCD2345:2', 'X Domino');
+  await new Promise(setImmediate);
+  assert.equal(shown.length, 1);
+
+  hidden = true;
+  ctx.CafeNotify.invite('ABCD2345:Ali', 'Ali', 'ABCD2345');
+  await new Promise(setImmediate);
+  assert.equal(shown.length, 2);
+  assert.equal(shown[1].opts.tag, 'x-domino-invite');
+
+  // Verify sw.js wires notificationclick and push handlers cleanly.
+  const swSource = read('worker/pwa/sw.js');
+  assert.match(swSource, /addEventListener\('notificationclick'/);
+  assert.match(swSource, /addEventListener\('push'/);
+
+  // Verify game.html stays modular with XDominoEngine extracted into its own module.
+  assert.ok(statSync(new URL('worker/game.html', root)).size < 250_000);
+  assert.ok(statSync(new URL('worker/x-domino-engine.js', root)).size > 20_000);
+});

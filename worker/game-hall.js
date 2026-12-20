@@ -273,6 +273,9 @@ function initGameHall() {
       if (state.winner === null) localStorage.setItem(resumeKey,room.code);
       else localStorage.removeItem(resumeKey);
     }
+    if (room && !room.spectator && room.ready && next.winner === null && next.turn === room.seat && typeof CafeNotify !== 'undefined') {
+      CafeNotify.turn(room.code + ':' + room.revision, title()[kind]);
+    }
     render();
     if (room?.reward > 0) {
       const rewardKey = room.code + ':' + (room.roundNumber || 1);

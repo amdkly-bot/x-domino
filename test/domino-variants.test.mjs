@@ -7,7 +7,7 @@ import worker from '../dist/server/index.js';
 import {localDatabase} from '../scripts/local-database.mjs';
 
 const html = readFileSync(new URL('../worker/game.html', import.meta.url), 'utf8');
-const rules = html.slice(html.indexOf('    class XDominoEngine'), html.indexOf('    // STANDARD_DOMINO'));
+const rules = readFileSync(new URL('../worker/x-domino-engine.js', import.meta.url), 'utf8');
 const variants = readFileSync(new URL('../worker/standard-domino.js', import.meta.url), 'utf8');
 const createEngine = vm.runInNewContext(rules + variants + '\ncreateDominoEngine');
 

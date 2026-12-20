@@ -64,3 +64,33 @@ async function serveReactionClip(request) {
     }
   });
 }
+
+self.addEventListener('notificationclick', event => {
+  event.notification?.close();
+  const target = event.notification?.data?.url || '/';
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const win of windows) {
+      if (win.url.startsWith(self.location.origin) && 'focus' in win) {
+        await win.focus();
+        return;
+      }
+    }
+    if (self.clients.openWindow) await self.clients.openWindow(target);
+  })());
+});
+
+self.addEventListener('push', event => {
+  let payload = {};
+  try { payload = event.data?.json() || {}; } catch {}
+  const title = payload.title || 'X DOMINO';
+  const body = payload.body || 'دورك دلوقتي أو وصلك دعوة جديدة!';
+  const url = typeof payload.url === 'string' && payload.url.startsWith('/') ? payload.url : '/';
+  event.waitUntil(self.registration.showNotification(title, {
+    body,
+    tag: payload.tag || 'x-domino-push',
+    renotify: true,
+    vibrate: [120, 60, 120],
+    data: { url }
+  }));
+});

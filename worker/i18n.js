@@ -212,6 +212,7 @@
         tableColorLegend: { ar: 'لون الطاولة', en: 'Table Felt' },
         tileColorLegend: { ar: 'لون الكروت', en: 'Tile Finish' },
         funnyClipsToggle: { ar: 'المقاطع الفكاهية', en: 'Funny Video Clips' },
+        notifyToggle: { ar: 'تنبيهات الدور والدعوات', en: 'Turn & Invite Alerts' },
         roomSettingsSummary: { ar: 'إعدادات الغرفة الأونلاين', en: 'Online Room Settings' },
         admissionLegend: { ar: 'دخول اللاعبين', en: 'Player Admission' },
         admissionOpen: { ar: 'بالرابط أو الكود', en: 'Via Link or Code' },

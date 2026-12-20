@@ -384,8 +384,16 @@
         try {
           const data = await friendsRequest(null, null, countOnly);
           if (requestId !== friendBadgeRequest || account?.username !== username) return;
-          if (countOnly) renderFriendBadge(data.count, data.onlineCount);
-          else if (dialog.open && view === friendsView) renderFriends(data);
+          if (countOnly) {
+            renderFriendBadge(data.count, data.onlineCount);
+            if (data.count > 0 && typeof CafeNotify !== 'undefined') CafeNotify.invite('count:' + data.count);
+          } else if (dialog.open && view === friendsView) {
+            renderFriends(data);
+            const firstInvite = data.invites?.[0];
+            if (firstInvite && typeof CafeNotify !== 'undefined') {
+              CafeNotify.invite(firstInvite.roomCode + ':' + (firstInvite.nickname || ''), firstInvite.nickname, firstInvite.roomCode);
+            }
+          }
         } catch {
           // The friends panel reports errors on a manual open or action.
         }

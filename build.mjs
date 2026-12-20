@@ -125,6 +125,8 @@ if (!native) {
     if (err?.code !== 'ENOENT') throw err;
   }
 }
+const xDominoEngine = await readWorkerText('x-domino-engine.js');
+const notifications = await readWorkerText('notifications.js');
 const variants = await readWorkerText('standard-domino.js');
 const chessLibrary = await readWorkerText('vendor/chess.cjs');
 const boardRules = await readWorkerText('board-games.js');
@@ -140,11 +142,12 @@ const covers = hashedAsset('games.jpg','image/jpeg',await readFile(new URL('./wo
 const hallStyles = (await readWorkerText('game-hall.css')).replace('games.jpg',covers);
 const minifiedInstall = await minifyJs(install, 'iife');
 const assembled = template
+  .replace('    // X_DOMINO_ENGINE', () => xDominoEngine)
   .replace('// BOARD_GAMES', () => boardBundle)
   .replace('// GAME_HALL', () => hall)
   .replace('    // STANDARD_DOMINO', () => variants)
   .replace('<!-- ANDROID_PACKAGE_LINK -->', androidLink)
-  .replace('// CAFE_AUDIO', () => audio)
+  .replace('// CAFE_AUDIO', () => audio + '\n' + notifications)
   .replace('    // SITE_I18N', () => siteI18n)
   .replace('// CAFE_VIEW', () => cafeCatalog + '\nconst cafeArt = ' + JSON.stringify(cafeArt) + ';\n' + cafeView)
   .replace('    // CLUB_UI', () => client)
@@ -155,7 +158,7 @@ const assembled = template
   .replace('<!-- PWA_INSTALL_SCRIPT -->', () => `<script>${minifiedInstall}</script>`);
 const moduleScript = /<script type="module">([\s\S]+)<\/script>/;
 const code = assembled.match(moduleScript)[1];
-const rules = code.slice(code.indexOf('    class XDominoEngine'), code.indexOf('    const XDominoTestSuite'));
+const rules = xDominoEngine + '\n' + variants;
 if (!rules.includes('const XDominoAI')) throw new Error('Missing domino rules');
 new vm.Script(code);
 new vm.Script(minifiedInstall);

@@ -688,7 +688,7 @@ test('performance budget: cached tile SVG rendering, bot AI, throttled turn cloc
   const tileMs = performance.now() - t0;
   assert.ok(tileMs < 16.67, `100 tile renders took ${tileMs.toFixed(2)}ms (budget < 16.67ms)`);
 
-  const rules = html.slice(html.indexOf('    class XDominoEngine'), html.indexOf('    // STANDARD_DOMINO'));
+  const rules = source('x-domino-engine.js');
   const aiCtx = vm.createContext({});
   const { XDominoEngine, XDominoAI } = vm.runInContext(rules + '\n({ XDominoEngine, XDominoAI })', aiCtx);
   const eng = new XDominoEngine({ numPlayers: 4 });
