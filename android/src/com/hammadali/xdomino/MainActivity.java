@@ -33,9 +33,14 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.security.KeyPairGenerator;
 import java.security.KeyStore;
 import java.security.cert.X509Certificate;
@@ -63,10 +68,12 @@ public final class MainActivity extends Activity {
     private BrowserLan browserLan;
     private String mode = "";
     private long navigation;
+    private boolean updateCheckStarted;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         showGames();
+        checkForAppUpdate();
     }
 
     @Override public void onBackPressed() {
@@ -526,4 +533,64 @@ public final class MainActivity extends Activity {
 
     private void message(String text) { Toast.makeText(this, text, Toast.LENGTH_LONG).show(); }
     private int dp(int pixels) { return Math.round(pixels * getResources().getDisplayMetrics().density); }
+
+    private void checkForAppUpdate() {
+        if (updateCheckStarted || tasks.isShutdown()) return;
+        updateCheckStarted = true;
+        tasks.execute(() -> {
+            HttpURLConnection connection = null;
+            try {
+                long currentCode = getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode();
+                SharedPreferences prefs = getSharedPreferences("app-updates", MODE_PRIVATE);
+                long dismissedCode = prefs.getLong("dismissedCode", 0);
+                connection = (HttpURLConnection) new URL(ONLINE + "api/version").openConnection();
+                connection.setRequestMethod("GET");
+                connection.setConnectTimeout(4000);
+                connection.setReadTimeout(4000);
+                connection.setUseCaches(false);
+                connection.setInstanceFollowRedirects(false);
+                if (connection.getResponseCode() != 200) return;
+                ByteArrayOutputStream output = new ByteArrayOutputStream();
+                try (InputStream input = connection.getInputStream()) {
+                    byte[] buffer = new byte[1024];
+                    int total = 0;
+                    for (int count; (count = input.read(buffer)) != -1; ) {
+                        total += count;
+                        if (total > 4096) return;
+                        output.write(buffer, 0, count);
+                    }
+                }
+                JSONObject info = new JSONObject(new String(output.toByteArray(), StandardCharsets.UTF_8));
+                JSONObject androidInfo = info.optJSONObject("android");
+                if (androidInfo == null) return;
+                long remoteCode = androidInfo.optLong("versionCode", 0);
+                if (remoteCode <= currentCode || remoteCode <= dismissedCode) return;
+                String remoteName = androidInfo.optString("versionName", String.valueOf(remoteCode));
+                String rawUrl = androidInfo.optString("url", "");
+                String downloadUrl = rawUrl.matches("^/assets/X-Domino-[\\w.-]+\\.apk$")
+                    ? ONLINE.substring(0, ONLINE.length() - 1) + rawUrl
+                    : ONLINE;
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (!"hall".equals(mode) && !mode.endsWith("-menu")) return;
+                    new AlertDialog.Builder(this)
+                        .setTitle("تحديث جديد متاح (" + remoteName + ")")
+                        .setMessage("فيه نسخة أحدث من إكس دومينو متاحة للتحميل على الموقع الرسمي.")
+                        .setNegativeButton("لاحقاً", (dialog, which) -> prefs.edit().putLong("dismissedCode", remoteCode).apply())
+                        .setPositiveButton("تحميل التحديث", (dialog, which) -> {
+                            try {
+                                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(downloadUrl)));
+                            } catch (RuntimeException noBrowser) {
+                                message("تعذّر فتح رابط التحميل.");
+                            }
+                        })
+                        .show();
+                });
+            } catch (Exception offlineOrUnavailable) {
+                // Keep launch silent when offline or when version info is unreachable.
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        });
+    }
 }

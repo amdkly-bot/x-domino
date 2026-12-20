@@ -1142,6 +1142,13 @@ export default {
       });
     }
 
+    if (pathname === '/api/version' && ['GET', 'HEAD'].includes(request.method)) {
+      const data = { build: buildVersion, android: releaseInfo?.android ?? null };
+      if (request.method === 'HEAD') {
+        return new Response(null, { status: 200, headers: { 'Cache-Control': 'no-cache', 'X-Domino-Build': buildVersion } });
+      }
+      return json(data, 200, { 'Cache-Control': 'no-cache', 'X-Domino-Build': buildVersion });
+    }
     const route = pathname.match(/^\/api\/rooms(?:\/([A-HJ-NP-Z2-9]{8}))?$/);
     try {
       const boardRoute = pathname.match(/^\/api\/boards(?:\/([A-HJ-NP-Z2-9]{8}))?$/);

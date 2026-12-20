@@ -37,6 +37,8 @@ test('the Android games entrance runs locally and routes only online boards or d
   const main = await readFile(new URL('../src/com/hammadali/xdomino/MainActivity.java', import.meta.url),'utf8');
   assert.match(main,/onCreate\(Bundle state\)[^}]+showGames\(\)/);
   assert.match(main,/GameAssets\.ORIGIN \+ "\/\?mode=hall"/);
+  assert.match(main,/checkForAppUpdate\(\)/);
+  assert.match(main,/ONLINE \+ "api\/version"/);
 });
 
 test('Android host processes a two-player room through the bundled engine and SQL bridge', async t => {

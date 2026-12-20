@@ -1,0 +1,16 @@
+{
+  "name": "x-domino",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "build:native": "node build.mjs --native",
+    "dev": "node build.mjs && node preview.mjs",
+    "test": "node build.mjs && node --test test/*.test.mjs",
+    "test:android": "node android/prepare-assets.mjs . && node --test android/test/android-bridge.test.mjs",
+    "deploy": "npx wrangler deploy"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

@@ -96,3 +96,23 @@ test('the update prompt waits for home and never reloads without a click', async
   handlers.later();
   assert.equal(notice.hidden, true);
 });
+
+test('/api/version reports the active build token and latest Android APK release', async () => {
+  const manifest = read('android/AndroidManifest.xml');
+  const expectedCode = Number(manifest.match(/android:versionCode="(\d+)"/)[1]);
+  const expectedName = manifest.match(/android:versionName="([^"]+)"/)[1];
+  const res = await worker.fetch(new Request('https://play.x-domino.com/api/version'));
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('Cache-Control'), 'no-cache');
+  const buildHeader = res.headers.get('X-Domino-Build');
+  assert.match(buildHeader, /^[a-f0-9]{12}$/);
+  const data = await res.json();
+  assert.equal(data.build, buildHeader);
+  assert.equal(data.android?.versionCode, expectedCode);
+  assert.equal(data.android?.versionName, expectedName);
+  assert.match(data.android?.url, new RegExp(`^/assets/X-Domino-${expectedName.replaceAll('.', '\\.')}\\.[a-f0-9]{20}\\.apk$`));
+  const head = await worker.fetch(new Request('https://play.x-domino.com/api/version', { method: 'HEAD' }));
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get('X-Domino-Build'), buildHeader);
+  assert.equal(await head.text(), '');
+});

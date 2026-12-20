@@ -3,8 +3,38 @@ import { createHash } from 'node:crypto';
 import vm from 'node:vm';
 import { roomReactions } from './worker/reactions.mjs';
 const pwaAssets = {};
-const native = new URL(import.meta.url).searchParams.has('native');
+const native = new URL(import.meta.url).searchParams.has('native') || process.argv.includes('--native');
 const hash = bytes => createHash('sha256').update(bytes).digest('hex').slice(0, 20);
+let esbuild = null;
+try {
+  esbuild = await import('esbuild');
+} catch {
+  // Keep builds working without devDependencies installed.
+}
+
+async function minifyJs(source, format = 'esm') {
+  if (!esbuild) return source;
+  const result = await esbuild.transform(source, {
+    loader: 'js',
+    format,
+    target: 'es2022',
+    charset: 'utf8',
+    minifyWhitespace: true,
+    minifySyntax: true,
+    minifyIdentifiers: false
+  });
+  return result.code;
+}
+
+async function minifyCss(source) {
+  if (!esbuild) return source;
+  const result = await esbuild.transform(source, {
+    loader: 'css',
+    charset: 'utf8',
+    minify: true
+  });
+  return result.code.replace(/url\((\/assets\/[^)"'\s]+)\)/g, 'url("$1")');
+}
 
 function hashedAsset(name, type, source) {
   const bytes = Buffer.from(source);
@@ -46,6 +76,7 @@ const economy = await readWorkerText('economy.mjs');
 const tableStyles = await readWorkerText('table-view.css');
 // The native build omits the installer so the APK never contains a copy of itself.
 let androidLink = '';
+let androidRelease = null;
 function parseApkVersion(name) {
   const match = name.match(/(\d+(?:\.\d+)*)/);
   return match ? match[1].split('.').map(Number) : [0];
@@ -80,6 +111,14 @@ if (!native) {
       }
       const versionMatch = latest.name.match(/(\d+(?:\.\d+)*)/);
       const versionLabel = versionMatch ? versionMatch[1] : '';
+      let versionCode = null;
+      try {
+        const manifestXml = await readFile(new URL('./android/AndroidManifest.xml', import.meta.url), 'utf8');
+        const codeMatch = manifestXml.match(/android:versionCode="(\d+)"/);
+        const nameMatch = manifestXml.match(/android:versionName="([^"]+)"/);
+        if (codeMatch && (!nameMatch || nameMatch[1] === versionLabel)) versionCode = Number(codeMatch[1]);
+      } catch {}
+      androidRelease = { versionCode, versionName: versionLabel, fileName: latest.name, url: path };
       androidLink = `<a id="install-apk-link" class="install-apk-btn" data-apk-version="${versionLabel}" href="${path}" download="${latest.name}">تحميل تطبيق أندرويد ${versionLabel} (APK)</a>`;
     }
   } catch (err) {
@@ -99,6 +138,7 @@ const boardRooms = await readWorkerText('board-rooms.mjs');
 const hall = await readWorkerText('board-view.js') + '\n' + await readWorkerText('game-hall.js');
 const covers = hashedAsset('games.jpg','image/jpeg',await readFile(new URL('./worker/media/games.jpg',import.meta.url)));
 const hallStyles = (await readWorkerText('game-hall.css')).replace('games.jpg',covers);
+const minifiedInstall = await minifyJs(install, 'iife');
 const assembled = template
   .replace('// BOARD_GAMES', () => boardBundle)
   .replace('// GAME_HALL', () => hall)
@@ -112,13 +152,13 @@ const assembled = template
   .replace('/* GAME_MOMENT_CLIPS */ {}', () => JSON.stringify(momentClips))
   .replace('/* GAME_REACTIONS */ {}', () => JSON.stringify(roomReactions))
   .replace('/* GAME_MEME_ARTWORK */ {}', () => JSON.stringify(memeArtwork))
-  .replace('<!-- PWA_INSTALL_SCRIPT -->', () => `<script>${install}</script>`);
+  .replace('<!-- PWA_INSTALL_SCRIPT -->', () => `<script>${minifiedInstall}</script>`);
 const moduleScript = /<script type="module">([\s\S]+)<\/script>/;
 const code = assembled.match(moduleScript)[1];
 const rules = code.slice(code.indexOf('    class XDominoEngine'), code.indexOf('    const XDominoTestSuite'));
 if (!rules.includes('const XDominoAI')) throw new Error('Missing domino rules');
 new vm.Script(code);
-new vm.Script(install);
+new vm.Script(minifiedInstall);
 
 const accounts = await readWorkerText('accounts.mjs');
 const social = await readWorkerText('social.mjs');
@@ -146,8 +186,10 @@ const manifest = JSON.parse(pwaAssets['/app.webmanifest'].bytes);
 for (const icon of manifest.icons) icon.src = icons[icon.src] ?? icon.src;
 pwaAssets['/app.webmanifest'].bytes = Buffer.from(JSON.stringify(manifest));
 
-const script = hashedAsset('game.js', 'text/javascript; charset=utf-8', code);
-const styles = hashedAsset('game.css', 'text/css; charset=utf-8', [utilities,clubStyles,tableStyles,hallStyles].join('\n'));
+const minifiedCode = await minifyJs(code, 'esm');
+const minifiedStyles = await minifyCss([utilities, clubStyles, tableStyles, hallStyles].join('\n'));
+const script = hashedAsset('game.js', 'text/javascript; charset=utf-8', minifiedCode);
+const styles = hashedAsset('game.css', 'text/css; charset=utf-8', minifiedStyles);
 let html = assembled.replace(moduleScript, `<script type="module" src="${script}"></script>`)
   .replace('<!-- GAME_UTILITIES -->', `<link rel="stylesheet" href="${styles}">`)
   .replace('<!-- CLUB_STYLES -->', '');
@@ -178,4 +220,7 @@ if (native) {
   await writeFile(new URL('game.html', output), html);
 }
 await mkdir(new URL('server/', output), { recursive: true });
-await writeFile(new URL('server/index.js', output), `const gameHTML = ${JSON.stringify(native ? '' : html)};\nconst buildVersion = ${JSON.stringify(buildVersion)};\nconst gameEtag = ${JSON.stringify('"' + hash(html) + '"')};\nconst pwaAssets = ${JSON.stringify(assetMetadata)};\nconst roomReactions = ${JSON.stringify(roomReactions)};\n${rules}\n${accounts}\n${social}\n${lobby}\n${roomSync}\n${cafeCatalog}\n${economy}\n${boardBundle}\n${boardRooms}\n${server}`);
+const releaseInfo = { android: androidRelease };
+const serverSource = `const gameHTML = ${JSON.stringify(native ? '' : html)};\nconst buildVersion = ${JSON.stringify(buildVersion)};\nconst gameEtag = ${JSON.stringify('"' + hash(html) + '"')};\nconst pwaAssets = ${JSON.stringify(assetMetadata)};\nconst releaseInfo = ${JSON.stringify(releaseInfo)};\nconst roomReactions = ${JSON.stringify(roomReactions)};\n${rules}\n${accounts}\n${social}\n${lobby}\n${roomSync}\n${cafeCatalog}\n${economy}\n${boardBundle}\n${boardRooms}\n${server}`;
+const minifiedServer = await minifyJs(serverSource, 'esm');
+await writeFile(new URL('server/index.js', output), minifiedServer);
