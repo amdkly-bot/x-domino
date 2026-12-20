@@ -862,6 +862,46 @@ async function commitRoom(db, room, row, now, { moveId, departingAccount, charge
     room.seats.forEach((seat, index) => {
       if (seat.accountId) results.push({accountId: seat.accountId, index, ...ranks[index]});
     });
+    const rankedParticipants = results.filter(entry => room.rankedAccountIds?.includes(entry.accountId));
+    if (rankedParticipants.length >= 2) {
+      const variant = dominoVariant(room.variant);
+      const ids = rankedParticipants.map(entry => entry.accountId);
+      const placeholders = ids.map(() => '?').join(',');
+      const ratingRows = await db.prepare(
+        `SELECT account_id AS accountId, rating, peak_rating AS peakRating, ranked_games AS rankedGames FROM player_ratings WHERE variant = ? AND account_id IN (${placeholders})`
+      ).bind(variant, ...ids).all();
+      const byId = new Map(ratingRows.results.map(r => [r.accountId, r]));
+      const deltas = new Map(ids.map(id => [id, 0]));
+      for (let i = 0; i < rankedParticipants.length; i++) {
+        for (let j = i + 1; j < rankedParticipants.length; j++) {
+          const a = rankedParticipants[i];
+          const b = rankedParticipants[j];
+          const ra = byId.get(a.accountId)?.rating ?? 1000;
+          const rb = byId.get(b.accountId)?.rating ?? 1000;
+          const expectedA = 1 / (1 + 10 ** ((rb - ra) / 400));
+          const actualA = a.place < b.place ? 1 : a.place > b.place ? 0 : 0.5;
+          const kA = (byId.get(a.accountId)?.rankedGames ?? 0) < 10 ? 32 : 24;
+          const kB = (byId.get(b.accountId)?.rankedGames ?? 0) < 10 ? 32 : 24;
+          const scale = rankedParticipants.length - 1;
+          deltas.set(a.accountId, deltas.get(a.accountId) + ((kA / scale) * (actualA - expectedA)));
+          deltas.set(b.accountId, deltas.get(b.accountId) + ((kB / scale) * ((1 - actualA) - (1 - expectedA))));
+        }
+      }
+      for (const participant of rankedParticipants) {
+        const prev = byId.get(participant.accountId);
+        const oldRating = prev?.rating ?? 1000;
+        const nextRating = Math.max(100, Math.round(oldRating + (deltas.get(participant.accountId) || 0)));
+        const peak = Math.max(prev?.peakRating ?? 1000, nextRating);
+        const games = (prev?.rankedGames ?? 0) + 1;
+        statements.push(db.prepare(`
+          INSERT INTO player_ratings(account_id, variant, rating, peak_rating, ranked_games, updated_at)
+          SELECT ?, ?, ?, ?, ?, ? FROM rooms WHERE code = ? AND revision = ? AND payload = ?
+          ON CONFLICT(account_id, variant) DO UPDATE SET
+            rating = excluded.rating, peak_rating = MAX(player_ratings.peak_rating, excluded.peak_rating),
+            ranked_games = excluded.ranked_games, updated_at = excluded.updated_at
+        `).bind(participant.accountId, variant, nextRating, peak, games, now, room.roomCode, revision, payload));
+      }
+    }
   }
   for (const { accountId, index, place, points } of results) {
     statements.push(db.prepare(`

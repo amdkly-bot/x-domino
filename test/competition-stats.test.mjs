@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
-import {createHash, randomBytes} from 'node:crypto';
+import {createHash, randomBytes, randomUUID} from 'node:crypto';
 import test from 'node:test';
 import worker from '../dist/server/index.js';
 import {localDatabase} from '../scripts/local-database.mjs';
@@ -137,4 +137,129 @@ test('the additional D1 indexes can be applied twice and cover the new lookup pa
   }
   const migration = readFileSync(new URL('../drizzle/0014_competition_indexes.sql',import.meta.url),'utf8');
   sqlite.exec(migration);
+});
+
+test('daily login streak escalates across days, prevents duplicate claims, and resets after a missed day', async t => {
+  const { env, sqlite } = localDatabase();
+  t.after(() => sqlite.close());
+  const id = randomUUID();
+  const token = 'd'.repeat(64);
+  sqlite.prepare('INSERT INTO accounts(id,username,nickname,avatar,password_hash,password_salt) VALUES (?,?,?,?,?,?)')
+    .run(id, 'streaker', 'Streaker', 'moallem', '', '');
+  sqlite.prepare('INSERT INTO account_sessions VALUES (?,?,?)')
+    .run(createHash('sha256').update(token).digest('hex'), id, Date.now() + 60000);
+
+  const req = (method, body, auth = true) => worker.fetch(new Request('https://play.x-domino.com/api/lobby', {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(auth ? { Cookie: '__Host-domino_session=' + token } : {})
+    },
+    body: body ? JSON.stringify(body) : undefined
+  }), env);
+
+  assert.equal((await req('POST', { action: 'claimStreak' }, false)).status, 401);
+
+  const day1 = await (await req('POST', { action: 'claimStreak' })).json();
+  assert.equal(day1.claimedCoins, 5);
+  assert.equal(day1.dailyStreak.streakDay, 1);
+  assert.equal(day1.dailyStreak.claimedToday, true);
+  assert.equal(day1.wallet.coins, 5);
+
+  // Duplicate claim on the same day is rejected.
+  assert.equal((await req('POST', { action: 'claimStreak' })).status, 409);
+
+  // Simulate yesterday claim -> Day 2 gives +10 coins.
+  const todayStart = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate());
+  const yesterdayKey = new Date(todayStart - 86400000).toISOString().slice(0, 10);
+  const twoDaysAgoKey = new Date(todayStart - 2 * 86400000).toISOString().slice(0, 10);
+  const todayKey = new Date(todayStart).toISOString().slice(0, 10);
+  sqlite.prepare('DELETE FROM cafe_ledger WHERE owner = ? AND receipt = ?').run('u_' + id, 'streak:' + todayKey);
+  sqlite.prepare('UPDATE login_streaks SET current_day = 1, last_day_key = ? WHERE account_id = ?').run(yesterdayKey, id);
+  const day2 = await (await req('POST', { action: 'claimStreak' })).json();
+  assert.equal(day2.claimedCoins, 10);
+  assert.equal(day2.dailyStreak.streakDay, 2);
+
+  // Simulate missed day -> resets to Day 1 (+5 coins).
+  sqlite.prepare('DELETE FROM cafe_ledger WHERE owner = ? AND receipt = ?').run('u_' + id, 'streak:' + todayKey);
+  sqlite.prepare('UPDATE login_streaks SET current_day = 4, last_day_key = ? WHERE account_id = ?').run(twoDaysAgoKey, id);
+  const reset = await (await req('POST', { action: 'claimStreak' })).json();
+  assert.equal(reset.claimedCoins, 5);
+  assert.equal(reset.dailyStreak.streakDay, 1);
+});
+
+test('ranked match completion updates Elo ratings and exposes tier badges in leaderboard and profile', async t => {
+  const { env, sqlite } = localDatabase();
+  t.after(() => sqlite.close());
+  const makePlayer = (username, nickname, fill) => {
+    const id = randomUUID();
+    const token = fill.repeat(64);
+    sqlite.prepare('INSERT INTO accounts(id,username,nickname,avatar,password_hash,password_salt) VALUES (?,?,?,?,?,?)')
+      .run(id, username, nickname, 'moallem', '', '');
+    sqlite.prepare('INSERT INTO account_sessions VALUES (?,?,?)')
+      .run(createHash('sha256').update(token).digest('hex'), id, Date.now() + 60000);
+    return { id, token };
+  };
+  const winner = makePlayer('elo_win', 'WinMaster', 'e');
+  const loser = makePlayer('elo_lose', 'LoseChallenger', 'f');
+
+  const api = (token, path, body) => worker.fetch(new Request('https://play.x-domino.com' + path, {
+    method: body ? 'POST' : 'GET',
+    headers: { 'Content-Type': 'application/json', Cookie: '__Host-domino_session=' + token },
+    body: body ? JSON.stringify(body) : undefined
+  }), env).then(res => res.json());
+
+  const created = await api(winner.token, '/api/rooms', { action: 'create', variant: 'classic', classicScoring: 'individual', targetLimit: 101 });
+  const joined = await api(loser.token, '/api/rooms/' + created.roomCode, { action: 'join' });
+  await api(winner.token, '/api/rooms/' + created.roomCode, { action: 'lobbyReady', ready: true });
+  await api(loser.token, '/api/rooms/' + created.roomCode, { action: 'lobbyReady', ready: true });
+  await api(winner.token, '/api/rooms/' + created.roomCode, { action: 'start', gameRevision: 0 });
+
+  // Finish the match quickly by giving seat 0 a 1-tile winning play.
+  const stored = JSON.parse(sqlite.prepare('SELECT payload FROM rooms WHERE code = ?').get(created.roomCode).payload);
+  stored.engine.board.center = { tile: { id: 'c', a: 6, b: 6 }, player: 0 };
+  stored.engine.board.arms.left = { openValue: 6, tiles: [], sealed: true };
+  stored.engine.board.arms.right = { openValue: 6, tiles: [], sealed: true };
+  stored.engine.board.arms.top = { openValue: 6, tiles: [], sealed: true };
+  stored.engine.board.arms.bottom = { openValue: 6, tiles: [], sealed: true };
+  stored.engine.hands = [[{ id: 'win_tile', a: 6, b: 5 }], [{ id: 'opp_tile', a: 4, b: 3 }]];
+  stored.engine.scores = [100, 10];
+  stored.engine.currentTurn = 0;
+  stored.engine.turnState = 'NORMAL';
+  sqlite.prepare('UPDATE rooms SET payload = ? WHERE code = ?').run(JSON.stringify(stored), created.roomCode);
+
+  const finished = await api(winner.token, '/api/rooms/' + created.roomCode, {
+    action: 'play',
+    roomId: created.roomCode,
+    roundNumber: stored.engine.roundNumber,
+    turnVersion: stored.gameRevision,
+    moveId: randomUUID(),
+    tileId: 'win_tile',
+    arm: 'right'
+  });
+  assert.equal(finished.engineState.matchOver, true);
+
+  const wRating = sqlite.prepare('SELECT rating, peak_rating, ranked_games FROM player_ratings WHERE account_id = ? AND variant = ?').get(winner.id, 'classic');
+  const lRating = sqlite.prepare('SELECT rating, ranked_games FROM player_ratings WHERE account_id = ? AND variant = ?').get(loser.id, 'classic');
+  assert.ok(wRating.rating > 1000, `expected winner rating > 1000, got ${wRating.rating}`);
+  assert.equal(wRating.peak_rating, wRating.rating);
+  assert.equal(wRating.ranked_games, 1);
+  assert.ok(lRating.rating < 1000, `expected loser rating < 1000, got ${lRating.rating}`);
+  assert.equal(lRating.ranked_games, 1);
+
+  const lobby = await api(winner.token, '/api/lobby?variant=classic&season=all');
+  const winEntry = lobby.leaderboard.find(row => row.mine);
+  assert.equal(winEntry.rating, wRating.rating);
+  assert.ok(winEntry.tier?.ar && winEntry.tier?.en);
+
+  const prof = await api(winner.token, '/api/lobby?variant=classic&profile=u_' + winner.id);
+  assert.equal(prof.player.rating, wRating.rating);
+  assert.equal(prof.player.peakRating, wRating.rating);
+  assert.ok(prof.player.tier?.icon);
+
+  // Verify Phase 4 UI anchors are shipped in the built HTML/JS.
+  const html = await (await worker.fetch(new Request('https://play.x-domino.com/'))).text();
+  for (const id of ['club-challenges-streak', 'match-summary-bar', 'x-quick-tutorial']) {
+    assert.ok(html.includes(id), `missing UI element ${id}`);
+  }
 });

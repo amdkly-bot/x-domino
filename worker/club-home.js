@@ -97,7 +97,7 @@
       let clubHistoryUser = null;
       let activeClubSection = 'home';
       let leaderboardSeason = 'all';
-      let clubLobbyState = { leaderboard: [], rooms: [], challenges: [], dailyChest: null, dayKey: '', resetsAt: 0 };
+      let clubLobbyState = { leaderboard: [], rooms: [], challenges: [], dailyChest: null, dailyStreak: null, dayKey: '', resetsAt: 0 };
       let clubLobbyBusy = false;
       let clubLobbyPollTimer = null;
       let clubCountdownTimer = null;
@@ -297,6 +297,7 @@
               rooms: Array.isArray(data.rooms) ? data.rooms : [],
               challenges: Array.isArray(data.challenges) ? data.challenges : [],
               dailyChest: data.dailyChest || null,
+              dailyStreak: data.dailyStreak || null,
               dayKey: data.dayKey || '',
               resetsAt: Number(data.resetsAt) || 0
             };
@@ -318,7 +319,8 @@
         renderPresenceControls();
         const roomsCount = clubLobbyState.rooms.length;
         const claimableCount = clubLobbyState.challenges.filter(c => c.completed && !c.claimed).length
-          + (clubLobbyState.dailyChest?.completed && !clubLobbyState.dailyChest?.claimed ? 1 : 0);
+          + (clubLobbyState.dailyChest?.completed && !clubLobbyState.dailyChest?.claimed ? 1 : 0)
+          + (account && clubLobbyState.dailyStreak && !clubLobbyState.dailyStreak.claimedToday ? 1 : 0);
 
         const topRooms = document.getElementById('club-top-rooms-count');
         if (topRooms) topRooms.textContent = String(roomsCount);
@@ -339,6 +341,7 @@
         renderGlobalLeaderboard();
         renderDailyChallengesList();
         renderProfileHubPanel();
+        renderXTutorial();
       }
 
       function renderDailyMiniPreview() {
@@ -444,12 +447,13 @@
                   <strong class="truncate">${escapeHTML(entry.nickname)}</strong>
                   ${entry.mine ? `<span class="club-you-pill">${tr('أنت', 'You')}</span>` : ''}
                 </span>
-                <small>${leaderboardSeason === 'all' ? `<bdi dir="ltr">lvl ${entry.level}</bdi> · ` : ''}${entry.wins} ${tr('فوز', 'wins')}</small>
+                <small>${leaderboardSeason === 'all' ? `<bdi dir="ltr">lvl ${entry.level}</bdi> · ` : ''}${entry.wins} ${tr('فوز', 'wins')}${entry.tier ? ` · <span class="club-tier-badge">${entry.tier.icon} ${escapeHTML(isEn() ? entry.tier.en : entry.tier.ar)}</span>` : ''}</small>
               </span>
             </span>
             <span class="club-leader-score">
               <span class="club-friend-status" data-presence="${entry.presence}"><span class="club-status-dot" aria-hidden="true"></span>${statusLabels[entry.presence] || statusLabels.offline}</span>
               <strong class="club-points-pill">${entry.levelPoints} ${tr('نقطة', 'pts')}</strong>
+              ${Number.isFinite(entry.rating) ? `<small class="club-elo-pill" dir="ltr">${entry.rating} Elo</small>` : ''}
             </span>
           </button>`;
         }).join('');
@@ -477,7 +481,136 @@
         }
       }
 
+      function renderDailyStreakCard() {
+        const box = document.getElementById('club-challenges-streak');
+        if (!box) return;
+        const streak = clubLobbyState.dailyStreak || {
+          streakDay: 0, nextDay: 1, nextReward: 5, claimedToday: false, rewards: [5, 10, 15, 20, 25, 35, 50]
+        };
+        const rewards = Array.isArray(streak.rewards) ? streak.rewards : [5, 10, 15, 20, 25, 35, 50];
+        const daysHTML = rewards.map((amt, idx) => {
+          const day = idx + 1;
+          const done = streak.claimedToday ? day <= streak.streakDay : day < streak.nextDay;
+          const current = !streak.claimedToday && day === streak.nextDay;
+          return `<div class="club-streak-day ${done ? 'is-done' : ''} ${current ? 'is-next' : ''}">
+            <small>${tr('يوم', 'D')}${day}</small>
+            <strong>${done ? '✓' : '+' + amt}</strong>
+          </div>`;
+        }).join('');
+        let actionHTML = '';
+        if (!account) {
+          actionHTML = `<button type="button" class="secondary-action" onclick="UI.closeClubDialog('club-hub-dialog'); UI.openClubAccount()">${tr('سجّل الدخول', 'Sign in')}</button>`;
+        } else if (streak.claimedToday) {
+          actionHTML = `<span class="club-claimed-pill">✓ ${tr(`يوم ${streak.streakDay}`, `Day ${streak.streakDay}`)}</span>`;
+        } else {
+          actionHTML = `<button type="button" class="primary-action" onclick="UI.claimDailyStreak(this)">${tr(`استلم يوم ${streak.nextDay}`, `Claim Day ${streak.nextDay}`)} (+${streak.nextReward} 🪙)</button>`;
+        }
+        box.innerHTML = `<article class="club-streak-card ${!streak.claimedToday && account ? 'is-ready' : ''}">
+          <div class="club-challenge-head">
+            <div class="club-challenge-title-wrap">
+              <span class="club-challenge-icon" aria-hidden="true">🔥</span>
+              <div>
+                <h3>${tr('مكافأة الدخول المتتالي (٧ أيام)', '7-Day Login Streak')}</h3>
+                <p>${tr('افتح اللعبة يومياً واجمع حتى ١٦٠ كوينز في الأسبوع.', 'Log in daily and collect up to 160 coins every week.')}</p>
+              </div>
+            </div>
+            ${actionHTML}
+          </div>
+          <div class="club-streak-days">${daysHTML}</div>
+        </article>`;
+      }
+
+      async function claimDailyStreak(button) {
+        if (!account) { openClubAccount(); return; }
+        const statusEl = document.getElementById('club-challenges-status');
+        if (button) button.disabled = true;
+        try {
+          const res = await fetch('/api/lobby', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'claimStreak' })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || tr('تعذّر استلام المكافأة.', 'Could not claim streak.'));
+          if (data.wallet) cafeApplyWallet(data.wallet);
+          if (data.dailyStreak) clubLobbyState.dailyStreak = data.dailyStreak;
+          renderClubLobbyHub();
+          if (typeof cafeCelebrateWin === 'function') cafeCelebrateWin('victory_coins');
+          if (statusEl) statusEl.textContent = tr(`تمت إضافة +${data.claimedCoins} كوينز مكافأة الدخول! 🔥`, `Added +${data.claimedCoins} daily streak coins! 🔥`);
+        } catch (error) {
+          if (statusEl) statusEl.textContent = error.message;
+          if (button) button.disabled = false;
+        }
+      }
+
+      let xTutorialIndex = 0;
+      const xTutorialSteps = [
+        {
+          tiles: ['0|0'],
+          ar: { title: '١. إكس (-٢٥ نقطة)', body: 'لو خلّصت كروتك أو سيبت البلاطة 0/0 لوحدها بعد نقلة سليمة، بتعمل «إكس» ويتخصم ٢٥ نقطة من رصيدك!' },
+          en: { title: '1. X Finish (-25 pts)', body: 'Empty your hand or leave only the 0/0 tile after a legal move to trigger X and deduct 25 points!' }
+        },
+        {
+          tiles: ['6|6', '6|3'],
+          ar: { title: '٢. الإعطاء والبديل', body: 'بعد قفل أذرع الدش الـ ٤، لو اللاعب اللي بعدك اتعطّل لازم تدّيله كارت أو تلعب مكانه بديل.' },
+          en: { title: '2. Give or Substitute', body: 'After the 4 arms are sealed, if the next player is blocked, you must Give a tile or play a Substitute.' }
+        },
+        {
+          tiles: ['0|2', '0|3'],
+          ar: { title: '٣. طير والبلاعة والملك', body: 'لو إيدك ٥ بونط أو أقل بعد نقلة عادية تقدر تقول «طير». وأعلى لاعب منفرد فوق الحد هو «البلاعة»، واللي على شماله «ملك العشرة»!' },
+          en: { title: '3. Tayr, Balaa & King', body: 'With 5 pips or fewer remaining you can call Tayr. The sole highest player over the limit is the Balaa; the seat to their left is King!' }
+        }
+      ];
+
+      function renderXTutorial() {
+        const box = document.getElementById('x-quick-tutorial');
+        if (!box) return;
+        const step = xTutorialSteps[xTutorialIndex] || xTutorialSteps[0];
+        const copy = step[siteLang] || step.ar;
+        const tilesHTML = step.tiles.map(t => `<span class="x-tut-tile" dir="ltr">${t}</span>`).join('');
+        box.innerHTML = `<div class="x-tutorial-card">
+          <div class="x-tut-head">
+            <strong>${tr('شرح سريع لإكس دومينو', 'Quick X Domino Guide')}</strong>
+            <span dir="ltr">${xTutorialIndex + 1} / ${xTutorialSteps.length}</span>
+          </div>
+          <div class="x-tut-tiles">${tilesHTML}</div>
+          <h3>${escapeHTML(copy.title)}</h3>
+          <p>${escapeHTML(copy.body)}</p>
+          <div class="x-tut-actions">
+            <button type="button" class="secondary-action" onclick="UI.setTutorialStep(-1)" ${xTutorialIndex === 0 ? 'disabled' : ''}>${tr('السابق', 'Prev')}</button>
+            <button type="button" class="primary-action" onclick="UI.setTutorialStep(1)" ${xTutorialIndex === xTutorialSteps.length - 1 ? 'disabled' : ''}>${tr('التالي', 'Next')}</button>
+          </div>
+        </div>`;
+      }
+
+      function setTutorialStep(delta) {
+        xTutorialIndex = Math.max(0, Math.min(xTutorialSteps.length - 1, xTutorialIndex + delta));
+        renderXTutorial();
+      }
+
+      async function shareMatchSummary() {
+        if (!engine || !engine.roundSummary) return;
+        const modeLabel = dominoVariantName(dominoVariant(engine.variant), engine.classicScoring);
+        const rounds = engine.roundSummary.roundNumber || engine.roundNumber || 1;
+        const seat = typeof cafeIdentitySeat === 'function' ? cafeIdentitySeat() : 0;
+        const myScore = engine.scores?.[seat] ?? 0;
+        const board = engine.playerNames.map((n, i) => `${n}: ${engine.scores?.[i] ?? 0}`).join(' | ');
+        const text = isEn()
+          ? `X DOMINO · ${modeLabel} (${rounds} rounds)\nMy score: ${myScore}\n${board}\nPlay at https://play.x-domino.com/`
+          : `إكس دومينو · ${modeLabel} (${rounds} جولات)\nرصيدي: ${myScore}\n${board}\nالعب معايا: https://play.x-domino.com/`;
+        try {
+          if (navigator.share) {
+            await navigator.share({ title: 'X DOMINO', text });
+          } else {
+            await navigator.clipboard.writeText(text);
+          }
+          const note = document.getElementById('round-ready-status');
+          if (note) note.textContent = tr('تم نسخ ملخص العشرة للمشاركة! 📤', 'Match summary copied to share! 📤');
+        } catch {}
+      }
+
       function renderDailyChallengesList() {
+        renderDailyStreakCard();
         const list = document.getElementById('club-challenges-list');
         const chestBox = document.getElementById('club-challenges-chest');
         syncChallengesCountdown();

@@ -1,9 +1,11 @@
 import { createServer } from 'node:http';
 import { localDatabase } from './scripts/local-database.mjs';
+import { localAssets } from './scripts/local-assets.mjs';
 import './build.mjs';
 
 const { default: worker } = await import('./dist/server/index.js');
 const { env } = localDatabase();
+env.ASSETS = localAssets;
 const port = Number(process.argv[2]) || 8772;
 const origin = 'http://localhost:' + port;
 

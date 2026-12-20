@@ -622,3 +622,22 @@ dialog.club-friends-drawer[open] { animation: club-slide-in .22s cubic-bezier(.2
   .club-dock-chip { min-height: 31px; padding: 4px 10px; font-size: .76rem; }
   .club-scene { min-height: 130px; max-height: 48dvh; }
 }
+.club-tier-badge { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 999px; background: rgba(242,203,131,.16); border: 1px solid rgba(242,203,131,.42); color: #ffebc2; font-size: 11px; font-weight: 800; }
+.club-elo-pill { display: inline-block; margin-top: 2px; font-size: 11px; font-weight: 800; color: #b7e4d4; opacity: .9; }
+.club-streak-card { margin-bottom: 12px; padding: 14px; border-radius: 18px; border: 1px solid rgba(251,191,36,.35); background: linear-gradient(135deg, rgba(66,32,6,.82), rgba(24,20,17,.92)); }
+.club-streak-card.is-ready { border-color: rgba(251,191,36,.85); box-shadow: 0 0 22px rgba(245,158,11,.18); }
+.club-streak-days { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 6px; margin-top: 12px; }
+.club-streak-day { display: grid; place-items: center; gap: 2px; padding: 7px 2px; border-radius: 12px; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.1); color: #e7d7b8; font-size: 11px; }
+.club-streak-day strong { font-size: 13px; color: #fcd34d; }
+.club-streak-day.is-done { background: rgba(16,185,129,.22); border-color: rgba(52,211,153,.6); }
+.club-streak-day.is-done strong { color: #6ee7b7; }
+.club-streak-day.is-next { background: rgba(245,158,11,.25); border-color: #fbbf24; box-shadow: 0 0 0 1px rgba(251,191,36,.4); }
+.x-tutorial-card { margin-bottom: 14px; padding: 14px; border-radius: 16px; background: linear-gradient(145deg, rgba(16,52,44,.92), rgba(9,27,23,.95)); border: 1px solid rgba(242,203,131,.42); text-align: center; }
+.x-tut-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #fcd34d; margin-bottom: 10px; }
+.x-tut-tiles { display: flex; justify-content: center; gap: 8px; margin-bottom: 8px; }
+.x-tut-tile { display: inline-grid; place-items: center; min-width: 52px; padding: 8px 10px; border-radius: 10px; background: linear-gradient(#fff8e7,#e9d7b1); color: #1f140c; font: 900 18px/1 monospace; box-shadow: 0 3px 0 #8a6c3b; }
+.x-tutorial-card h3 { font-size: 15px; font-weight: 900; color: #ffebc5; margin-bottom: 4px; }
+.x-tutorial-card p { font-size: 13px; line-height: 1.55; color: #f3e4c7; margin-bottom: 10px; }
+.x-tut-actions { display: flex; justify-content: center; gap: 10px; }
+.match-summary-bar { margin: 8px 16px 0; padding: 10px 12px; border-radius: 14px; background: rgba(245,158,11,.12); border: 1px solid rgba(251,191,36,.35); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: #fde68a; }
+.match-summary-bar strong { color: #fff7ed; }

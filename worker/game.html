@@ -807,6 +807,7 @@
         <span id="club-challenges-day" class="club-day-pill" dir="ltr"></span>
       </div>
       <p id="club-challenges-status" class="text-sm text-sky-200 mb-2" role="status"></p>
+      <div id="club-challenges-streak"></div>
       <div id="club-challenges-chest"></div>
       <div id="club-challenges-list" class="club-challenges-grid"></div>
     </section>
@@ -1169,6 +1170,7 @@
       </section>
 
       <!-- Scrollable Players Reveal List -->
+      <div id="match-summary-bar" class="match-summary-bar" hidden></div>
       <div id="result-players-list" class="p-3 sm:p-4 overflow-y-auto space-y-2.5 flex-1">
       </div>
 
@@ -1271,6 +1273,7 @@
 
   <dialog id="rules-dialog" class="club-dialog" dir="rtl">
     <div class="dialog-top"><h2 data-i18n="rulesDialogTitle">قواعد إكس</h2><button type="button" class="secondary-action" onclick="UI.closeClubDialog('rules-dialog')" data-i18n="closeBtn">إغلاق</button></div>
+    <div id="x-quick-tutorial"></div>
     <ol class="rules-list">
       <li>كل مباراة جديدة فيها ٤ لاعبين، وكل لاعب يبدأ بـ٧ كروت.</li>
       <li>أول جولة يبدأ فيها صاحب الدش ٦/٦، واللعب يلف عكس عقارب الساعة. في مرحلة السد، بنقفل أذرع الدش بكارت مناسب قبل اللعب المفتوح.</li>
@@ -4917,11 +4920,22 @@
 
         if (sum.matchOver) {
           balaaBanner.classList.toggle('hidden', Boolean(engine.variant));
+          const summaryBar = document.getElementById('match-summary-bar');
+          if (summaryBar) {
+            const seat = cafeIdentitySeat();
+            const myScore = engine.scores?.[seat] ?? 0;
+            const rounds = sum.roundNumber || engine.roundNumber || 1;
+            const modeLabel = dominoVariantName(dominoVariant(engine.variant), engine.classicScoring);
+            summaryBar.hidden = false;
+            summaryBar.innerHTML = `<span>📊 <strong>${escapeHTML(modeLabel)}</strong> · ${tr(`${rounds} جولات`, `${rounds} rounds`)} · ${tr(`رصيدك ${myScore}`, `Your score ${myScore}`)}</span><button type="button" class="secondary-action" onclick="UI.shareMatchSummary()">${tr('مشاركة النتيجة', 'Share Result')} 📤</button>`;
+          }
           document.getElementById('balaa-name').textContent = engine.playerNames[sum.balaaSeat];
           nextInfo.textContent = tr('انتهت المباراة', 'Match over');
           tieNote.textContent = '';
         } else {
           balaaBanner.classList.add('hidden');
+          const summaryBar = document.getElementById('match-summary-bar');
+          if (summaryBar) summaryBar.hidden = true;
           nextInfo.textContent = engine.openingPriorityPlayer !== null
             ? tr(`أولوية الجولة القادمة: ${engine.playerNames[engine.openingPriorityPlayer]}`, `Next opener: ${engine.playerNames[engine.openingPriorityPlayer]}`)
             : tr('الجولة القادمة: صاحب الدش (6/6)', 'Next round: player with double six (6/6)');
@@ -5554,7 +5568,7 @@
       return {
         cafeShop, cafeSoundMenu, openPerformanceReport, dismissMomentClip: stopMomentClip,
         enableMomentAudio,
-        setSiteLanguage, toggleSiteLanguage, selectClubSection, refreshClubLobby, claimDailyChallenge, claimAllDailyChallenges, selectLeaderboardSeason, openRankedPlayer,
+        setSiteLanguage, toggleSiteLanguage, selectClubSection, refreshClubLobby, claimDailyChallenge, claimAllDailyChallenges, claimDailyStreak, setTutorialStep, renderXTutorial, shareMatchSummary, selectLeaderboardSeason, openRankedPlayer,
         joinPublicLobbyRoom, quickJoinByCode, togglePresenceMode, chooseLobbySeat,
         computeOrientedVisualTile,
         selectCharacter,

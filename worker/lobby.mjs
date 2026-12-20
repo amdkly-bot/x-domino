@@ -18,6 +18,59 @@ const dailySkillRotation = Object.freeze([
   { id: 'skill_clean_x', metric: 'clean_x', target: 1, reward: 40, kind: 'skill' }
 ]);
 const dailyChestDef = Object.freeze({ id: 'daily_chest', target: 4, reward: 40 });
+const dailyStreakRewards = Object.freeze([5, 10, 15, 20, 25, 35, 50]);
+const ratingTiers = Object.freeze([
+  { id: 'king', min: 1550, icon: '👑', ar: 'ملك الترابيزة', en: 'Table King' },
+  { id: 'pasha', min: 1400, icon: '💎', ar: 'باشا', en: 'Pasha' },
+  { id: 'osta', min: 1250, icon: '🔥', ar: 'أسطى', en: 'Osta' },
+  { id: 'master', min: 1100, icon: '🎯', ar: 'معلم', en: 'Master' },
+  { id: 'regular', min: 950, icon: '☕', ar: 'هاوي', en: 'Regular' },
+  { id: 'rookie', min: 0, icon: '🪵', ar: 'مبتدئ', en: 'Rookie' }
+]);
+
+function ratingTier(rating = 1000) {
+  const value = Number.isFinite(rating) ? rating : 1000;
+  return ratingTiers.find(tier => value >= tier.min) || ratingTiers[ratingTiers.length - 1];
+}
+
+function utcYesterdayKey(now) {
+  const { dayStart } = utcDayBounds(now);
+  return new Date(dayStart - 86400000).toISOString().slice(0, 10);
+}
+
+async function queryDailyStreak(db, accountId, now) {
+  const { dayKey } = utcDayBounds(now);
+  if (!accountId) {
+    return {
+      dayKey,
+      streakDay: 0,
+      nextDay: 1,
+      nextReward: dailyStreakRewards[0],
+      claimedToday: false,
+      rewards: dailyStreakRewards
+    };
+  }
+  const owner = 'u_' + accountId;
+  const [row, claim] = await Promise.all([
+    db.prepare('SELECT current_day AS currentDay, last_day_key AS lastDayKey FROM login_streaks WHERE account_id = ?').bind(accountId).first(),
+    db.prepare('SELECT 1 AS ok FROM cafe_ledger WHERE owner = ? AND receipt = ?').bind(owner, 'streak:' + dayKey).first()
+  ]);
+  const claimedToday = Boolean(claim?.ok);
+  const yesterdayKey = utcYesterdayKey(now);
+  let streakDay = 0;
+  if (row) {
+    if (row.lastDayKey === dayKey || row.lastDayKey === yesterdayKey) streakDay = row.currentDay || 0;
+  }
+  const nextDay = claimedToday ? streakDay : ((streakDay % 7) + 1);
+  return {
+    dayKey,
+    streakDay,
+    nextDay,
+    nextReward: dailyStreakRewards[nextDay - 1],
+    claimedToday,
+    rewards: dailyStreakRewards
+  };
+}
 
 function utcDayBounds(now) {
   const date = new Date(now);
@@ -144,15 +197,17 @@ function leaderboardStart(season, now) {
 
 async function queryRankedPlayer(db, id, variant, now) {
   const player = await db.prepare(`
-    SELECT a.nickname, a.avatar, COUNT(*) AS matches, SUM(r.place = 1) AS wins, SUM(r.level_points) AS levelPoints
+    SELECT a.nickname, a.avatar, COUNT(*) AS matches, SUM(r.place = 1) AS wins, SUM(r.level_points) AS levelPoints,
+      COALESCE(pr.rating, 1000) AS rating, COALESCE(pr.peak_rating, 1000) AS peakRating
     FROM accounts a JOIN match_results r ON r.account_id = a.id
     JOIN match_details d ON d.account_id = r.account_id AND d.match_id = r.match_id
       AND d.mode = 'online' AND d.ranked = 1
+    LEFT JOIN player_ratings pr ON pr.account_id = a.id AND pr.variant = r.variant
     WHERE a.id = ? AND r.variant = ? AND r.finished_at <= ?
     GROUP BY a.id
   `).bind(id, variant, now).first();
   check(player, 404, 'اللاعب مش موجود في ترتيب اللعبة دي.');
-  return player;
+  return { ...player, tier: ratingTier(player.rating) };
 }
 
 async function queryGlobalLeaderboard(db, currentAccountId, now, variant, season) {
@@ -161,12 +216,14 @@ async function queryGlobalLeaderboard(db, currentAccountId, now, variant, season
       COUNT(r.match_id) AS matches,
       COALESCE(SUM(r.place = 1), 0) AS wins,
       COALESCE(SUM(r.level_points), 0) AS levelPoints,
+      COALESCE(pr.rating, 1000) AS rating,
       p.seen_at AS seenAt,
       p.playing AS playing
     FROM accounts a
     JOIN match_results r ON r.account_id = a.id AND r.variant = ?
     JOIN match_details d ON d.account_id = r.account_id AND d.match_id = r.match_id
       AND d.mode = 'online' AND d.ranked = 1
+    LEFT JOIN player_ratings pr ON pr.account_id = a.id AND pr.variant = r.variant
     LEFT JOIN club_presence p ON p.account_id = a.id
     WHERE r.finished_at BETWEEN ? AND ?
     GROUP BY a.id
@@ -189,6 +246,8 @@ async function queryGlobalLeaderboard(db, currentAccountId, now, variant, season
       wins: row.wins,
       level: 1 + row.wins,
       levelPoints: row.levelPoints,
+      rating: row.rating,
+      tier: ratingTier(row.rating),
       presence: online ? (row.playing ? 'playing' : 'online') : 'offline',
       mine: Boolean(currentAccountId && row.id === currentAccountId)
     };
@@ -241,15 +300,17 @@ async function handleLobby(request, env) {
     }
     const requestedSeason = params.get('season');
     const season = ['weekly', 'monthly'].includes(requestedSeason) ? requestedSeason : 'all';
-    const [leaderboard, rooms, daily] = await Promise.all([
+    const [leaderboard, rooms, daily, dailyStreak] = await Promise.all([
       queryGlobalLeaderboard(db, account?.id || null, now, variant, season),
       queryPublicRooms(db, now),
-      queryDailyProgress(db, account?.id || null, now)
+      queryDailyProgress(db, account?.id || null, now),
+      queryDailyStreak(db, account?.id || null, now)
     ]);
     return json({
       leaderboard, season, rooms,
       challenges: daily.items,
       dailyChest: daily.chest,
+      dailyStreak,
       dayKey: daily.dayKey,
       resetsAt: daily.resetsAt
     });
@@ -257,9 +318,30 @@ async function handleLobby(request, env) {
   check(request.method === 'POST', 405, 'الطلب غير صالح.');
   check(account, 401, 'سجّل دخولك الأول عشان تستلم مكافأة التحدي.');
   const body = await readBody(request);
+  const owner = 'u_' + account.id;
+  if (body.action === 'claimStreak') {
+    const streak = await queryDailyStreak(db, account.id, now);
+    check(!streak.claimedToday, 409, 'استلمت مكافأة الدخول اليومي النهاردة بالفعل.');
+    const reward = streak.nextReward;
+    const receipt = 'streak:' + streak.dayKey;
+    const [, inserted] = await db.batch([
+      db.prepare(`
+        INSERT INTO login_streaks(account_id, current_day, last_day_key, updated_at) VALUES (?, ?, ?, ?)
+        ON CONFLICT(account_id) DO UPDATE SET current_day = excluded.current_day, last_day_key = excluded.last_day_key, updated_at = excluded.updated_at
+        WHERE login_streaks.last_day_key <> excluded.last_day_key
+      `).bind(account.id, streak.nextDay, streak.dayKey, now),
+      db.prepare('INSERT OR IGNORE INTO cafe_ledger(owner, receipt, amount) VALUES (?, ?, ?)')
+        .bind(owner, receipt, reward)
+    ]);
+    const claimedCoins = inserted.meta.changes ? reward : 0;
+    const [updatedStreak, wallet] = await Promise.all([
+      queryDailyStreak(db, account.id, now),
+      cafeWallet(db, owner, account)
+    ]);
+    return json({ dailyStreak: updatedStreak, claimedCoins, wallet });
+  }
   check(body.action === 'claimDaily' || body.action === 'claimAllDaily', 400, 'الطلب غير صالح.');
   const daily = await queryDailyProgress(db, account.id, now);
-  const owner = 'u_' + account.id;
   let claimedCoins = 0;
 
   if (body.action === 'claimAllDaily') {
