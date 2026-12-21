@@ -227,16 +227,10 @@ function updatePresence(room, uid, now) {
   let stateChanged = false;
   let heartbeatChanged = false;
   const trackPresence = tracksSeatHeartbeat(room);
-  for (const [index, seat] of room.seats.entries()) {
+  for (const seat of room.seats) {
     if (computerSeat(seat)) continue;
-    if (trackPresence && seat.uid !== uid && seat.lastSeenAt != null && now - seat.lastSeenAt >= disconnectMs && room.status === 'PLAYING') {
-      seat.away = true;
-      if (index === room.engine?.currentTurn && room.engine.turnState !== 'ROUND_OVER') {
-        syncClock(room, now, true);
-        room.botDueAt = now;
-      }
-      stateChanged = true;
-    } else if (trackPresence && (seat.lastSeenAt == null || (seat.uid === uid && now - seat.lastSeenAt >= heartbeatMs))) {
+    // Only an expired turn timer may hand a seat over to the bot; heartbeats only track lobby liveness.
+    if (trackPresence && (seat.lastSeenAt == null || (seat.uid === uid && now - seat.lastSeenAt >= heartbeatMs))) {
       seat.lastSeenAt = now;
       heartbeatChanged = true;
     }
@@ -580,7 +574,7 @@ function applyAction(room, body, identity, now) {
   }
 
   if (body.action === 'next' && room.engine?.turnState === 'ROUND_OVER') resumeSeat(room,uid,now);
-  check(!room.seats[seat].away, 409, 'المس كروتك عشان ترجع لمكانك.');
+  check(!room.seats[seat].away, 409, 'المس الشاشة عشان ترجع لمكانك.');
   if (body.action === 'lobbyReady') {
     check(room.status === 'LOBBY', 409, 'العشرة بدأت.');
     room.seats[seat].lobbyReady = body.ready === true;

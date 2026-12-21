@@ -212,19 +212,50 @@ test('turn deadline runs the bot and a reconnect keeps the same identity, score 
   assert.deepEqual(restored.engineState.scores, privateState.engineState.scores);
 });
 
-test('a player missing the heartbeat gets an immediate bot move at 15 seconds', async t => {
+test('bot only takes over after the full configured turn timer expires, never on missed heartbeats', async t => {
   const { client } = fixture(t);
   const { path, shooter, shot, other, players } = await playingRoom(client);
-  t.mock.timers.tick(10000);
+  // Silent for 15s on a 20s turn: bot must NOT take over.
+  t.mock.timers.tick(15000);
   for (const seated of players.filter(player => player !== shooter)) {
-    assert.equal((await seated(path)).data.turnVersion, shot.turnVersion);
+    const seen = (await seated(path)).data;
+    assert.equal(seen.seats[shot.mySeat].botControlled, false);
+    assert.equal(seen.turnVersion, shot.turnVersion);
   }
-  t.mock.timers.tick(5000);
+  // Still inside the 20s turn at 19s: still the player's turn.
+  t.mock.timers.tick(4000);
+  const justBefore = (await other(path)).data;
+  assert.equal(justBefore.seats[shot.mySeat].botControlled, false);
+  assert.equal(justBefore.turnVersion, shot.turnVersion);
+  // Full 20s elapsed: now the bot plays and marks the seat away until the player resumes.
+  t.mock.timers.tick(1000);
   const current = (await other(path)).data;
   assert.equal(current.seats[shot.mySeat].botControlled, true);
   assert.equal(current.engineState.board.center.tile.a, 6);
   assert.equal(current.turnVersion, shot.turnVersion + 1);
-  assert.equal((await shooter(path + '?resume=1')).data.mySeat, shot.mySeat);
+  const back = (await shooter(path + '?resume=1')).data;
+  assert.equal(back.mySeat, shot.mySeat);
+  assert.equal(back.seats[shot.mySeat].botControlled, false);
+});
+
+test('custom 25s turn timer gives the full 25s before bot takeover', async t => {
+  const { client } = fixture(t);
+  const host = client();
+  const created = await host('/api/rooms', 'create', { targetLimit: 101, turnSeconds: 25 });
+  const path = '/api/rooms/' + created.data.roomCode;
+  const members = [host, client(), client(), client()];
+  for (const guest of members.slice(1)) await guest(path, 'join');
+  for (const seated of members) await seated(path, 'lobbyReady', { ready: true });
+  const started = (await host(path, 'start', { gameRevision: 0 })).data;
+  const shooter = members[started.engineState.currentTurn];
+  const other = members.find(member => member !== shooter);
+  const turn = started.engineState.currentTurn;
+  t.mock.timers.tick(24000);
+  assert.equal((await other(path)).data.seats[turn].botControlled, false);
+  assert.equal((await other(path)).data.turnVersion, started.turnVersion);
+  t.mock.timers.tick(1000);
+  assert.equal((await other(path)).data.seats[turn].botControlled, true);
+  assert.equal((await other(path)).data.turnVersion, started.turnVersion + 1);
 });
 
 test('an active player polling under WebSocket cadence stays online past 15 seconds', async t => {

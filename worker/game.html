@@ -2036,11 +2036,25 @@
         return connectRoom(false);
       }
 
+      let rejoinBusy = false;
       async function rejoinRoom() {
-        if (await onlineAction('resume')) {
-          showBoardToast('رجعت لنفس مكانك.');
+        if (rejoinBusy || !onlineState.active || onlineState.watchKey || onlineState.claimingSeat) return;
+        if (!onlineState.roomData?.seats?.[onlineState.mySeat]?.away) return;
+        rejoinBusy = true;
+        try {
+          if (await onlineAction('resume')) {
+            showBoardToast('رجعت لنفس مكانك.');
+          }
+        } finally {
+          rejoinBusy = false;
         }
       }
+      document.getElementById('app')?.addEventListener('pointerdown', e => {
+        if (!onlineState.active || onlineState.watchKey || !document.body.classList.contains('at-table')) return;
+        if (!onlineState.roomData?.seats?.[onlineState.mySeat]?.away) return;
+        if (e.target.closest?.('#btn-table-exit, #btn-menu, #setup-modal, #result-modal, #lobby-modal, #exit-dialog, #cafe-dialog, #chat-drawer')) return;
+        rejoinRoom();
+      }, true);
 
       const performanceReport = new URLSearchParams(location.search).get('perf') === '1'
         ? { opened: 0, confirmed: 0, lastMove: null, lastMoveFeedback: null, reconnects: 0, lastReconnect: null }
