@@ -497,7 +497,7 @@
 
         <div id="table-hud-zoom" dir="ltr" class="flex items-center bg-stone-900 border border-amber-700/50 rounded-lg overflow-hidden text-amber-200 text-xs font-black">
           <button onclick="UI.adjustTileScale(-0.1)" title="تصغير الكروت" class="px-2 py-1 hover:bg-stone-800 active:bg-stone-700 transition" data-i18n-title="zoomOutTiles" aria-label="تصغير الكروت" data-i18n-aria="zoomOutTiles">−</button>
-          <span id="header-zoom-label" class="px-1 text-[10px] sm:text-xs tabular-nums text-amber-300">115%</span>
+          <span id="header-zoom-label" class="px-1 text-[10px] sm:text-xs tabular-nums text-amber-300">100%</span>
           <button onclick="UI.adjustTileScale(0.1)" title="تكبير الكروت" class="px-2 py-1 hover:bg-stone-800 active:bg-stone-700 transition" data-i18n-title="zoomInTiles" aria-label="تكبير الكروت" data-i18n-aria="zoomInTiles">+</button>
         </div>
 
@@ -960,8 +960,8 @@
         <!-- Tile Scale Slider -->
         <div data-setup="settings table" class="bg-stone-950/80 border border-amber-800/50 rounded-2xl px-3 py-2 flex items-center justify-between gap-3">
           <label for="input-tile-scale" class="text-xs font-bold text-amber-300" data-i18n="tileScaleLabel">حجم كروت الطاولة:</label>
-          <input id="input-tile-scale" type="range" min="0.85" max="1.5" step="0.05" value="1.15" oninput="UI.setTileScale(this.value)" class="flex-1 accent-amber-500" />
-          <span id="tile-scale-label" class="text-xs font-extrabold text-amber-200 w-10 text-left">115%</span>
+          <input id="input-tile-scale" type="range" min="0.85" max="1.5" step="0.05" value="1.00" oninput="UI.setTileScale(this.value)" class="flex-1 accent-amber-500" />
+          <span id="tile-scale-label" class="text-xs font-extrabold text-amber-200 w-10 text-left">100%</span>
         </div>
         <section data-setup="appearance settings table" class="appearance-panel" aria-label="ألوان القعدة" data-i18n-aria="tableAppearance">
           <fieldset>
@@ -1380,7 +1380,7 @@
         selectedCharId: 'moallem',
         targetLimit: 'all',
         turnSeconds: 'all',
-        tileScale: 1.15
+        tileScale: 1.0
       };
 
       let engine = null;

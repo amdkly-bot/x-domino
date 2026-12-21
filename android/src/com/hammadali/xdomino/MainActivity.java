@@ -82,10 +82,7 @@ public final class MainActivity extends Activity {
                 if ("hall".equals(mode) && !"true".equals(handled)) finish();
             });
         }
-        else if ("offline-menu".equals(mode)) showMenu();
-        else if ("hotspot-menu".equals(mode)) showOfflineMenu();
-        else if ("domino-menu".equals(mode) || isBoardGame(mode)) showGames();
-        else if (!mode.isEmpty()) goHome();
+        else if (!mode.isEmpty()) showGames();
         else super.onBackPressed();
     }
 
@@ -93,26 +90,6 @@ public final class MainActivity extends Activity {
         closeGame();
         tasks.shutdownNow();
         super.onDestroy();
-    }
-
-    private LinearLayout menuScene(String title) {
-        closeGame();
-        LinearLayout outer = scene();
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        outer.addView(scroll, new LinearLayout.LayoutParams(-1, -1));
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setGravity(Gravity.CENTER);
-        content.setPadding(dp(24), dp(28), dp(24), dp(24));
-        scroll.addView(content, new ScrollView.LayoutParams(-1, -1));
-        ImageView icon = new ImageView(this);
-        icon.setImageResource(R.drawable.domino_icon);
-        content.addView(icon, new LinearLayout.LayoutParams(dp(72), dp(72)));
-        content.addView(label("إكس دومينو", 36, GOLD, true));
-        content.addView(label("تصميم حماد & علي", 15, CREAM, false));
-        if (!title.isEmpty()) content.addView(label(title, 23, CREAM, true));
-        return content;
     }
 
     private boolean isBoardGame(String value) {
@@ -129,37 +106,11 @@ public final class MainActivity extends Activity {
         clearCacheOnVersionChange(game);
         game.setWebViewClient(new GameAssets(this, false, selected -> {
             if (!"hall".equals(mode)) return;
-            if ("domino".equals(selected)) showMenu();
+            if ("domino".equals(selected)) openGame("online", null);
             else if (isBoardGame(selected)) openGame(selected, null);
         }));
         outer.addView(game, new LinearLayout.LayoutParams(-1, -1));
         game.loadUrl(GameAssets.ORIGIN + "/?mode=hall");
-    }
-
-    private void showMenu() {
-        LinearLayout content = menuScene("");
-        mode = "domino-menu";
-        addMenuButton(content, "Online", true, () -> openGame("online", null));
-        addMenuButton(content, "Offline", false, this::showOfflineMenu);
-        addMenuButton(content, "حسابي", false, () -> openGame("account", null));
-        addMenuButton(content, "كل الألعاب", false, this::showGames);
-    }
-
-    private void showOfflineMenu() {
-        LinearLayout content = menuScene("Offline");
-        mode = "offline-menu";
-        addMenuButton(content, "ضد الكمبيوتر", true, () -> openGame("solo", null));
-        addMenuButton(content, "هوتسبوت", false, this::showHotspotMenu);
-        addMenuButton(content, "رجوع", false, this::showMenu);
-    }
-
-    private void showHotspotMenu() {
-        LinearLayout content = menuScene("هوتسبوت");
-        mode = "hotspot-menu";
-        addMenuButton(content, "استضف غرفة هوتسبوت", true, this::chooseHost);
-        addMenuButton(content, "انضم لغرفة هوتسبوت", false, this::joinDialog);
-        addMenuButton(content, "إحصائيات الهوتسبوت", false, this::showStats);
-        addMenuButton(content, "رجوع", false, this::showOfflineMenu);
     }
 
     private void chooseHost() {
@@ -256,7 +207,7 @@ public final class MainActivity extends Activity {
             } catch (Exception unavailable) {
                 runOnUiThread(() -> {
                     if (navigation != page || isFinishing()) return;
-                    showMenu();
+                    showGames();
                     message("مش قادر أفتح الاستضافة على العنوان ده. اتأكد إن الهوت سبوت شغّال وجرّب تاني.");
                 });
             }
@@ -306,7 +257,7 @@ public final class MainActivity extends Activity {
             try {
                 engine = new DeviceEngine(this);
             } catch (Exception unavailable) {
-                showMenu();
+                showGames();
                 message("تعذّر تجهيز غرفة الهوت سبوت على الموبايل ده.");
                 return;
             }
@@ -321,7 +272,7 @@ public final class MainActivity extends Activity {
             String title = "account".equals(mode) ? "حسابي" : "online".equals(mode) ? "Online" : "solo".equals(mode) ? "ضد الكمبيوتر" : "هوتسبوت";
             toolbar.addView(label(title, 16, GOLD, true), new LinearLayout.LayoutParams(0, dp(44), 2));
         }
-        if (!isBoardGame(mode)) outer.addView(toolbar, new LinearLayout.LayoutParams(-1, -2));
+        if (!isBoardGame(mode) && !"online".equals(mode)) outer.addView(toolbar, new LinearLayout.LayoutParams(-1, -2));
         game = new WebView(this);
         game.setBackgroundColor(BACKGROUND);
         game.setKeepScreenOn("host".equals(mode));
@@ -386,9 +337,9 @@ public final class MainActivity extends Activity {
         if ("host".equals(mode)) {
             new AlertDialog.Builder(this).setTitle("تنهي الاستضافة؟")
                 .setMessage("لما ترجع للقائمة، غرفة الهوت سبوت هتقفل لكل اللاعبين.")
-                .setPositiveButton("إنهاء الاستضافة", (dialog, which) -> showMenu())
+                .setPositiveButton("إنهاء الاستضافة", (dialog, which) -> showGames())
                 .setNegativeButton("كمّل اللعب", null).show();
-        } else showMenu();
+        } else showGames();
     }
 
     private void closeGame() {
@@ -523,13 +474,6 @@ public final class MainActivity extends Activity {
         view.setBackground(shape);
         view.setOnClickListener(ignored -> action.run());
         return view;
-    }
-
-    private void addMenuButton(LinearLayout menu, String title, boolean primary, Runnable action) {
-        int width = Math.min(dp(400), getResources().getDisplayMetrics().widthPixels - dp(48));
-        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(width, dp(50));
-        size.topMargin = dp(10);
-        menu.addView(button(title, primary, action), size);
     }
 
     private void message(String text) { Toast.makeText(this, text, Toast.LENGTH_LONG).show(); }

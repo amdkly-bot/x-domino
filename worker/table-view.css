@@ -1339,18 +1339,35 @@ html[data-cafe-theme="navy"] .at-table #player-hand-strip::before {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     padding: max(4px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
       4px max(6px, env(safe-area-inset-left));
   }
   #table-hud-zoom {
-    display: none;
+    grid-column: 2;
+    justify-self: center;
+    display: inline-flex;
+    align-items: center;
+    block-size: 32px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  #table-hud-zoom button {
+    padding: 0 6px;
+    min-inline-size: 22px;
+    block-size: 100%;
+    font-size: 14px;
+    line-height: 1;
+  }
+  #header-zoom-label {
+    padding: 0 2px;
+    font-size: 11px;
   }
   #table-hud-actions {
     grid-column: 3;
     justify-self: end;
     flex-wrap: nowrap;
-    gap: 5px;
+    gap: 4px;
   }
   #table-hud-actions > button {
     flex: none;
@@ -1379,8 +1396,8 @@ html[data-cafe-theme="navy"] .at-table #player-hand-strip::before {
     max-width: 100%;
     block-size: 34px;
     justify-self: start;
-    padding: 0 13px;
-    font-size: 14px;
+    padding: 0 10px;
+    font-size: 13px;
     line-height: 1;
   }
 }
