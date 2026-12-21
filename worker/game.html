@@ -1863,7 +1863,7 @@
         const now = performance.now();
         // Count part of the round trip toward the wait, with a floor to limit request rate.
         const peerWait = Math.max(120, 220 - (now - (session.lastPollStartedAt ?? now)));
-        const pollInterval = session.wsConnected ? 8000 : waitingForPlayer ? peerWait : 1000;
+        const pollInterval = session.wsConnected ? 3500 : waitingForPlayer ? peerWait : 1000;
         const wait = session.connectionLost ? Math.min(8000, 1100 * 2 ** Math.min(3, session.pollFailures - 1))
           : session.nextActionAt == null ? 1700
           : Math.max(waitingForPlayer ? 120 : 180, Math.min(pollInterval, session.nextActionAt - now));

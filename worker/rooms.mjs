@@ -62,7 +62,7 @@ function restoreEngine(room) {
   return Object.assign(createDominoEngine(room), room.engine);
 }
 
-const heartbeatMs = 8000;
+const heartbeatMs = 4000;
 const disconnectMs = 15000;
 
 function computerSeat(seat) {
@@ -229,7 +229,7 @@ function updatePresence(room, uid, now) {
   const trackPresence = tracksSeatHeartbeat(room);
   for (const [index, seat] of room.seats.entries()) {
     if (computerSeat(seat)) continue;
-    if (trackPresence && seat.lastSeenAt != null && now - seat.lastSeenAt >= disconnectMs && room.status === 'PLAYING') {
+    if (trackPresence && seat.uid !== uid && seat.lastSeenAt != null && now - seat.lastSeenAt >= disconnectMs && room.status === 'PLAYING') {
       seat.away = true;
       if (index === room.engine?.currentTurn && room.engine.turnState !== 'ROUND_OVER') {
         syncClock(room, now, true);

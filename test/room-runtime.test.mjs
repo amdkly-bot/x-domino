@@ -227,6 +227,33 @@ test('a player missing the heartbeat gets an immediate bot move at 15 seconds', 
   assert.equal((await shooter(path + '?resume=1')).data.mySeat, shot.mySeat);
 });
 
+test('an active player polling under WebSocket cadence stays online past 15 seconds', async t => {
+  const { client } = fixture(t);
+  const { path, shooter, shot, other } = await playingRoom(client);
+  // Simulate WS-mode polling (~3.5s) across the 15s disconnect threshold.
+  for (let i = 0; i < 5; i++) {
+    t.mock.timers.tick(3500);
+    const mine = (await shooter(path)).data;
+    assert.equal(mine.seats[shot.mySeat].botControlled, false);
+    assert.equal(mine.turnVersion, shot.turnVersion);
+  }
+  const seen = (await other(path)).data;
+  assert.equal(seen.seats[shot.mySeat].botControlled, false);
+  assert.equal(seen.turnVersion, shot.turnVersion);
+});
+
+test('a player polling right after a 15s lag spike refreshes presence instead of marking themselves away', async t => {
+  const { client } = fixture(t);
+  const { path, shooter, shot, other } = await playingRoom(client);
+  t.mock.timers.tick(15500);
+  const mine = (await shooter(path)).data;
+  assert.equal(Boolean(mine.seats[shot.mySeat].away), false);
+  assert.equal(mine.seats[shot.mySeat].botControlled, false);
+  assert.equal(mine.turnVersion, shot.turnVersion);
+  const seen = (await other(path)).data;
+  assert.equal(seen.seats[shot.mySeat].botControlled, false);
+});
+
 test('finished and idle rooms expire at the configured thresholds and clean up receipts and presence', async t => {
   const { client, sqlite, env } = fixture(t);
   const lobby = await client()(rooms, 'create');
