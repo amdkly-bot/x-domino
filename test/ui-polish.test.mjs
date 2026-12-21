@@ -105,7 +105,7 @@ test('compact table HUD keeps the clock and touch actions in the same single-row
   assert.match(compact, /#table-hud-actions\s*>\s*button\s*\{[^}]*inline-size:\s*34px[^}]*block-size:\s*34px/);
   assert.match(table, /#table-hud :is\(#turn-indicator-dot, #turn-status-text, #timer-pill\)\s*\{\s*display:\s*none !important;\s*\}/);
   assert.match(source('club-home.css'), /\.moment-clip\s*\{[\s\S]*?width:\s*118px;[\s\S]*?\.moment-clip \.reaction-face\s*\{[\s\S]*?object-fit:\s*contain;/);
-  assert.match(compact, /#table-hud-zoom\s*\{[^}]*grid-column:\s*2;[^}]*justify-self:\s*center;[^}]*display:\s*inline-flex;/);
+  assert.match(compact, /#table-hud-zoom\s*\{[^}]*grid-column:\s*2;[^}]*grid-row:\s*1;[^}]*justify-self:\s*center;[^}]*display:\s*inline-flex;/);
   assert.match(table, /#move-caption\s*\{\s*display:\s*none !important;\s*\}/);
   assert.match(html, /data-setup="settings table"[\s\S]*?id="input-tile-scale"[^>]*oninput="UI\.setTileScale/);
   assert.match(html, /id="menu-table-fullscreen"[^>]*data-setup="settings table"[^>]*onclick="UI\.toggleFullscreenLandscape/);

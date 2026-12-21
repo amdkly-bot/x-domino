@@ -1339,45 +1339,52 @@ html[data-cafe-theme="navy"] .at-table #player-hand-strip::before {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 6px;
-    padding: max(4px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
-      4px max(6px, env(safe-area-inset-left));
+    gap: 4px;
+    padding: max(4px, env(safe-area-inset-top)) max(5px, env(safe-area-inset-right))
+      4px max(5px, env(safe-area-inset-left));
   }
-  #table-hud-zoom {
+  body.at-table #app > header #table-hud-zoom {
     grid-column: 2;
+    grid-row: 1;
     justify-self: center;
     display: inline-flex;
     align-items: center;
-    block-size: 32px;
+    block-size: 34px;
     white-space: nowrap;
     flex-shrink: 0;
   }
-  #table-hud-zoom button {
-    padding: 0 6px;
-    min-inline-size: 22px;
-    block-size: 100%;
-    font-size: 14px;
+  body.at-table #app > header #table-hud-zoom button {
+    inline-size: 26px;
+    block-size: 32px;
+    min-inline-size: 26px;
+    min-block-size: 32px;
+    padding: 0;
+    font-size: 15px;
     line-height: 1;
   }
   #header-zoom-label {
-    padding: 0 2px;
+    padding: 0 3px;
     font-size: 11px;
   }
-  #table-hud-actions {
+  body.at-table #app > header #table-hud-actions {
     grid-column: 3;
+    grid-row: 1;
     justify-self: end;
     flex-wrap: nowrap;
     gap: 4px;
   }
-  #table-hud-actions > button {
+  body.at-table #app > header #table-hud-actions > button {
     flex: none;
     inline-size: 34px;
     block-size: 34px;
+    min-inline-size: 34px;
+    min-block-size: 34px;
     padding: 0;
     font-size: 15px;
   }
-  #app #table-hud :is(#btn-menu, #btn-table-exit) {
+  body.at-table #app #table-hud :is(#btn-menu, #btn-table-exit) {
     position: relative;
+    min-height: 34px;
     padding-inline: 0;
     font-size: 15px;
   }
@@ -1392,13 +1399,44 @@ html[data-cafe-theme="navy"] .at-table #player-hand-strip::before {
   }
   body.at-table #turn-banner {
     grid-column: 1;
+    grid-row: 1;
     min-width: 0;
     max-width: 100%;
     block-size: 34px;
+    min-block-size: 34px;
     justify-self: start;
-    padding: 0 10px;
+    padding: 0 9px;
     font-size: 13px;
     line-height: 1;
+  }
+}
+
+@media (max-width: 360px) {
+  body.at-table #app > header #table-hud-zoom {
+    block-size: 32px;
+  }
+  body.at-table #app > header #table-hud-zoom button {
+    inline-size: 23px;
+    block-size: 30px;
+    min-inline-size: 23px;
+    min-block-size: 30px;
+  }
+  body.at-table #app > header #table-hud-actions {
+    gap: 3px;
+  }
+  body.at-table #app > header #table-hud-actions > button {
+    inline-size: 32px;
+    block-size: 32px;
+    min-inline-size: 32px;
+    min-block-size: 32px;
+  }
+  body.at-table #app #table-hud :is(#btn-menu, #btn-table-exit) {
+    min-height: 32px;
+  }
+  body.at-table #turn-banner {
+    block-size: 32px;
+    min-block-size: 32px;
+    padding: 0 8px;
   }
 }
 
